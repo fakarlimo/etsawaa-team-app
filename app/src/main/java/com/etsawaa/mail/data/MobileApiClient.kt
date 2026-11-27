@@ -421,7 +421,7 @@ class MobileApiClient(
                 }
                 val refreshed = tryRefreshAccessToken(previousAccess = access)
                 if (!refreshed) {
-                    onSessionRevoked()
+                    if (sessionStore.getAccessToken() == access) onSessionRevoked()
                     throw err
                 }
                 return@withContext executeAuthenticatedRaw(method, url, bodyBytes, mediaTypeStr, allowRetry = false)
@@ -451,7 +451,7 @@ class MobileApiClient(
             if (res.code == 401) {
                 if (!allowRetry) throw ApiHttpException(401, "UNAUTHORIZED", "Unauthorized")
                 if (!tryRefreshAccessToken(access)) {
-                    onSessionRevoked()
+                    if (sessionStore.getAccessToken() == access) onSessionRevoked()
                     throw ApiHttpException(401, "ACCOUNT_REVOKED", "Unauthorized")
                 }
                 downloadAuthenticatedStream(url, destFile, allowRetry = false, onProgress = onProgress)

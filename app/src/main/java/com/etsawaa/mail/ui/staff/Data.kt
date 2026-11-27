@@ -131,7 +131,10 @@ fun JsonObject.toCycle() = Cycle(strOrNull("id"), LocalDate.parse(str("starts_on
 fun cycleText(c: Cycle, arabic: Boolean) = "${day(c.start.toString(), arabic)} – ${day(c.end.toString(), arabic)}"
 
 /** The compensation rule that applies to an employee at a date (latest effective_on not after it). */
-fun ruleFor(rules: List<JsonObject>, employeeId: String, on: String): JsonObject? =
-    rules.filter { it.str("employee_id") == employeeId && it.str("effective_on") <= on }.maxByOrNull { it.str("effective_on") }
+fun ruleFor(rules: List<JsonObject>, employeeId: String, on: String): JsonObject? {
+    val applicable = rules.filter { it.str("effective_on") <= on }
+    return applicable.filter { it.str("employee_id") == employeeId }.maxByOrNull { it.str("effective_on") }
+        ?: applicable.filter { it.strOrNull("employee_id")==null }.maxByOrNull { it.str("effective_on") }
+}
 
 fun JsonObject.amount(name: String) = num(name)

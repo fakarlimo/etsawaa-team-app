@@ -50,6 +50,8 @@ enum class Page(val key: String, val titleKey: String, val icon: ImageVector, va
     // Detail pages opened from lists (not in menus).
     MERCHANT("merchant", "Merchants", AppIcons.Store, Access.ALL, Group.WORK, inMenu = false),
     EMPLOYEE("employee", "Employees", AppIcons.Users, Access.ADMIN, Group.STAFF, inMenu = false),
+    CREDIT_REVIEW("credit-review", "Review merchants", AppIcons.Shield, Access.ADMIN, Group.FINANCE, inMenu = false),
+    COMPARE("compare", "Compare", AppIcons.Chart, Access.ALL, Group.WORK, inMenu = false),
     RECORD("record", "Details", AppIcons.File, Access.ALL, Group.GENERAL, inMenu = false),
 }
 
@@ -72,9 +74,20 @@ data class Viewer(val role: String? = null, val isPrimary: Boolean = false, val 
 class Nav(start: Route) {
     val stack = mutableStateListOf(start)
     val current: Route get() = stack.last()
-    fun open(page: Page, arg: String? = null) { stack.add(Route(page, arg)) }
-    fun tab(page: Page) { stack.clear(); stack.add(Route(page)) }
-    fun back(): Boolean = if (stack.size > 1) { stack.removeAt(stack.lastIndex); true } else false
+    val guards = androidx.compose.runtime.mutableStateMapOf<Any, LeaveGuard>()
+    val pending = androidx.compose.runtime.mutableStateOf<(() -> Unit)?>(null)
+    val dirty: Boolean get() = guards.values.any { it.dirty() }
+    fun request(action: () -> Unit) { if (dirty) pending.value = action else action() }
+    fun open(page: Page, arg: String? = null) = request { stack.add(Route(page, arg)) }
+    fun tab(page: Page) = request { stack.clear(); stack.add(Route(page)) }
+    fun back(): Boolean = if (stack.size > 1) { request { stack.removeAt(stack.lastIndex) }; true } else false
+    suspend fun discardAndContinue() {
+        if (guards.values.any { it.busy() }) return
+        val action = pending.value ?: return
+        guards.values.toList().filter { it.dirty() }.forEach { it.discard() }
+        pending.value = null
+        action()
+    }
 }
 
 val LocalNav = staticCompositionLocalOf { Nav(Route(Page.HOME)) }

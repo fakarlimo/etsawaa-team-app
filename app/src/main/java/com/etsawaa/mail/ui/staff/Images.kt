@@ -26,6 +26,8 @@ import com.etsawaa.mail.staff.StaffRepository
 import com.etsawaa.mail.ui.kit.InitialsAvatar
 import com.etsawaa.mail.ui.kit.pal
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -35,6 +37,7 @@ object PortalImages {
     private val cache = object : LruCache<String, ImageBitmap>(24 * 1024 * 1024) {
         override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 4
     }
+    private val downloads = Semaphore(2)
     private val locks = HashMap<String, Mutex>()
 
     fun cached(key: String): ImageBitmap? = cache.get(key)
@@ -46,9 +49,11 @@ object PortalImages {
         val lock = synchronized(locks) { locks.getOrPut(key) { Mutex() } }
         return lock.withLock {
             cache.get(key) ?: runCatching {
-                val url = repo.client.signedUrl(bucket, path, 600)
-                val bytes = repo.client.download(url)
-                withContext(Dispatchers.Default) { decode(bytes, maxSide) }
+                downloads.withPermit {
+                    val url = repo.client.signedUrl(bucket, path, 600)
+                    val bytes = repo.client.download(url)
+                    withContext(Dispatchers.Default) { decode(bytes, maxSide) }
+                }
             }.getOrNull()?.takeIf { epoch == repo.generation }?.also { cache.put(key, it) }
         }
     }
@@ -57,7 +62,7 @@ object PortalImages {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         var sample = 1
-        while (bounds.outWidth / (sample * 2) >= maxSide && bounds.outHeight / (sample * 2) >= maxSide) sample *= 2
+        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSide) sample *= 2
         return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
     }
 
@@ -78,7 +83,7 @@ fun Avatar(userId: String?, name: String, size: Dp = 42.dp, path: String? = null
 }
 
 @Composable
-fun PortalImage(bucket: String, path: String, contentDescription: String?, modifier: Modifier, maxSide: Int = 1024) {
+fun PortalImage(bucket: String, path: String, contentDescription: String?, modifier: Modifier, maxSide: Int = 512) {
     val repo = LocalStaff.current
     var bitmap by remember(path) { mutableStateOf(PortalImages.cached("$bucket/$path@$maxSide")) }
     LaunchedEffect(path) { if (bitmap == null) bitmap = PortalImages.load(repo, bucket, path, maxSide) }

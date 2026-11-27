@@ -264,6 +264,9 @@ private fun PersonalDetails(onBack: () -> Unit) {
             }
         }
     }
+    com.etsawaa.mail.ui.app.ProtectUnsavedChanges(name != me?.str("full_name").orEmpty() || birth != me?.str("birth_date").orEmpty() || phone != me?.str("phone").orEmpty(), photoBusy || act.busy) {
+        name=me?.str("full_name").orEmpty();birth=me?.str("birth_date").orEmpty();phone=me?.str("phone").orEmpty()
+    }
     BackScreen(t("Personal details"), onBack) {
         item { NativeForm("Change email", listOf(Input("email", "Email", "email"))) { fields -> repo.client.updateUser(fields); toast(t("Check your email to confirm the change")) } }
 
@@ -322,6 +325,7 @@ private fun SecurityPage(onBack: () -> Unit) {
     val (act, run) = rememberAction()
     var status by remember { mutableStateOf<JsonObject?>(null) }
     LaunchedEffect(Unit) { if (repo.isAdmin) status = runCatching { repo.client.serverCommand("mfa_status") }.getOrNull() }
+    com.etsawaa.mail.ui.app.ProtectUnsavedChanges(pass.isNotEmpty() || again.isNotEmpty(), act.busy) { pass="";again="" }
     BackScreen(t("Security"), onBack) {
         if (repo.isAdmin) item { SecurityChanges() }
         if (repo.isAdmin) item {
@@ -340,7 +344,7 @@ private fun SecurityPage(onBack: () -> Unit) {
                 act.error?.let { ErrorBanner(t.error(it)) }
                 Btn(t("Change password"), {
                     run({ repo.client.updateUser(buildJsonObject { put("password", pass) }) }) { pass = ""; again = ""; toast(t("Saved successfully")) }
-                }, Modifier.fillMaxWidth(), busy = act.busy, enabled = pass.length >= 8 && pass == again)
+                }, Modifier.fillMaxWidth(), busy = act.busy, enabled = pass.length >= 6 && pass == again)
                 T(t.pick("كلمة مرور البريد منفصلة، وتغييرها من «إعدادات البريد».", "The mail password is separate; change it from Mail settings."), size = 12.sp, color = pal.textMuted)
             }
         }
@@ -378,9 +382,11 @@ private fun PreferencesPage(onBack: () -> Unit) {
 /** Inner page with a back button that returns to the More menu (not the shell stack). */
 @Composable
 private fun BackScreen(title: String, onBack: () -> Unit, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
-    androidx.activity.compose.BackHandler(onBack = onBack)
+    val nav = LocalNav.current
+    val safeBack = { nav.request(onBack) }
+    androidx.activity.compose.BackHandler(onBack = safeBack)
     val t = tr()
-    PageFrame(title, actions = { com.etsawaa.mail.ui.kit.RoundIcon(AppIcons.Back, t.pick("رجوع", "Back"), onBack) }, content = content)
+    PageFrame(title, actions = { com.etsawaa.mail.ui.kit.RoundIcon(AppIcons.Back, t.pick("رجوع", "Back"), safeBack) }, content = content)
 }
 
 /** Centre-crops to a 400×400 JPEG like the website's avatar cropper. */

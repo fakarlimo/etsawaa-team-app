@@ -25,6 +25,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -85,11 +89,14 @@ fun DailyRatingScreen() {
     val normalScore = ratingConfig?.num("normal_max")?.toInt()?.takeIf { it > 0 } ?: 5
     val maxScore = ratingConfig?.num("over_max")?.toInt()?.takeIf { it > 0 } ?: 10
     androidx.compose.runtime.LaunchedEffect(cycle.id) { if (dayStr < cycle.start.toString() || dayStr > cycle.end.toString()) dayStr = minOf(today(), cycle.end).toString() }
-    val days = generateSequence(minOf(today(), cycle.end)) { it.minusDays(1) }.takeWhile { !it.isBefore(cycle.start) }.toList()
+    val enabledFrom = runCatching { java.time.LocalDate.parse(ratingConfig?.str("enabled_from")) }.getOrNull() ?: java.time.LocalDate.of(2026,11,26)
+    val days = generateSequence(minOf(today(), cycle.end)) { it.minusDays(1) }.takeWhile { !it.isBefore(maxOf(cycle.start,enabledFrom)) }.toList()
     val people = summary.filter { it.str("employee_id") != me }
-    val scores = remember(dayStr) { mutableStateMapOf<String, Int>() }
-    val notes = remember(dayStr) { mutableStateMapOf<String, String>() }
+    val scores = rememberSaveable(dayStr,saver=androidx.compose.runtime.saveable.mapSaver(save={it.toMap()},restore={values->mutableStateMapOf<String,Int>().apply{values.forEach{(k,v)->put(k,v as Int)}}})){mutableStateMapOf<String,Int>()}
+    val notes = rememberSaveable(dayStr,saver=androidx.compose.runtime.saveable.mapSaver(save={it.toMap()},restore={values->mutableStateMapOf<String,String>().apply{values.forEach{(k,v)->put(k,v as String)}}})){mutableStateMapOf<String,String>()}
     var busyId by remember { mutableStateOf<String?>(null) }
+    val dirty=scores.any{(id,value)->ratings.firstOrNull{it.str("employee_id")==id && it.str("day")==dayStr}?.num("score")?.toInt()!=value} || notes.any{(id,value)->ratings.firstOrNull{it.str("employee_id")==id && it.str("day")==dayStr}?.str("note").orEmpty()!=value}
+    com.etsawaa.mail.ui.app.ProtectUnsavedChanges(dirty,busyId!=null){scores.clear();notes.clear()}
     PageFrame(t("Daily rating"), cycleText(cycle, ar), onRefresh = { repo.load("daily_ratings") }) {
         item { chooseCycle() }
         item { ChipRow(days.map { it.toString() to (if (it == today()) t.pick("اليوم", "Today") else day(it.toString(), ar, withYear = false)) }, dayStr, { dayStr = it }) }
@@ -117,7 +124,7 @@ fun DailyRatingScreen() {
                             onClick = { scores[id] = n }, shape = RoundedCornerShape(12.dp),
                             color = if (on) (if (over) pal.statusSuccess else pal.brandAction) else pal.surfaceElevated,
                             contentColor = if (on && over && pal.isDark) Color(0xFF17120F) else if (on) Color.White else pal.textPrimary,
-                            modifier = Modifier.size(44.dp),
+                            modifier = Modifier.size(44.dp).semantics { selected=on; role=Role.RadioButton },
                         ) { Box(contentAlignment = Alignment.Center) { T(number(n, ar), size = 15.sp, weight = FontWeight.Bold, color = if (on && over && pal.isDark) Color(0xFF17120F) else if (on) Color.White else pal.textPrimary) } }
                     }
                 }
@@ -253,13 +260,15 @@ fun PeopleScreen() {
     val employees = rows("employees").rows
     var q by rememberSaveable { mutableStateOf("") }
     var show by rememberSaveable { mutableStateOf("active") }
+    var create by rememberSaveable { mutableStateOf(false) }
     val list = profiles.filter { p ->
         val e = employees.firstOrNull { it.str("id") == p.str("id") }
         val active = p.bool("active") && (e?.strOrNull("ended_on") == null)
         (show == "all" || (show == "active") == active) && (q.isBlank() || p.str("full_name").contains(q, true) || p.str("email").contains(q, true))
     }.sortedBy { it.str("full_name") }
     PageFrame(t("Employees"), t.pick("${list.size} موظف", "${list.size} people"), onRefresh = { repo.load("profiles"); repo.load("employees") }) {
-        item { CreateUserForm(false) }
+        item { Btn(t("Create account"), { create=!create },kind=BtnKind.Outline) }
+        if(create)item { CreateUserForm(false) { create=false } }
         item { Field(q, { q = it }, t("Search")) }
         item { ChipRow(listOf("active" to t("Active"), "inactive" to t("Inactive"), "all" to t("All")), show, { show = it }) }
         items(list.size) { i ->
@@ -309,7 +318,7 @@ fun PersonScreen(id: String?) {
                 StatTile(t("Due so far"), pay?.let { money(it.num("amount"), ar) } ?: "—", Modifier.weight(1f))
             }
         }
-        item { UserActions(p) }
+        item { UserActions(p) }; item { AdjustmentEditor(p.str("id")) }
         perf?.let { s -> item { Notice(t("{{approved}} of {{target}} merchants approved", "approved" to s.num("approved_merchants").toInt(), "target" to s.num("target").toInt()), icon = AppIcons.Target) } }
     }
 }
@@ -321,15 +330,19 @@ fun PayRunScreen(kind: String) {
     val t = tr()
     val ar = t.arabic
     val repo = LocalStaff.current
-    val cycles = rows("work_cycles").rows.filter { it.str("ends_on") < today().toString() }.sortedByDescending { it.str("ends_on") }
+    val nav = LocalNav.current
+    val cycles = rows("work_cycles").rows.filter { it.str("starts_on") <= today().toString() }.sortedByDescending { it.str("ends_on") }
     var chosen by rememberSaveable { mutableStateOf("") }
     val cycle = cycles.firstOrNull { it.str("id") == chosen } ?: cycles.firstOrNull()
     val statements = rows("statements").rows.filter { it.str("cycle_id") == cycle?.str("id") && it.str("kind") == kind }
-    val people = rows("employees").rows.filter { it.str("joined_on") <= (cycle?.str("ends_on") ?: "") && (it.strOrNull("ended_on") == null || it.str("ended_on") >= (cycle?.str("starts_on") ?: "")) }
+    val profiles = rows("profiles").rows
+    val primary = rows("system_settings").rows.firstOrNull { it.str("key") == "primary_admin" }?.str("value")?.trim('"')
+    val people = rows("employees").rows.filter { e -> e.str("id") != primary && e.str("joined_on") <= (cycle?.str("ends_on") ?: "") && (e.strOrNull("ended_on") == null || e.str("ended_on") >= (cycle?.str("starts_on") ?: "")) && profiles.any { it.str("id") == e.str("id") && it.bool("active") } }
     directory()
-    val total = statements.sumOf { it.num("amount") }
+    val calculated = if (cycle == null) emptyList() else people.map { statement(it.str("id"), cycle.str("id"), kind) }
+    val total = calculated.sumOf { it?.num("amount") ?: 0.0 }
     PageFrame(t(if (kind == "payroll") "Pay salaries" else "Pay rewards"), cycle?.let { cycleText(it.toCycle(), ar) }, onRefresh = { repo.load("statements") }) {
-        if (cycles.size > 1) item { ChipRow(cycles.take(6).map { it.str("id") to cycleText(it.toCycle(), ar) }, cycle?.str("id").orEmpty(), { chosen = it }) }
+        if (cycles.size > 1) item { ChipRow(cycles.map { it.str("id") to cycleText(it.toCycle(), ar) }, cycle?.str("id").orEmpty(), { chosen = it }) }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatTile(t("Total"), money(total, ar), Modifier.weight(1f))
@@ -338,8 +351,9 @@ fun PayRunScreen(kind: String) {
             }
         }
         item { Notice(t.pick("تثبيت المرتبات وتسجيل الدفع يتم من هنا بعد مراجعة كل كشف.", "Fix salaries and record payments here after reviewing each statement."), icon = AppIcons.Info) }
-        if (statements.isEmpty()) item { EmptyState(t.pick("لا توجد كشوف لهذه الدورة", "No statements for this cycle"), icon = AppIcons.Banknote) }
-        if (cycle != null) items(people.size) { i -> val id = people[i].str("id"); PayRunActions(id, cycle.str("id"), kind, statements.firstOrNull { it.str("employee_id") == id }) }
+        if (people.isEmpty()) item { EmptyState(t.pick("لا توجد كشوف لهذه الدورة", "No statements for this cycle"), icon = AppIcons.Banknote) }
+        if (cycle != null) item { Btn(t("Review merchants"), { nav.open(Page.CREDIT_REVIEW,cycle.str("id")) }) }
+        if (cycle != null) items(people.size) { i -> val id = people[i].str("id"); PayRunActions(id, cycle.str("id"), kind, statements.firstOrNull { it.str("employee_id") == id }, calculated[i]) }
         items(statements.size) { i ->
             val s = statements[i]
             AppCard(padding = PaddingValues(0.dp)) {

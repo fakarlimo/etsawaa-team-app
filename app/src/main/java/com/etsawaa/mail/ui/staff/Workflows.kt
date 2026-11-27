@@ -23,12 +23,14 @@ fun choiceInput(key: String, label: String, values: List<Pair<String,String>>, i
 fun boolInput(key: String, label: String, initial: Boolean = false) = Input(key,label,"bool",initial.toString(),false)
 
 @Composable
-fun NativeForm(title: String, fields: List<Input>, identity: String = title, submit: String = "Save", onSave: suspend (JsonObject) -> Unit) {
+fun NativeForm(title: String, fields: List<Input>, identity: String = title, submit: String = "Save", onSaved: () -> Unit = {}, onSave: suspend (JsonObject) -> Unit) {
     val t = tr()
     val (act, run) = rememberAction()
     val toast = LocalToast.current
-    val values = fields.map { field -> field to if (field.type in listOf("password","answer")) remember(identity, field.key) { mutableStateOf(field.initial) } else rememberSaveable(identity, field.key) { mutableStateOf(field.initial) } }
+    val values = fields.map { field -> field to if (field.type in listOf("password","answer","secret")) remember(identity, field.key) { mutableStateOf(field.initial) } else rememberSaveable(identity, field.key) { mutableStateOf(field.initial) } }
     var invalid by remember { mutableStateOf(false) }
+    var dirty by rememberSaveable(identity) { mutableStateOf(false) }
+    ProtectUnsavedChanges(dirty, act.busy) { values.forEach { (field,state) -> state.value=field.initial }; dirty=false }
     AppCard {
         SectionTitle(t(title))
         values.forEach { (f,state) ->
@@ -37,30 +39,32 @@ fun NativeForm(title: String, fields: List<Input>, identity: String = title, sub
                 "multi" -> {
                     val selected=(Json.parseToJsonElement(state.value) as JsonArray).map{it.jsonPrimitive.content}
                     SectionTitle(label)
-                    f.options.forEach{(key,title)->Check(t(title),key in selected){on->state.value=JsonArray((if(on)selected+key else selected-key).map{JsonPrimitive(it)}).toString()}}
+                    f.options.forEach{(key,title)->Check(t(title),key in selected){on->if(!act.busy){dirty=true;state.value=JsonArray((if(on)selected+key else selected-key).map{JsonPrimitive(it)}).toString()}}}
                 }
-                "bool" -> Check(label, state.value == "true") { state.value = it.toString() }
-                "choice" -> Select(label, state.value, f.options.map { it.first to t(it.second) }) { state.value = it }
-                else -> Field(state.value, { state.value = it }, label, password = f.type in listOf("password","answer"), ltr = f.type in listOf("date","decimal","integer","email"), keyboard = when(f.type) { "integer" -> KeyboardType.Number; "decimal" -> KeyboardType.Decimal; "email" -> KeyboardType.Email; else -> KeyboardType.Text }, help = if (f.type == "date") "YYYY-MM-DD" else null, enabled = !act.busy)
+                "bool" -> Check(label, state.value == "true") { if(!act.busy){dirty=true;state.value = it.toString()} }
+                "choice" -> Select(label, state.value, f.options.map { it.first to t(it.second) }) { if(!act.busy){dirty=true;state.value = it} }
+                else -> Field(state.value, { if(!act.busy){dirty=true;state.value = it} }, label, password = f.type in listOf("password","answer","secret"), ltr = f.type in listOf("date","decimal","signed_decimal","integer","email"), keyboard = when(f.type) { "integer" -> KeyboardType.Number; "decimal", "signed_decimal" -> KeyboardType.Decimal; "email" -> KeyboardType.Email; else -> KeyboardType.Text }, help = if (f.type == "date") "YYYY-MM-DD" else null, enabled = !act.busy)
             }
         }
         if(invalid) ErrorBanner(t("Please complete the required fields."))
         act.error?.let { ErrorBanner(t.error(it)) }
         Btn(t(submit), {
-            invalid = values.any { (f,s) -> (f.required && s.value.isBlank()) || (s.value.isNotBlank() && when(f.type) { "date" -> runCatching { LocalDate.parse(s.value) }.isFailure; "integer" -> s.value.toIntOrNull()?.let { it >= 0 } != true; "decimal" -> s.value.toDoubleOrNull()?.let { it.isFinite() && it >= 0 } != true; "password" -> s.value.length < 6; else -> false }) }
+            invalid = values.any { (f,s) -> (f.required && s.value.isBlank()) || (s.value.isNotBlank() && when(f.type) { "date" -> runCatching { LocalDate.parse(s.value) }.isFailure; "integer" -> s.value.toIntOrNull()?.let { it >= 0 } != true; "decimal" -> s.value.toDoubleOrNull()?.let { it.isFinite() && it >= 0 } != true; "signed_decimal" -> s.value.toDoubleOrNull()?.isFinite() != true; "password" -> s.value.length < 6; else -> false }) }
             if (!invalid) run({
                 val payload = buildJsonObject { values.forEach { (f,s) ->
-                    if (s.value.isNotBlank() || f.type == "text" || f.type in listOf("choice", "date", "email", "password", "answer")) when(f.type) {
+                    if (s.value.isNotBlank() || f.type == "text" || f.type in listOf("choice", "date", "email", "password", "answer", "secret")) when(f.type) {
                         "multi" -> put(f.key,Json.parseToJsonElement(s.value))
                         "integer" -> put(f.key,s.value.toInt())
-                        "decimal" -> put(f.key,s.value.toDouble())
+                        "decimal", "signed_decimal" -> put(f.key,s.value.toDouble())
                         "bool" -> put(f.key,s.value == "true")
-                        "password", "answer" -> put(f.key,s.value)
+                        "password", "answer", "secret" -> put(f.key,s.value)
                         else -> put(f.key,s.value.trim())
                     }
                 } }
                 onSave(payload)
-            }, { toast(t("Saved successfully")) })
+                dirty=false
+                values.filter{it.first.type in listOf("password","answer","secret")}.forEach{it.second.value=""}
+            }, { toast(t("Saved successfully")); onSaved() })
         }, Modifier.fillMaxWidth(), busy = act.busy)
     }
 }
@@ -82,30 +86,50 @@ fun AttendanceEditor(employeeId: String) {
             })
         })
     }
-    NativeForm("Date range",listOf(dateInput("from","From"),dateInput("to","To"),choiceInput("status","Status",statuses,"present"),boolInput("overwrite","Overwrite existing records")),identity="range:$employeeId") { p ->
+    NativeForm("Date range",listOf(dateInput("from","From"),dateInput("to","To"),choiceInput("status","Status",statuses,"present"),boolInput("overwrite","Overwrite existing records"),boolInput("all","All employees")),identity="range:$employeeId") { p ->
         require(p.str("from") <= p.str("to"))
-        repo.command("submit_attendance_range",JsonObject(p + ("employee_id" to JsonPrimitive(employeeId))))
+        val targets=if(p.bool("all"))repo.state("employees").rows.filter{it.str("joined_on")<=p.str("to") && (it.strOrNull("ended_on")==null || it.str("ended_on")>=p.str("from"))}.map{it.str("id")} else listOf(employeeId)
+        for(target in targets)repo.command("submit_attendance_range",JsonObject(p.filterKeys{it!="all"} + ("employee_id" to JsonPrimitive(target))))
     }
     NativeForm("Clear attendance",listOf(dateInput("day","Date")),identity="clear:$employeeId",submit="Clear") { p -> repo.command("clear_attendance",JsonObject(p + ("employee_id" to JsonPrimitive(employeeId)))) }
 }
 
 @Composable
-fun PayRunActions(employee: String, cycle: String, kind: String, saved: JsonObject?) {
+fun PayRunActions(employee: String, cycle: String, kind: String, saved: JsonObject?, data: JsonObject?) {
     val repo = LocalStaff.current
     val t = tr()
-    val data = statement(employee,cycle,kind)
     val (act, run) = rememberAction()
     var confirm by rememberSaveable { mutableStateOf(false) }
+    var statementForm by rememberSaveable(saved?.str("id")){mutableStateOf(false)}
+    val nav=LocalNav.current
     AppCard {
         SectionTitle(repo.name(employee))
-        data?.let { Info(t("Amount"),money(it.num("amount"),t.arabic)); it.strOrNull("missing_days")?.let { days -> Info(t("Not marked"),days) } }
+        data?.let {
+            Info(t("Amount"),money(it.num("amount"),t.arabic))
+            if (kind == "payroll" && it.num("missing_days") > 0) Info(t("Not marked"),it.str("missing_days"))
+            if (it.num("pending_requests") > 0) Info(t("Employee requests"), it.str("pending_requests"))
+        }
+        val tracksCommissionAttendance = rows("system_settings").rows.firstOrNull { it.str("key")=="ratings" }?.obj("value")?.get("commission_attendance")?.toString() != "false"
+        val ready = data != null && data.str("ends_on") < today().toString() && (kind != "payroll" || (data.str("pay_mode")=="commission" && !tracksCommissionAttendance) || data.num("missing_days") == 0.0) && data.num("pending_requests") == 0.0
         saved?.let { StatusPill(it.str("status"),t.label(it.str("status"))) }
         act.error?.let { ErrorBanner(t.error(it)) }
         if(saved?.str("status") !in listOf("approved","paid")) {
             Check(t("I reviewed this statement"),confirm) { confirm=it }
-            Btn(t("Approve"),{ run({ repo.command("approve_statement",buildJsonObject { put("employee_id",employee);put("cycle_id",cycle);put("kind",kind) }) }) { confirm=false } },enabled=confirm && data != null,busy=act.busy)
+            Btn(t("Approve"),{ run({ repo.command("approve_statement",buildJsonObject { put("employee_id",employee);put("cycle_id",cycle);put("kind",kind) }) }) { confirm=false } },enabled=confirm && ready,busy=act.busy)
         }
-        if(saved?.str("status") == "approved") {
+        if(saved?.str("status") in listOf("approved","paid")) {
+            val paid=saved?.str("status")=="paid"
+            val title=if(paid)"Create settlement" else "Reopen for correction"
+            Btn(t(title),{nav.request{statementForm=!statementForm}},kind=BtnKind.Outline)
+            if(statementForm && saved!=null) {
+                val key=rememberSaveable(saved.str("id"),paid){UUID.randomUUID().toString()}
+                NativeForm(title,if(paid) listOf(Input("amount","Amount","signed_decimal",""),dateInput("due_on","Due date"),textInput("reason","Reason")) else listOf(textInput("reason","Correction reason")),identity="statement-change:${saved.str("id")}:$paid",onSaved={statementForm=false}) { p ->
+                    if(paid && p.num("amount")==0.0)throw StaffException("INVALID_INPUT")
+                    repo.command(if(paid)"create_settlement" else "correct_statement",JsonObject(p+((if(paid)"statement_id" else "id") to JsonPrimitive(saved.str("id")))),key)
+                }
+            }
+        }
+        if(saved?.str("status") == "approved" && saved.num("amount") > 0) {
             var key by rememberSaveable(saved.str("id")) { mutableStateOf(UUID.randomUUID().toString()) }
             NativeForm("Mark as received",listOf(choiceInput("method","Payment method",listOf("cash" to "Cash","bank_transfer" to "Bank transfer"),"cash")),identity="receive:${saved.str("id")}") { p ->
                 repo.command("mark_received",buildJsonObject { put("statement_ids",buildJsonArray { add(saved["id"]!!) });put("method",p["method"]!!) },key)
@@ -120,18 +144,20 @@ fun SalaryManagementScreen() {
     val t=tr()
     val employees=rows("employees").rows
     val profiles=rows("profiles").rows
+    val primary=rows("system_settings").rows.firstOrNull{it.str("key")=="primary_admin"}?.str("value")?.trim('"')
     val rules=rows("compensation_rules")
     val cycle=cycleFor(rows("work_cycles").rows)
     var employee by rememberSaveable { mutableStateOf("") }
     PageFrame(t("Salary management"),onRefresh={repo.refreshAll()}) {
-        item { Select(t("Employee"),employee,listOf("" to t("Default"))+profiles.filter{it.str("role")!="administrator"}.map{it.str("id") to it.str("full_name")}){employee=it} }
-        if(rules.loaded) item {
-            val rule=ruleFor(rules.rows,employee,cycle.start.toString()) ?: rules.rows.filter{it.strOrNull("employee_id")==null}.maxByOrNull{it.str("effective_on")}
+        item { Select(t("Employee"),employee,listOf("" to t("Default"))+profiles.filter{it.bool("active") && it.str("id")!=primary}.map{it.str("id") to it.str("full_name")}){employee=it} }
+        if(rules.error != null) item { ErrorBanner(t.error(rules.error)) }
+        if(rules.loaded && cycle.id != null) item {
+            val rule=ruleFor(rules.rows,employee,cycle.start.toString()) ?: rules.rows.filter{it.strOrNull("employee_id")==null && it.str("effective_on")<=cycle.start.toString()}.maxByOrNull{it.str("effective_on")}
             NativeForm(if(employee.isBlank()) "Default" else "Employment",listOf(dateInput("effective_on","Effective from cycle",cycle.start.toString()),decimalInput("base_salary","Base salary",rule?.str("base_salary") ?: "3000"),integerInput("target","Target",rule?.str("target") ?: "80"),decimalInput("reward","Reward per extra merchant",rule?.str("reward") ?: "100"))+(if(employee.isBlank()) listOf(decimalInput("commission","Default commission per approved merchant",rule?.str("commission") ?: "0")) else listOf(textInput("reason","Reason"))),identity="salary:$employee:${rule?.str("id")}") { p ->
                 repo.command(if(employee.isBlank()) "save_default_compensation" else "save_employment",if(employee.isBlank()) p else JsonObject(p+("employee_id" to JsonPrimitive(employee))))
             }
         }
-        if(employee.isNotBlank()) item { PayModeForm(employee,cycle) }
+        if(employee.isNotBlank() && cycle.id != null) item { PayModeForm(employee,cycle) }
     }
 }
 
@@ -139,9 +165,18 @@ fun SalaryManagementScreen() {
 fun PayModeForm(employee: String,cycle: Cycle) {
     val repo=LocalStaff.current
     val t=tr()
-    val statements=rows("statements").rows
+    val statementsState=rows("statements")
+    val terms=rows("employee_cycle_terms")
+    val rules=rows("compensation_rules")
+    if (!statementsState.loaded || !terms.loaded || !rules.loaded) {
+        listOf(statementsState,terms,rules).firstOrNull{it.error!=null}?.error?.let{ErrorBanner(t.error(it))} ?: Loading()
+        return
+    }
+    val statements=statementsState.rows
+    val rule=terms.rows.firstOrNull{it.str("employee_id")==employee && it.str("cycle_id")==cycle.id} ?: ruleFor(rules.rows,employee,cycle.start.toString())
+    val defaults=ruleFor(rules.rows.filter{it.strOrNull("employee_id")==null},employee,cycle.start.toString())
     val locked=statements.any{it.str("employee_id")==employee && it.str("cycle_id")==cycle.id && it.str("status") in listOf("approved","paid")}
-    NativeForm("Change pay system",listOf(choiceInput("p_mode","Pay system",listOf("salary" to "Salary","commission" to "Commission"),"salary"),decimalInput("p_commission","Commission per approved merchant"),choiceInput("p_effective_on","Starts from cycle",(if(locked) emptyList() else listOf(cycle.start.toString() to t("Current cycle")))+listOf(cycle.end.plusDays(1).toString() to t("Next cycle")),if(locked) cycle.end.plusDays(1).toString() else cycle.start.toString()),textInput("p_reason","Reason")),identity="paymode:$employee") { p -> repo.rpc("set_pay_mode",JsonObject(p+("p_employee" to JsonPrimitive(employee))));repo.refreshAll() }
+    NativeForm("Change pay system",listOf(choiceInput("p_mode","Pay system",listOf("salary" to "Salary","commission" to "Commission"),rule?.strOrNull("pay_mode") ?: "salary"),decimalInput("p_commission","Commission per approved merchant",rule?.strOrNull("commission") ?: defaults?.strOrNull("commission") ?: "0"),choiceInput("p_effective_on","Starts from cycle",(if(locked) emptyList() else listOf(cycle.start.toString() to t("Current cycle")))+listOf(cycle.end.plusDays(1).toString() to t("Next cycle")),cycle.end.plusDays(1).toString()),textInput("p_reason","Reason")),identity="paymode:$employee:${rule}:${locked}") { p -> repo.rpc("set_pay_mode",JsonObject(p+("p_employee" to JsonPrimitive(employee))));repo.refreshAll() }
 }
 
 @Composable
@@ -149,13 +184,16 @@ fun UserActions(person: JsonObject) {
     val repo=LocalStaff.current
     val me=profile()
     val viewer=LocalViewer.current
+    val primary=rows("system_settings").rows.firstOrNull{it.str("key")=="primary_admin"}?.str("value")?.trim('"')
     val id=person.str("id")
-    val employment=rows("employees").rows.firstOrNull{it.str("id")==id}
+    val employmentState=rows("employees")
+    if (!employmentState.loaded) { employmentState.error?.let { ErrorBanner(tr().error(it)) } ?: Loading(); return }
+    val employment=employmentState.rows.firstOrNull{it.str("id")==id}
     val (act,run)=rememberAction()
     val t=tr()
-    if(person.str("role")!="administrator") NativeForm("Employment",listOf(choiceInput("role","Role",listOf("employee" to "Employee","team_leader" to "Sales manager"),person.str("role")),dateInput("joined_on","Joined on",employment?.str("joined_on") ?: today().toString()),dateInput("ended_on","Ended on",employment?.str("ended_on").orEmpty(),false),textInput("title","Job title",employment?.str("title").orEmpty(),false),textInput("reason","Reason")),identity="employment:$id") { p ->repo.command("save_employment",JsonObject(p+("employee_id" to JsonPrimitive(id)))) }
+    if(person.str("role")!="administrator") NativeForm("Employment",listOf(choiceInput("role","Role",listOf("employee" to "Employee","team_leader" to "Sales manager"),person.str("role")),dateInput("joined_on","Joined on",employment?.str("joined_on") ?: today().toString()),dateInput("ended_on","Ended on",employment?.str("ended_on").orEmpty(),false),textInput("title","Job title",employment?.str("title").orEmpty(),false),textInput("reason","Reason")),identity="employment:$id:${employment}") { p ->repo.command("save_employment",JsonObject(p+("employee_id" to JsonPrimitive(id)))) }
     NativeForm("Job title",listOf(textInput("p_title","Job title",person.str("job_title"),false)),identity="job:$id") { p ->require(p.str("p_title").length<=60);repo.rpc("set_job_title",JsonObject(p+("p_user" to JsonPrimitive(id))));repo.refreshAll() }
-    if(id!=me?.str("id") && (!Roles.isAdmin(person.str("role")) || me?.str("role")==Roles.ADMIN)) {
+    if(id!=me?.str("id") && id!=primary) {
         NativeForm("Change password",listOf(Input("password","New password","password")),identity="password:$id") { p ->repo.serverCommand("set_password",JsonObject(p+("id" to JsonPrimitive(id)))) }
         AppCard {
             var confirmed by rememberSaveable(id) { mutableStateOf(false) }
@@ -169,9 +207,9 @@ fun UserActions(person: JsonObject) {
 }
 
 @Composable
-fun CreateUserForm(users: Boolean) {
+fun CreateUserForm(users: Boolean, onSaved: () -> Unit = {}) {
     val repo=LocalStaff.current
-    NativeForm("Create account",listOf(textInput("full_name","Full name"),Input("email","Email","email"),Input("password","Initial password","password"),choiceInput("role","Role",listOf("employee" to "Employee","team_leader" to "Sales manager")+(if(users) listOf("administrator" to "Administrator") else emptyList()),"employee"),dateInput("joined_on","Joined on"))) { p ->repo.serverCommand("create_user",p) }
+    NativeForm("Create account",listOf(textInput("full_name","Full name"),Input("email","Email","email"),Input("password","Initial password","password"),choiceInput("role","Role",listOf("employee" to "Employee","team_leader" to "Sales manager")+(if(users) listOf("administrator" to "Administrator") else emptyList()),"employee"),dateInput("joined_on","Joined on")),onSaved=onSaved) { p ->repo.serverCommand("create_user",p) }
 }
 
 @Composable
@@ -322,4 +360,18 @@ fun DuplicateReviews() {
         }
         act.error?.let{ErrorBanner(t.error(it))}
     }}
+}
+
+/** Bonus and deduction fields are the portal AdjustmentForm contract. */
+@Composable
+fun AdjustmentEditor(employee: String) {
+    val repo=LocalStaff.current
+    val t=tr()
+    val nav=LocalNav.current
+    var open by rememberSaveable(employee){mutableStateOf(false)}
+    Btn(t("Bonus or deduction"),{nav.request{open=!open}},kind=BtnKind.Outline)
+    if(open) NativeForm("Bonus or deduction",listOf(choiceInput("kind","Type",listOf("bonus" to "Bonus","penalty" to "Deduction"),"bonus"),decimalInput("amount","Amount",""),dateInput("effective_on","Effective date"),textInput("reason","Reason")),identity="adjustment:$employee",onSaved={open=false}) { p ->
+        if(p.num("amount")<=0)throw StaffException("INVALID_INPUT")
+        repo.command("submit_adjustment",JsonObject(p+("employee_id" to JsonPrimitive(employee))))
+    }
 }

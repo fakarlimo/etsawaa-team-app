@@ -56,10 +56,15 @@ class StaffRepository(private val context: Context) {
     private val _hiddenPages = MutableStateFlow<Set<String>>(emptySet())
     val hiddenPages: StateFlow<Set<String>> = _hiddenPages.asStateFlow()
 
+    private val refreshLock = Mutex()
+    private var refreshJob: kotlinx.coroutines.Job? = null
+    @Volatile private var refreshQueued = false
     private val loadLocks = HashMap<String, Mutex>()
 
     /** Link from a tapped notification, opened once the shell is showing. */
     val pendingHref = MutableStateFlow<String?>(null)
+    val pendingMailOpen = MutableStateFlow(false)
+    val pendingHrefOwner = MutableStateFlow<String?>(null)
 
     init { client.onSessionLost = { invalidate() } }
 
@@ -79,7 +84,8 @@ class StaffRepository(private val context: Context) {
         _tables.value = emptyMap()
         _directory.value = emptyList()
         _hiddenPages.value = emptySet()
-        pendingHref.value = null
+        if (notifyAuth || pendingHrefOwner.value == null) pendingHref.value = null
+        if (notifyAuth) { pendingMailOpen.value=false; pendingHrefOwner.value=null }
         com.etsawaa.mail.ui.staff.PortalImages.clear()
         com.etsawaa.mail.notifications.StaffNotifications.cancelAll(context)
         androidx.work.WorkManager.getInstance(context).cancelAllWorkByTag("staff")
@@ -96,6 +102,7 @@ class StaffRepository(private val context: Context) {
         if (!row.bool("active")) throw StaffException("NOT_PROVISIONED")
         if (epoch != generation) throw kotlinx.coroutines.CancellationException()
         _profile.value = row
+        if (pendingHrefOwner.value != null && pendingHrefOwner.value != id) { pendingHref.value=null;pendingHrefOwner.value=null }
         store.cacheProfile(row.toString(), id)
         row.strOrNull("email")?.let { store.setEmail(it) }
         refreshPermissions()
@@ -128,7 +135,7 @@ class StaffRepository(private val context: Context) {
         scope.launch { load(table) }
     }
 
-    suspend fun load(table: String) {
+    suspend fun load(table: String, publishRevision: Boolean = true) {
         if (_profile.value == null) return
         val epoch = generation
         val lock = synchronized(loadLocks) { loadLocks.getOrPut(table) { Mutex() } }
@@ -136,7 +143,11 @@ class StaffRepository(private val context: Context) {
             if (epoch != generation) return
             _tables.update { it + (table to (it[table] ?: TableState()).copy(loading = true, error = null)) }
             runCatching { client.rows(table) }
-                .onSuccess { rows -> if (epoch == generation) _tables.update { it + (table to TableState(rows, loading = false, loaded = true)) } }
+                .onSuccess { rows -> if (epoch == generation) {
+                    val changed = _tables.value[table]?.rows != rows
+                    _tables.update { it + (table to TableState(rows, loading = false, loaded = true)) }
+                    if (changed && publishRevision) revision.update { it + 1 }
+                } }
                 .onFailure { e ->
                     if (epoch == generation) _tables.update { it + (table to (it[table] ?: TableState()).copy(loading = false, error = (e as? StaffException)?.code ?: "OFFLINE")) }
                 }
@@ -156,29 +167,56 @@ class StaffRepository(private val context: Context) {
 
     /** Re-reads every loaded table, the profile and the directory (after a write or a pull to refresh). */
     suspend fun refreshAll() {
+      refreshLock.withLock {
         if (_profile.value == null) return
         val epoch = generation
         val names = _tables.value.filterValues { it.loaded || it.error != null }.keys
         runCatching { loadProfile() }
-        for (t in names) { if (epoch != generation) return; load(t) }
+        for (t in names) { if (epoch != generation) return; load(t, publishRevision = false) }
         if (epoch != generation) return
         refreshDirectory()
         revision.update { it + 1 }
+      }
     }
 
-    fun refreshAllAsync() { scope.launch { refreshAll() } }
+    @Synchronized fun refreshAllAsync() {
+        refreshQueued=true
+        if(refreshJob?.isActive==true)return
+        refreshJob=scope.launch {
+            while (true) {
+                synchronized(this@StaffRepository) {
+                    if (!refreshQueued) { refreshJob=null; return@launch }
+                    refreshQueued=false
+                }
+                kotlinx.coroutines.delay(150)
+                refreshAll()
+            }
+        }
+    }
 
     /** app_command write; refreshes loaded data on success. */
     suspend fun command(action: String, payload: JsonObject, key: String = java.util.UUID.randomUUID().toString()): JsonObject {
+        val epoch = generation
         val res = client.command(action, payload, key)
-        if (action !in QUIET) scope.launch { refreshAll() }
+        if (epoch != generation) throw kotlinx.coroutines.CancellationException()
+        if (action !in QUIET) refreshAllAsync()
         return res
     }
 
-    suspend fun serverCommand(action: String, payload: JsonObject = JsonObject(emptyMap())): JsonObject =
-        client.serverCommand(action, payload).also { scope.launch { refreshAll() } }
+    suspend fun serverCommand(action: String, payload: JsonObject = JsonObject(emptyMap())): JsonObject {
+        val epoch = generation
+        val result = client.serverCommand(action, payload)
+        if (epoch != generation) throw kotlinx.coroutines.CancellationException()
+        if (action !in setOf("mfa_status", "health", "messaging_status")) refreshAllAsync()
+        return result
+    }
 
-    suspend fun rpc(name: String, args: JsonObject = JsonObject(emptyMap())) = client.rpc(name, args)
+    suspend fun rpc(name: String, args: JsonObject = JsonObject(emptyMap())): kotlinx.serialization.json.JsonElement {
+        val epoch = generation
+        val result = client.rpc(name, args)
+        if (epoch != generation) throw kotlinx.coroutines.CancellationException()
+        return result
+    }
 
     fun name(id: String?): String {
         if (id.isNullOrBlank()) return "—"
@@ -210,13 +248,7 @@ class StaffRepository(private val context: Context) {
     }
 
     suspend fun signOut() {
-        invalidate()
-        unregisterPush()
-        client.signOut()
-        _profile.value = null
-        _tables.value = emptyMap()
-        _directory.value = emptyList()
-        _hiddenPages.value = emptySet()
+        client.signOut { invalidate() }
     }
 
     companion object {

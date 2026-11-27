@@ -26,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -100,6 +101,10 @@ fun BusinessListScreen(kind: String) {
     var q by rememberSaveable(kind) { mutableStateOf("") }
     var status by rememberSaveable(kind) { mutableStateOf("all") }
     var archived by rememberSaveable(kind) { mutableStateOf(false) }
+    var transferring by rememberSaveable(kind) { mutableStateOf(false) }
+    var selectedJson by rememberSaveable(kind) { mutableStateOf("[]") }
+    val selected = (kotlinx.serialization.json.Json.parseToJsonElement(selectedJson) as JsonArray).map { it.toString().trim('"') }.toSet()
+    fun select(id: String) { selectedJson = JsonArray((if(id in selected) selected-id else selected+id).map { JsonPrimitive(it) }).toString() }
     val base = state.rows.filter { it.str("kind") == kind && it.bool("archived") == archived }
     val shown = base.filter { r ->
         (status == "all" || r.str("status") == status) &&
@@ -109,6 +114,7 @@ fun BusinessListScreen(kind: String) {
         t(pageTitle(kind)),
         t.pick("${number(shown.size, ar)} من ${number(base.size, ar)}", "${shown.size} of ${base.size}"),
         onRefresh = { repo.load("business_records") },
+        actions = { if (kind != "merchant") RoundIcon(AppIcons.Chart, t("Compare"), { nav.open(Page.COMPARE, kind) }) },
         floating = { m -> Btn(t(if (kind == "merchant") "Add merchant" else if (kind == "shipping") "Add company" else "Add supplier"), { nav.open(Page.MERCHANT, "new:$kind") }, m, icon = AppIcons.Plus) },
     ) {
         item {
@@ -120,6 +126,12 @@ fun BusinessListScreen(kind: String) {
                         T(t.label(s), size = 11.sp, color = pal.textMuted, maxLines = 1)
                     }
                 }
+            }
+        }
+        if(admin) item { Btn(t("Move to employee"), { transferring=!transferring },kind=BtnKind.Outline) }
+        if(admin && transferring && selected.isNotEmpty()) item {
+            NativeForm("Move to employee",listOf(choiceInput("to_id","Move to",repo.directory.collectAsState().value.filter{it["active"]?.toString()!="false"}.map{it.str("id") to it.str("full_name")}),choiceInput("appointment_action","Appointment handling",listOf("reassign" to "Reassign appointments","cancel" to "Cancel appointments"),"reassign")),identity="bulk-transfer:$kind",onSaved={selectedJson="[]";transferring=false}) { p ->
+                repo.command("admin_transfer",JsonObject(p+("business_ids" to JsonArray(selected.map{JsonPrimitive(it)}))))
             }
         }
         item { Field(q, { q = it }, t("Search")) }
@@ -135,14 +147,14 @@ fun BusinessListScreen(kind: String) {
         else if (shown.isEmpty()) item { EmptyState(t("No records yet"), t("Add the first record to get started."), AppIcons.Store) }
         items(shown.size, key = { shown[it].str("id") }) { i ->
             val b = shown[i]
-            AppCard(padding = PaddingValues(0.dp), onClick = { nav.open(Page.MERCHANT, b.str("id")) }) {
+            AppCard(padding = PaddingValues(0.dp), onClick = { if(transferring) select(b.str("id")) else nav.open(Page.MERCHANT, b.str("id")) }) {
                 ListRow(
                     title = b.str("name"),
                     subtitle = listOfNotNull(
                         b.strOrNull("category")?.let { t(it) }, b.strOrNull("governorate")?.let { t(it) },
                         if (admin || b.str("owner_id") != me?.str("id")) repo.name(b.str("owner_id")) else null,
                     ).joinToString(" · "),
-                    leading = { InitialsAvatar(b.str("name"), 42.dp, bg = pal.hero, square = true) },
+                    leading = { if(transferring) Checkbox(b.str("id") in selected,{select(b.str("id"))}) else InitialsAvatar(b.str("name"), 42.dp, bg = pal.hero, square = true) },
                     trailing = { StatusPill(b.str("status"), t.label(b.str("status"))) },
                 )
             }
@@ -214,7 +226,7 @@ private fun BusinessDetail(id: String) {
             ChipRow(listOf(
                 "overview" to t("Overview"), "comments" to "${t("Comments")} ${comments.size}", "appointments" to "${t("Appointments")} ${appts.size}",
                 "photos" to t("Photos"), "voice" to t("Voice notes"), "actions" to t("Actions"), "history" to t("History"),
-            ), tab, { tab = it })
+            ), tab, { next -> nav.request { tab = next } })
         }
         when (tab) {
             "overview" -> item {
@@ -259,7 +271,7 @@ private fun BusinessDetail(id: String) {
                 items(appts.size) { i -> AppointmentCard(appts[i], b) }
             }
             "photos" -> item { PhotoPosts(id, me?.str("role") == Roles.ADMIN) }
-            "voice" -> item { VoiceNotes(id, me?.str("role") == Roles.ADMIN) }
+            "voice" -> item { VoiceNotes(id, admin) }
             "actions" -> item { androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { if (b != null) MerchantActions(b) } }
             "history" -> {
                 if (history.isEmpty()) item { EmptyState(t.pick("لا يوجد سجل", "No history"), icon = AppIcons.History) }
@@ -364,7 +376,19 @@ private fun BusinessForm(record: JsonObject?, kind: String) {
     var platformJson by rememberSaveable(id) { mutableStateOf(JsonArray(existingPlatforms).toString()) }
     val platformRows = kotlinx.serialization.json.Json.parseToJsonElement(platformJson) as JsonArray
     var candidateJson by rememberSaveable(id) { mutableStateOf("") }
+    val initialValues = rememberSaveable(id) { JsonObject(v.mapValues { JsonPrimitive(it.value) }).toString() }
+    var saved by rememberSaveable(id) { mutableStateOf(false) }
     val (act, run) = rememberAction()
+    val initialCoverage = rememberSaveable(id) { coverageJson }
+    val initialPlatforms = rememberSaveable(id) { platformJson }
+    val initialPhones = rememberSaveable(id) { JsonArray(extraPhones.map { buildJsonArray { add(JsonPrimitive(it.first));add(JsonPrimitive(it.second)) } }).toString() }
+    val phoneJson = JsonArray(extraPhones.map { buildJsonArray { add(JsonPrimitive(it.first));add(JsonPrimitive(it.second)) } }).toString()
+    com.etsawaa.mail.ui.app.ProtectUnsavedChanges(!saved && (JsonObject(v.mapValues { JsonPrimitive(it.value) }).toString() != initialValues || coverageJson != initialCoverage || platformJson != initialPlatforms || phoneJson != initialPhones),act.busy) {
+        val initial=kotlinx.serialization.json.Json.parseToJsonElement(initialValues).jsonObject
+        v.clear();initial.forEach{(k,value)->v[k]=(value as JsonPrimitive).content}
+        coverageJson=initialCoverage;platformJson=initialPlatforms
+        extraPhones.clear();(kotlinx.serialization.json.Json.parseToJsonElement(initialPhones) as JsonArray).forEach { value -> val pair=value as JsonArray;extraPhones.add((pair[0] as JsonPrimitive).content to (pair[1] as JsonPrimitive).content) }
+    }
     var local by remember { mutableStateOf<String?>(null) }
     val statusChanged = record != null && v["status"] != record.str("status")
     fun options(k: String) = lookups.filter { it.str("kind") == k && it.bool("active") }.map { it.str("name") to (if (t.arabic) it.strOrNull("name_ar") ?: it.str("name") else it.str("name")) }
@@ -452,7 +476,7 @@ private fun BusinessForm(record: JsonObject?, kind: String) {
             options("platform").forEach { (key,label) -> if (platformRows.none { it.jsonObject.str("platform") == key }) Btn(label, { platformJson = JsonArray(platformRows + buildJsonObject { put("platform",key);put("commission",0) }).toString() },kind=BtnKind.Outline) }
         } }
         if (act.error?.contains("DUPLICATE_RECORD") == true && candidateJson.isNotBlank()) item {
-            NativeForm("Request review",listOf(textInput("reason","Reason"))) { fields -> repo.command("request_duplicate_review", buildJsonObject { put("candidate",kotlinx.serialization.json.Json.parseToJsonElement(candidateJson));put("reason",fields["reason"]!!) });nav.back() }
+            NativeForm("Request review",listOf(textInput("reason","Reason")),onSaved={ saved=true;nav.back() }) { fields -> repo.command("request_duplicate_review", buildJsonObject { put("candidate",kotlinx.serialization.json.Json.parseToJsonElement(candidateJson));put("reason",fields["reason"]!!) }) }
         }
         item {
             (local ?: act.error?.let { t.error(it) })?.let { ErrorBanner(it) }
@@ -489,7 +513,7 @@ private fun BusinessForm(record: JsonObject?, kind: String) {
                         put("coverage", coverage)
                     }
                     candidateJson = payload.toString()
-                    run({ repo.command("save_business", payload) }) { toast(t("Saved successfully")); nav.back() }
+                    run({ repo.command("save_business", payload) }) { saved=true; toast(t("Saved successfully")); nav.back() }
                 }
             }, Modifier.fillMaxWidth(), busy = act.busy)
         }

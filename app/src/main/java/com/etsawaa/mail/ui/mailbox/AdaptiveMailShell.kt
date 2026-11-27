@@ -188,6 +188,8 @@ fun AdaptiveMailShell(
     var showBatchMoveSheet by remember { mutableStateOf(false) }
     var showBatchDestroyConfirm by remember { mutableStateOf(false) }
 
+    val actions=com.etsawaa.mail.ui.app.LocalAppActions.current
+    androidx.compose.runtime.SideEffect { actions.statusBarHero(false) }
     val mailDensity = LocalDensity.current
     val mailDirection = LocalLayoutDirection.current
     var mailWindowLeft by remember { mutableStateOf(0.dp) }

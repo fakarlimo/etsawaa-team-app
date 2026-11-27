@@ -78,10 +78,9 @@ import kotlinx.serialization.json.put
 @Composable
 fun statement(employeeId: String?, cycleId: String?, kind: String): JsonObject? {
     val repo = LocalStaff.current
-    val tables by repo.tables.collectAsState()
     val saved = rows("statements").rows.firstOrNull { it.str("employee_id") == employeeId && it.str("cycle_id") == cycleId && it.str("kind") == kind }
     val version by repo.revision.collectAsState()
-    val stamp = tables.mapValues { it.value.rows }.hashCode() to version
+    val stamp = version
     return produceState<JsonObject?>(null, employeeId, cycleId, kind, stamp) {
         value = if (saved?.str("status") in listOf("approved", "paid")) saved?.obj("snapshot")?.let { JsonObject(it + ("status" to kotlinx.serialization.json.JsonPrimitive(saved!!.str("status")))) }
         else if (employeeId == null || cycleId == null) null else runCatching {
@@ -94,9 +93,8 @@ fun statement(employeeId: String?, cycleId: String?, kind: String): JsonObject? 
 @Composable
 fun ratingSummary(cycleId: String?): List<JsonObject> {
     val repo = LocalStaff.current
-    val tables by repo.tables.collectAsState()
     val version by repo.revision.collectAsState()
-    val stamp = tables.mapValues { it.value.rows }.hashCode() to version
+    val stamp = version
     return produceState(emptyList<JsonObject>(), cycleId, stamp) {
         value = if (cycleId == null) emptyList() else runCatching {
             (repo.rpc("rating_cycle_summary", buildJsonObject { put("p_cycle", cycleId) }) as? JsonArray)?.map { it.jsonObject }.orEmpty()
@@ -121,6 +119,7 @@ fun HomeScreen(notifUnread: Int) {
     val appointments = rows("appointments").rows
     val outcomes = rows("appointment_outcomes").rows
     rows("daily_ratings"); rows("attendance_records")
+    val showOver100 = rows("system_settings").rows.firstOrNull { it.str("key") == "ratings" }?.obj("value")?.get("show_over_100")?.toString() != "false"
     val summary = ratingSummary(cycle.id)
     val mine = summary.firstOrNull { it.str("employee_id") == myId }
     val pay = if (!viewer.isPrimary) statement(myId, cycle.id, "payroll") else null
@@ -154,7 +153,7 @@ fun HomeScreen(notifUnread: Int) {
                         Box(Modifier.clip(RoundedCornerShape(99.dp))) {
                             Ring(((pct ?: 0.0) / 100).toFloat(), size = 124.dp, color = pal.brandPrimary.copy(alpha = 1f)) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    T(pct?.let { "${it.toInt()}%" } ?: "—", size = 28.sp, weight = FontWeight.Bold, color = pal.heroText)
+                                    T(pct?.let { "${(if(showOver100) it else it.coerceAtMost(100.0)).toInt()}%" } ?: "—", size = 28.sp, weight = FontWeight.Bold, color = pal.heroText)
                                     T(t("Cycle rating"), size = 11.sp, color = pal.heroMuted)
                                 }
                             }
@@ -330,13 +329,22 @@ fun NotificationsScreen() {
 
 /** Opens the app page that matches a website link stored in a notification (e.g. "/merchants?id=..."). */
 fun openHref(nav: com.etsawaa.mail.ui.app.Nav, href: String?) {
-    if (href.isNullOrBlank()) return
-    val path = href.substringBefore('?').trim('/')
-    val id = Regex("[?&](id|business|record)=([^&]+)").find(href)?.groupValues?.get(2)
-    val page = Page.entries.firstOrNull { it.key == path.substringBefore('/') } ?: if (path.isBlank()) Page.HOME else null
-    when {
-        page == Page.MERCHANTS && id != null -> nav.open(Page.MERCHANT, id)
-        page != null -> nav.open(page)
-    }
+    val route = notificationRoute(href) ?: return
+    nav.open(route.page, route.arg)
 }
 
+fun notificationRoute(href: String?): com.etsawaa.mail.ui.app.Route? {
+    if(href.isNullOrBlank())return null
+    val uri=runCatching{java.net.URI(href)}.getOrNull() ?: return null
+    val path=uri.path.orEmpty().trim('/')
+    val query=uri.rawQuery.orEmpty().split('&').mapNotNull{part->val pair=part.split('=',limit=2);if(pair.size==2) pair[0] to runCatching{java.net.URLDecoder.decode(pair[1],"UTF-8")}.getOrDefault(pair[1]) else null}.toMap()
+    if(path=="profile" && uri.fragment=="ratings")return com.etsawaa.mail.ui.app.Route(Page.MY_RATING)
+    if(path=="transfers")return com.etsawaa.mail.ui.app.Route(Page.MERCHANTS)
+    val page=Page.entries.firstOrNull{it.key==path.substringBefore('/')} ?: if(path.isBlank())Page.HOME else return null
+    val id=query["id"] ?: query["business"] ?: query["record"]
+    return when {
+        page in listOf(Page.MERCHANTS,Page.SHIPPING,Page.PACKAGING) && id!=null->com.etsawaa.mail.ui.app.Route(Page.MERCHANT,id)
+        page==Page.EMPLOYEES && id!=null->com.etsawaa.mail.ui.app.Route(Page.EMPLOYEE,id)
+        else->com.etsawaa.mail.ui.app.Route(page)
+    }
+}

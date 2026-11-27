@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -74,8 +75,14 @@ val BottomBarSpace: Dp = 104.dp
 @Composable
 fun MainShell(mailUnread: Int, notifUnread: Int, pageContent: @Composable (Route) -> Unit) {
     val nav = LocalNav.current
+    UnsavedChangesDialog(nav)
     val wide = isWide()
-    BackHandler(enabled = nav.stack.size > 1) { nav.back() }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    BackHandler(enabled = nav.stack.size > 1 || nav.dirty) {
+        if (!nav.back()) nav.request {
+            generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }.filterIsInstance<android.app.Activity>().firstOrNull()?.finish()
+        }
+    }
     val route = nav.current
     val activeTab = TABS.firstOrNull { it == route.page } ?: tabFor(nav.stack.first().page)
     Box(Modifier.fillMaxSize().background(pal.surfaceBackground)) {
@@ -107,7 +114,7 @@ private fun Gate(route: Route, content: @Composable (Route) -> Unit) {
             AppIcons.Lock,
             t.pick("الرجوع للرئيسية", "Back to home"),
         ) { nav.tab(Page.HOME) }
-    } else content(route)
+    } else if(route.page==Page.MAIL)content(route) else FoldSafeContent { content(route) }
 }
 
 @Composable
@@ -204,6 +211,8 @@ fun PageFrame(
     content: LazyListScope.() -> Unit,
 ) {
     val nav = LocalNav.current
+    val appActions = LocalAppActions.current
+    androidx.compose.runtime.SideEffect { appActions.statusBarHero(false) }
     val t = tr()
     val scope = rememberCoroutineScope()
     var refreshing by remember { mutableStateOf(false) }
@@ -224,12 +233,14 @@ fun PageFrame(
                 ThemeLangButtons()
             }
             val list: @Composable () -> Unit = {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 LazyColumn(
-                    Modifier.fillMaxSize().safeDrawingPadding(),
+                    Modifier.widthIn(max = 960.dp).fillMaxSize().safeDrawingPadding(),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = if (wide) 32.dp else BottomBarSpace + 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     content = content,
                 )
+                }
             }
             if (onRefresh != null) {
                 PullToRefreshBox(refreshing, { scope.launch { refreshing = true; runCatching { onRefresh() }; refreshing = false } }, Modifier.fillMaxSize()) { list() }

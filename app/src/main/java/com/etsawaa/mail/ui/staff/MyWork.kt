@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.etsawaa.mail.staff.Roles
+import com.etsawaa.mail.staff.obj
 import com.etsawaa.mail.staff.num
 import com.etsawaa.mail.staff.str
 import com.etsawaa.mail.staff.strOrNull
@@ -189,6 +190,9 @@ fun MyRatingScreen() {
     val (cycle, picker) = cyclePicker()
     val ratings = rows("daily_ratings").rows.filter { it.str("employee_id") == me && it.str("day") >= cycle.start.toString() && it.str("day") <= cycle.end.toString() }.sortedByDescending { it.str("day") }
     val summary = ratingSummary(cycle.id).firstOrNull { it.str("employee_id") == me }
+    val config = rows("system_settings").rows.firstOrNull { it.str("key") == "ratings" }?.let { it.obj("value") }
+    val normal = config?.num("normal_max")?.takeIf { it > 0 } ?: 5.0
+    val showOver = config?.get("show_over_100")?.toString() != "false"
     val pct = summary?.strOrNull("pct_to_date")?.toDoubleOrNull() ?: summary?.strOrNull("pct")?.toDoubleOrNull()
     PageFrame(t("My rating"), cycleText(cycle, ar), onRefresh = { repo.load("daily_ratings") }) {
         item { picker() }
@@ -196,7 +200,7 @@ fun MyRatingScreen() {
             AppCard(color = pal.hero) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Ring(((pct ?: 0.0) / 100).toFloat(), size = 104.dp, color = pal.brandPrimary) {
-                        T(pct?.let { "${it.toInt()}%" } ?: "—", size = 24.sp, weight = FontWeight.Bold, color = pal.heroText)
+                        T(pct?.let { "${(if (showOver) it else it.coerceAtMost(100.0)).toInt()}%" } ?: "—", size = 24.sp, weight = FontWeight.Bold, color = pal.heroText)
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         T(t("Cycle rating"), size = 14.sp, weight = FontWeight.Bold, color = pal.heroText)
@@ -213,7 +217,7 @@ fun MyRatingScreen() {
         items(ratings.size) { i ->
             val r = ratings[i]
             val score = r.num("score")
-            val tone = when { score > 5 -> pal.statusSuccess; score >= 4 -> pal.statusSuccess; score >= 3 -> pal.statusWarning; else -> pal.statusDanger }
+            val tone = when { score / normal >= 0.8 -> pal.statusSuccess; score / normal >= 0.6 -> pal.statusWarning; else -> pal.statusDanger }
             AppCard {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(tone.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
@@ -223,7 +227,7 @@ fun MyRatingScreen() {
                         T(day(r.str("day"), ar), size = 14.sp, weight = FontWeight.Bold)
                         T(t.pick("بواسطة ${repo.name(r.str("rated_by"))}", "By ${repo.name(r.str("rated_by"))}"), size = 12.sp, color = pal.textMuted)
                     }
-                    if (score > 5) Pill(t.pick("فوق التارجت", "Above target"), pal.statusSuccessSoft, pal.statusSuccess)
+                    if (score > normal) Pill(t.pick("فوق التارجت", "Above target"), pal.statusSuccessSoft, pal.statusSuccess)
                 }
                 r.strOrNull("note")?.takeIf { it.isNotBlank() }?.let { T(it, size = 13.sp, color = pal.textBody) }
             }

@@ -59,7 +59,8 @@ class StaffAuthViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try { task() } catch (e: StaffException) {
                 _state.update { it.copy(error = e.code) }
-            } catch (e: Exception) {
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) {
                 _state.update { it.copy(error = "REQUEST_FAILED") }
             } finally {
                 _state.update { it.copy(busy = false) }
@@ -170,7 +171,6 @@ class StaffAuthViewModel(app: Application) : AndroidViewModel(app) {
     fun signOut() {
         viewModelScope.launch {
             repo.signOut()
-            _state.value = StaffAuthState(stage = StaffStage.SIGNED_OUT)
         }
     }
 }

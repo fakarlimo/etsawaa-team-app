@@ -319,7 +319,7 @@ private fun RecoveryScreen(s: StaffAuthState, cb: LinkingCallbacks) {
     StepFrame(t("Recover your authenticator"), null, cb.staffCancelRecovery) {
         if (s.recoveryEmail.isNotBlank()) T(t("We sent a code to {{email}}", "email" to s.recoveryEmail), size = 14.sp, color = pal.textBody)
         T(t("Email verification code"), size = 13.sp, weight = FontWeight.Bold, color = pal.textBody)
-        OtpBoxes(enabled = !s.busy, onChange = { code = it }, onComplete = { c -> code = c; if (s.recoveryQuestion.isBlank()) cb.staffCheckRecovery(c) })
+        OtpBoxes(enabled = !s.busy, onChange = { code = it }, onComplete = { c -> code = c; if (s.recoveryQuestion.isBlank()) cb.staffCheckRecovery(c) }, resetKey = s.resendAt)
         if (s.recoveryQuestion.isNotBlank()) {
             T(t(s.recoveryQuestion), size = 14.sp, weight = FontWeight.Bold)
             Field(answer, { answer = it }, t("Recovery answer"), password = true, enabled = !s.busy)
@@ -332,17 +332,17 @@ private fun RecoveryScreen(s: StaffAuthState, cb: LinkingCallbacks) {
 
 /** Six digit boxes; accepts typing, pasting and Arabic-Indic digits. Calls [onComplete] after the sixth digit. */
 @Composable
-fun OtpBoxes(enabled: Boolean, onComplete: (String) -> Unit, onChange: (String) -> Unit = {}) {
+fun OtpBoxes(enabled: Boolean, onComplete: (String) -> Unit, onChange: (String) -> Unit = {}, resetKey: Any? = null) {
     val t = tr()
-    var value by rememberSaveable { mutableStateOf("") }
+    var value by rememberSaveable(resetKey, stateSaver = androidx.compose.ui.text.input.TextFieldValue.Saver) { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue("")) }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    LaunchedEffect(resetKey) { onChange(value.text); runCatching { focus.requestFocus() } }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         BasicTextField(
             value = value,
             onValueChange = { raw ->
-                val digits = raw.map { c -> if (c in '٠'..'٩') ('0' + (c - '٠')) else c }.filter { it.isDigit() }.joinToString("").take(6)
-                value = digits
+                val digits = raw.text.map { c -> if (c in '٠'..'٩') ('0' + (c - '٠')) else c }.filter { it.isDigit() }.joinToString("").take(6)
+                value = androidx.compose.ui.text.input.TextFieldValue(digits, if(digits.length==6) androidx.compose.ui.text.TextRange(0,6) else androidx.compose.ui.text.TextRange(digits.length))
                 onChange(digits)
                 if (digits.length == 6) onComplete(digits)
             },
@@ -354,12 +354,12 @@ fun OtpBoxes(enabled: Boolean, onComplete: (String) -> Unit, onChange: (String) 
                 Box(Modifier.size(1.dp)) { innerTextField() }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     repeat(6) { i ->
-                        val filled = i < value.length
+                        val filled = i < value.text.length
                         Box(
                             Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(14.dp)).background(pal.surfaceCard)
-                                .border(if (i == value.length) 2.dp else 1.dp, if (filled || i == value.length) pal.brandAction else pal.borderStrong, RoundedCornerShape(14.dp)),
+                                .border(if (i == value.text.length) 2.dp else 1.dp, if (filled || i == value.text.length) pal.brandAction else pal.borderStrong, RoundedCornerShape(14.dp)),
                             contentAlignment = Alignment.Center,
-                        ) { T(value.getOrNull(i)?.toString().orEmpty(), size = 22.sp, weight = FontWeight.Bold) }
+                        ) { T(value.text.getOrNull(i)?.toString().orEmpty(), size = 22.sp, weight = FontWeight.Bold) }
                     }
                 }
                 }

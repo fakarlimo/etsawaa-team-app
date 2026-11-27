@@ -326,6 +326,8 @@ fun Notice(text: String, modifier: Modifier = Modifier, warning: Boolean = false
 @Composable
 fun HeroBand(modifier: Modifier = Modifier, bottomPadding: Dp = 44.dp, content: @Composable ColumnScope.() -> Unit) {
     val p = pal
+    val actions=com.etsawaa.mail.ui.app.LocalAppActions.current
+    androidx.compose.runtime.SideEffect { actions.statusBarHero(true) }
     Box(modifier.fillMaxWidth().background(p.hero)) {
         Canvas(Modifier.matchParentSize()) {
             drawCircle(p.brandPrimary.copy(alpha = 0.22f), radius = 130.dp.toPx(), center = Offset(size.width - 40.dp.toPx(), -20.dp.toPx()))
@@ -448,6 +450,8 @@ fun Readable(modifier: Modifier = Modifier, max: Dp = 560.dp, content: @Composab
 
 @Composable
 fun FullScreenMessage(title: String, body: String, icon: ImageVector = AppIcons.Lock, action: String? = null, onAction: (() -> Unit)? = null) {
+    val actions=com.etsawaa.mail.ui.app.LocalAppActions.current
+    androidx.compose.runtime.SideEffect { actions.statusBarHero(false) }
     Box(Modifier.fillMaxSize().background(pal.surfaceBackground), contentAlignment = Alignment.Center) {
         Box(Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.statusBars).padding(16.dp)) { com.etsawaa.mail.ui.app.ThemeLangButtons() }
         EmptyState(title, body, icon, action, onAction)

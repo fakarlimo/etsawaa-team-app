@@ -29,6 +29,8 @@ fun PageHost(route: Route, notifUnread: Int) {
         Page.APPROVALS -> ApprovalsScreen()
         Page.EMPLOYEES -> PeopleScreen()
         Page.EMPLOYEE -> PersonScreen(route.arg)
+        Page.CREDIT_REVIEW -> CreditReviewScreen(route.arg)
+        Page.COMPARE -> SupplierComparisonScreen(route.arg ?: "shipping")
         Page.RECORD -> RecordDetailScreen(route.arg)
         Page.TEAMS -> TeamsScreen()
         Page.PAYROLL -> SalaryManagementScreen()

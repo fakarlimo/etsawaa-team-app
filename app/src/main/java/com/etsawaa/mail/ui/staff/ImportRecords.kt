@@ -46,6 +46,9 @@ fun ImportRecords(){
     var parsed by remember{mutableStateOf<List<Map<String,String>>>(emptyList())}
     var problem by remember{mutableStateOf(false)}
     val (act,run)=rememberAction()
+    val template=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")){uri->if(uri!=null)scope.launch{
+        try{withContext(Dispatchers.IO){context.contentResolver.openOutputStream(uri)?.use{out->out.write(("\uFEFFname,kind,owner_email,status,phone,source,category,governorate,address,store_url,onboarded_on,added_on,comment\n").toByteArray(Charsets.UTF_8))} ?: error("File unavailable")}}catch(_:Exception){problem=true}
+    }}
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)scope.launch{
         try{val text=withContext(Dispatchers.IO){context.contentResolver.openInputStream(uri)?.use{stream->val bytes=stream.readBounded(2*1024*1024);require(bytes.size<=2*1024*1024);String(bytes,Charsets.UTF_8)} ?: error("File unavailable")};parsed=parseImportCsv(text);problem=false}catch(_:Exception){parsed=emptyList();problem=true}
     }}
@@ -54,6 +57,7 @@ fun ImportRecords(){
     AppCard{
         SectionTitle(t("Import historical records"))
         T(t("All rows are saved together. A failed row prevents the entire import."))
+        Btn(t("Download template"),{template.launch("etsawaa-business-import.csv")},kind=BtnKind.Outline)
         Btn(t("Choose CSV file"),{picker.launch(arrayOf("text/csv","text/comma-separated-values","text/plain"))},enabled=people.loaded,kind=BtnKind.Outline)
         if(problem || (parsed.isNotEmpty() && !valid))ErrorBanner(t("Please complete the required fields."))
         normalized.take(5).forEach{Info(it.str("name"),repo.name(it.str("owner_id")))}

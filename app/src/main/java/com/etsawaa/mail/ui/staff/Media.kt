@@ -97,11 +97,20 @@ fun PhotoPosts(businessId: String, admin: Boolean) {
         save = { list -> list.map { d -> buildJsonObject { put("uri",d.uri.toString());put("file",d.fileId);put("caption",d.caption);d.uploaded?.let { put("uploaded",it) } }.toString() } },
         restore = { values -> mutableStateListOf<Draft>().apply { values.forEach { raw -> val o = kotlinx.serialization.json.Json.parseToJsonElement(raw).jsonObject;add(Draft(Uri.parse(o.str("uri")),o.str("file")).apply { caption=o.str("caption");uploaded=o["uploaded"] as? JsonObject }) } } }
     )) { mutableStateListOf<Draft>() }
+    var submittedNote by rememberSaveable(businessId) { mutableStateOf<String?>(null) }
     var postId by rememberSaveable(businessId) { mutableStateOf(UUID.randomUUID().toString()) }
     var page by rememberSaveable(businessId) { mutableIntStateOf(0) }
     var note by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    com.etsawaa.mail.ui.app.ProtectUnsavedChanges(drafts.isNotEmpty() || note.isNotBlank(), busy) {
+        val existing = (repo.rpc("list_photo_posts", buildJsonObject { put("p_business", businessId) }) as? JsonArray).orEmpty()
+        if (existing.none { it.jsonObject.str("id") == postId }) {
+            val user = repo.client.userId() ?: throw com.etsawaa.mail.staff.StaffException("NOT_SIGNED_IN")
+            repo.client.removeObjects("merchant-photos", drafts.map { "$businessId/$user/$postId/${it.fileId}.jpg" })
+        }
+        drafts.clear(); note=""; submittedNote=null; postId=UUID.randomUUID().toString()
+    }
     // The system photo picker needs no storage permission on any supported Android version.
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(10)) { uris ->
         uris.take(10 - drafts.size).forEach { uri -> runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }; drafts.add(Draft(uri)) }
@@ -113,16 +122,16 @@ fun PhotoPosts(businessId: String, admin: Boolean) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     LocalThumb(d.uri, Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)))
                     Column(Modifier.weight(1f)) {
-                        Field(d.caption, { d.caption = it.take(500) }, enabled = !busy && d.uploaded == null, label = t.pick("تعليق على الصورة (اختياري)", "Caption (optional)"))
+                        Field(d.caption, { d.caption = it.take(500) }, enabled = !busy && submittedNote == null && d.uploaded == null, label = t.pick("تعليق على الصورة (اختياري)", "Caption (optional)"))
                         if (busy) LinearProgressIndicator({ d.progress }, Modifier.fillMaxWidth(), color = pal.brandAction)
                     }
-                    if (!busy && d.uploaded == null) RoundIcon(AppIcons.Close, t("Delete"), { drafts.removeAt(i) })
+                    if (!busy && submittedNote == null && d.uploaded == null) RoundIcon(AppIcons.Close, t("Delete"), { drafts.removeAt(i) })
                 }
             }
-            Field(note, { note = it.take(2000) }, enabled = !busy, label = t.pick("ملاحظة (اختياري)", "Note (optional)"), singleLine = false)
+            Field(note, { note = it.take(2000) }, enabled = !busy && submittedNote == null, label = t.pick("ملاحظة (اختياري)", "Note (optional)"), singleLine = false)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Btn(t.pick("اختيار صور", "Choose photos"), { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                    Modifier.weight(1f), kind = BtnKind.Outline, icon = AppIcons.Image, enabled = !busy && drafts.size < 10, height = 46.dp)
+                    Modifier.weight(1f), kind = BtnKind.Outline, icon = AppIcons.Image, enabled = !busy && submittedNote == null && drafts.size < 10, height = 46.dp)
                 Btn(t.pick("نشر", "Post"), {
                     busy = true; error = null
                     scope.launch {
@@ -134,13 +143,20 @@ fun PhotoPosts(businessId: String, admin: Boolean) {
                                     val (bytes, w, h) = withContext(Dispatchers.Default) { compress(context, d.uri) }
                                     val path = "$businessId/$me/$postId/${d.fileId}.jpg"
                                     d.progress = 0.3f
-                                    try { repo.client.upload("merchant-photos", path, bytes, "image/jpeg", upsert = false) } catch (e: com.etsawaa.mail.staff.StaffException) { if (e.status != 409) throw e }
+                                    try { repo.client.upload("merchant-photos", path, bytes, "image/jpeg", upsert = false) }
+                                    catch (e: com.etsawaa.mail.staff.StaffException) {
+                                        if (e.status !in listOf(400,409)) throw e
+                                        val existing = repo.client.download(repo.client.signedUrl("merchant-photos",path,600))
+                                        if (!java.security.MessageDigest.isEqual(java.security.MessageDigest.getInstance("SHA-256").digest(bytes), java.security.MessageDigest.getInstance("SHA-256").digest(existing))) throw e
+                                    }
                                     d.progress = 1f
                                     d.uploaded = buildJsonObject { put("storage_path", path); put("width", w); put("height", h); put("caption", d.caption.trim()); put("size_bytes", bytes.size) }
                                     add(d.uploaded!!)
                                 }
                             }
-                            repo.rpc("add_photo_post", buildJsonObject { put("p_business", businessId); put("p_note", note.trim()); put("p_photos", photos) })
+                            if (submittedNote == null) submittedNote = note.trim()
+                            repo.rpc("add_photo_post", buildJsonObject { put("p_business", businessId); put("p_note", submittedNote!!); put("p_photos", photos) })
+                            submittedNote=null
                             drafts.clear(); postId = UUID.randomUUID().toString(); note = ""; reload++
                         } catch (e: com.etsawaa.mail.staff.StaffException) { error = e.code } catch (e: Exception) { error = "PHOTO_SIZE" }
                         busy = false
@@ -259,6 +275,10 @@ fun VoiceNotes(businessId: String, admin: Boolean) {
     DisposableEffect(Unit) { onDispose { runCatching { player.release() }; runCatching { recorder?.stop() }; runCatching { recorder?.release() } } }
     LaunchedEffect(filePath) { if (recorder == null && file?.exists() == true && file.length() > 0) recorded = true }
 
+    com.etsawaa.mail.ui.app.ProtectUnsavedChanges(recorder != null || recorded || comment.isNotBlank(), busy) {
+        runCatching { recorder?.stop() }; runCatching { recorder?.release() }; recorder=null
+        file?.delete(); filePath=null; recorded=false; comment=""
+    }
     fun start() {
         val f = File(context.cacheDir, "voice-${System.currentTimeMillis()}.m4a")
         val r = (if (Build.VERSION.SDK_INT >= 31) MediaRecorder(context) else @Suppress("DEPRECATION") MediaRecorder()).apply {

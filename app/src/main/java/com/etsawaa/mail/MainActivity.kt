@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -119,9 +120,10 @@ class MainActivity : AppCompatActivity() {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
             }
 
-            LaunchedEffect(isDark) {
+            var heroStatusBar by remember { androidx.compose.runtime.mutableStateOf(true) }
+            LaunchedEffect(isDark, heroStatusBar) {
                 enableEdgeToEdge(
-                    statusBarStyle = if (isDark) {
+                    statusBarStyle = if (isDark || heroStatusBar) {
                         SystemBarStyle.dark(AndroidColor.TRANSPARENT)
                     } else {
                         SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
@@ -154,6 +156,7 @@ class MainActivity : AppCompatActivity() {
                             mailUnread = inbox?.unreadEmails ?: 0,
                             onToggleTheme = { val mode = if (isDark) ThemeMode.LIGHT else ThemeMode.DARK; viewModel.setThemeMode(mode); lifecycleScope.launch { if (staffViewModel.repo.profile.value != null) runCatching { staffViewModel.repo.command("save_profile", kotlinx.serialization.json.buildJsonObject { put("theme", kotlinx.serialization.json.JsonPrimitive(if (mode == ThemeMode.DARK) "dark" else "light")) }) } } },
                             onToggleLanguage = { val lang = if (uiState.prefs.language == AppLang.AR) AppLang.EN else AppLang.AR; viewModel.setLanguage(lang); lifecycleScope.launch { if (staffViewModel.repo.profile.value != null) runCatching { staffViewModel.repo.command("save_profile", kotlinx.serialization.json.buildJsonObject { put("language", kotlinx.serialization.json.JsonPrimitive(lang.tag)) }) } } },
+                            onStatusBarHero = { heroStatusBar=it },
                             onMailSignIn = viewModel::submitLogin,
                             mailContent = {
                                 AdaptiveMailShell(
@@ -220,6 +223,8 @@ class MainActivity : AppCompatActivity() {
         }
         intent.getStringExtra(com.etsawaa.mail.notifications.StaffNotifications.EXTRA_HREF)?.let { href ->
             intent.removeExtra(com.etsawaa.mail.notifications.StaffNotifications.EXTRA_HREF)
+            (application as EtsawaaMailApp).staff.pendingHrefOwner.value = intent.getStringExtra(com.etsawaa.mail.notifications.StaffNotifications.EXTRA_ACCOUNT)
+            intent.removeExtra(com.etsawaa.mail.notifications.StaffNotifications.EXTRA_ACCOUNT)
             (application as EtsawaaMailApp).staff.pendingHref.value = href
             return
         }
@@ -228,7 +233,7 @@ class MainActivity : AppCompatActivity() {
         if (!messageId.isNullOrBlank()) {
             intent.removeExtra(AppNotificationHelper.EXTRA_OPEN_MESSAGE_ID)
             intent.removeExtra(AppNotificationHelper.EXTRA_OPEN_MAILBOX_ID)
-            (application as EtsawaaMailApp).staff.pendingHref.value = "/mail"
+            (application as EtsawaaMailApp).staff.pendingMailOpen.value = true
             viewModel.handleNotificationDeepLink(mailboxId, messageId)
         }
     }

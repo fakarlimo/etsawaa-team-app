@@ -193,7 +193,7 @@ private fun BookForm(businessId: String?) {
     PageFrame(t("Book appointment")) {
         item {
             AppCard {
-                Select(t("Merchant"), business, listOf("" to t.pick("بدون تاجر", "No merchant")) + merchants.map { it.str("id") to it.str("name") }) { business = it }
+                Select(t("Merchant"), business, merchants.map { it.str("id") to it.str("name") }) { business = it }
                 Select(t("Type") + " *", kind, listOf("call" to t("Call"), "meeting" to t("Meeting"))) { kind = it }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Btn(day(date, ar), { pickDate = true }, Modifier.weight(1f), kind = BtnKind.Outline, icon = AppIcons.Calendar, height = 48.dp)
@@ -209,7 +209,7 @@ private fun BookForm(businessId: String?) {
         item {
             Btn(t("Save"), {
                 val local = runCatching { LocalDateTime.of(LocalDate.parse(date), LocalTime.parse(timeText)) }.getOrNull()
-                if (local == null) return@Btn
+                if (local == null || !local.isAfter(LocalDateTime.now(CAIRO))) { act.error="INVALID_INPUT"; return@Btn }
                 val iso = local.atZone(CAIRO).withZoneSameInstant(ZoneOffset.UTC).toInstant().toString()
                 val payload = buildJsonObject {
                     if (business.isNotBlank()) put("business_id", business)

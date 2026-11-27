@@ -10,3 +10,4 @@ app/google-services.json
 *firebase*adminsdk*.json
 dist/*.apk
 dist/*.idsig
+.kotlin/

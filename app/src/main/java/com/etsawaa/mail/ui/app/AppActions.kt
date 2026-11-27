@@ -16,6 +16,7 @@ data class AppActions(
     val arabic: Boolean = false,
     val toggleTheme: () -> Unit = {},
     val toggleLanguage: () -> Unit = {},
+    val statusBarHero: (Boolean) -> Unit = {},
 )
 
 val LocalAppActions = staticCompositionLocalOf { AppActions() }

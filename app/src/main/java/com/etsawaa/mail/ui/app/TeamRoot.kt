@@ -53,6 +53,7 @@ fun TeamRoot(
     mailUnread: Int,
     onToggleTheme: () -> Unit,
     onToggleLanguage: () -> Unit,
+    onStatusBarHero: (Boolean) -> Unit = {},
     onMailSignIn: (String, String) -> Unit,
     mailContent: @Composable () -> Unit,
     accountExtras: AccountExtras,
@@ -68,7 +69,7 @@ fun TeamRoot(
         LocalTr provides tr,
         LocalStaff provides repo,
         LocalToast provides toast,
-        LocalAppActions provides AppActions(isDark, arabic, onToggleTheme, onToggleLanguage),
+        LocalAppActions provides AppActions(isDark, arabic, onToggleTheme, onToggleLanguage, onStatusBarHero),
         LocalAccountExtras provides accountExtras,
     ) {
         Box(Modifier.fillMaxSize().background(pal.surfaceBackground)) {
@@ -129,9 +130,14 @@ fun TeamRoot(
                         onDispose { owner.lifecycle.removeObserver(observer) }
                     }
                     LaunchedEffect(Unit) { repo.refreshAllAsync() }
+                    val pendingMail by repo.pendingMailOpen.collectAsState()
+                    LaunchedEffect(pendingMail) { if(pendingMail){nav.tab(Page.MAIL);repo.pendingMailOpen.value=false} }
                     val pending by repo.pendingHref.collectAsState()
                     LaunchedEffect(pending) {
-                        pending?.let { href -> com.etsawaa.mail.ui.staff.openHref(nav, href); repo.pendingHref.value = null }
+                        pending?.let { href ->
+                            if(repo.pendingHrefOwner.value==null || repo.pendingHrefOwner.value==me) com.etsawaa.mail.ui.staff.openHref(nav, href)
+                            repo.pendingHref.value = null;repo.pendingHrefOwner.value=null
+                        }
                     }
                     ProvideNav(nav, viewer) {
                         MainShell(mailUnread, notifUnread) { route ->

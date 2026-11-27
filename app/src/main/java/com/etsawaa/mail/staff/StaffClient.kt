@@ -62,9 +62,16 @@ class StaffClient(private val store: StaffSessionStore) {
         return saveTokens(res, epoch)
     }
 
-    suspend fun signOut() {
-        runCatching { raw("POST", "$base/auth/v1/logout", "{}", token = store.access()) }
+    suspend fun signOut(onCleared: () -> Unit = {}) {
+        val access = store.access()
+        val push = store.pushToken()
+        // Clear first: a slow remote logout must never erase a subsequently linked account.
         store.clear()
+        onCleared()
+        if (access != null) {
+            if (push != null) runCatching { raw("POST", "$base/rest/v1/rpc/unregister_push_device", buildJsonObject { put("p_token", push) }.toString(), token = access) }
+            runCatching { raw("POST", "$base/auth/v1/logout", "{}", token = access) }
+        }
     }
 
     suspend fun currentAal(): String = store.access()?.let { claim(it, "aal") } ?: "aal1"

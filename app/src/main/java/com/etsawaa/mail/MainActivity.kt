@@ -42,6 +42,7 @@ import java.util.Locale
 class MainActivity : AppCompatActivity() {
 
     private val viewModel: MailViewModel by viewModels()
+    private val staffViewModel: com.etsawaa.mail.staff.StaffAuthViewModel by viewModels()
 
     private var pendingSaveSourceFile: File? = null
     private var pendingVerifiedUpdateApk: File? = null
@@ -137,22 +138,43 @@ class MainActivity : AppCompatActivity() {
                         themeMode = uiState.prefs.themeMode,
                         language = uiState.prefs.language,
                     ) {
-                        if (!uiState.prefs.isSignedIn) {
-                            LoginScreen(
-                                currentLang = uiState.prefs.language,
-                                isSubmitting = uiState.loginSubmitting,
-                                errorMessage = uiState.loginError,
-                                onToggleLanguage = viewModel::toggleLoginLanguage,
-                                onSubmitLogin = viewModel::submitLogin,
-                            )
-                        } else {
-                            AdaptiveMailShell(
-                                uiState = uiState,
-                                messages = messages,
-                                viewModel = viewModel,
-                                suppressNotificationPrompt = suppressNotifPrompt,
-                            )
-                        }
+                        val inbox = uiState.mailboxes.firstOrNull { it.role == "inbox" }
+                        val updateNotes = uiState.availableUpdate?.let { if (uiState.prefs.language == AppLang.AR) it.changelogAr else it.changelogEn }
+                        LaunchedEffect(uiState.prefs.isSignedIn) { viewModel.checkUpdatesSilently() }
+                        com.etsawaa.mail.ui.app.TeamRoot(
+                            staffVm = staffViewModel,
+                            arabic = uiState.prefs.language == AppLang.AR,
+                            isDark = isDark,
+                            mailLinked = uiState.prefs.isSignedIn,
+                            mailEmail = uiState.prefs.account?.email,
+                            mailBusy = uiState.loginSubmitting,
+                            mailError = uiState.loginError,
+                            mailUnread = inbox?.unreadEmails ?: 0,
+                            onToggleTheme = { viewModel.setThemeMode(if (isDark) ThemeMode.LIGHT else ThemeMode.DARK) },
+                            onToggleLanguage = { viewModel.setLanguage(if (uiState.prefs.language == AppLang.AR) AppLang.EN else AppLang.AR) },
+                            onMailSignIn = viewModel::submitLogin,
+                            mailContent = {
+                                AdaptiveMailShell(
+                                    uiState = uiState,
+                                    messages = messages,
+                                    viewModel = viewModel,
+                                    suppressNotificationPrompt = suppressNotifPrompt,
+                                )
+                            },
+                            accountExtras = com.etsawaa.mail.ui.app.AccountExtras(
+                                mailEmail = uiState.prefs.account?.email.orEmpty(),
+                                mailName = uiState.prefs.account?.name.orEmpty(),
+                                onMailSignOut = viewModel::signOut,
+                                openMailSettings = { viewModel.openSettings() },
+                                updateVersion = uiState.availableUpdate?.versionName,
+                                updateNotes = updateNotes,
+                                updateProgress = uiState.updateProgress,
+                                updateStatus = uiState.updateStatusMessage,
+                                onCheckUpdate = viewModel::checkUpdates,
+                                onInstallUpdate = { uiState.availableUpdate?.let { viewModel.downloadAndInstallUpdate(it) } },
+                                onStaffSignOut = staffViewModel::signOut,
+                            ),
+                        )
                     }
                 }
             }

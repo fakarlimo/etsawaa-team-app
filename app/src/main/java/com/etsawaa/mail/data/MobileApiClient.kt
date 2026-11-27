@@ -364,9 +364,9 @@ class MobileApiClient(
         return if (parsed.available) parsed.release else null
     }
 
-    suspend fun downloadUpdateApk(destFile: File): File =
+    suspend fun downloadUpdateApk(destFile: File, onProgress: (Float) -> Unit = {}): File =
         withContext(Dispatchers.IO) {
-            downloadAuthenticatedStream("${apiBase()}/app/download", destFile)
+            downloadAuthenticatedStream("${apiBase()}/app/download", destFile, onProgress = onProgress)
             destFile
         }
 
@@ -426,7 +426,12 @@ class MobileApiClient(
         }
     }
 
-    private suspend fun downloadAuthenticatedStream(url: String, destFile: File, allowRetry: Boolean = true) {
+    private suspend fun downloadAuthenticatedStream(
+        url: String,
+        destFile: File,
+        allowRetry: Boolean = true,
+        onProgress: (Float) -> Unit = {},
+    ) {
         val access = sessionStore.getAccessToken()
             ?: run {
                 onSessionRevoked()
@@ -444,7 +449,7 @@ class MobileApiClient(
                     onSessionRevoked()
                     throw ApiHttpException(401, "ACCOUNT_REVOKED", "Unauthorized")
                 }
-                downloadAuthenticatedStream(url, destFile, allowRetry = false)
+                downloadAuthenticatedStream(url, destFile, allowRetry = false, onProgress = onProgress)
                 return
             }
             if (!res.isSuccessful || res.body == null) {
@@ -452,9 +457,25 @@ class MobileApiClient(
             }
             destFile.parentFile?.mkdirs()
             val tmpFile = File(destFile.parentFile, "${destFile.name}.part")
+            val total = res.body!!.contentLength()
             res.body!!.byteStream().use { input ->
                 FileOutputStream(tmpFile).use { output ->
-                    input.copyTo(output)
+                    val buffer = ByteArray(64 * 1024)
+                    var done = 0L
+                    var lastReported = -1
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        output.write(buffer, 0, read)
+                        done += read
+                        if (total > 0) {
+                            val pct = ((done * 100) / total).toInt()
+                            if (pct != lastReported) {
+                                lastReported = pct
+                                onProgress(pct / 100f)
+                            }
+                        }
+                    }
                 }
             }
             if (destFile.exists()) destFile.delete()

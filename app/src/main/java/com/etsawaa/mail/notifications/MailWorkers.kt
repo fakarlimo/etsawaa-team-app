@@ -45,18 +45,12 @@ object MailWorkScheduler {
     private const val PERIODIC_SYNC_WORK = "etsawaa_periodic_mail_sync"
     private const val OUTBOX_FLUSH_WORK = "etsawaa_outbox_flush"
 
+    /**
+     * No periodic polling: new mail arrives by Firebase push (high priority), and the app
+     * catches up once when it opens. This removes any periodic job left by older versions.
+     */
     fun schedulePeriodicSync(context: Context) {
-        val constraints = Constraints.Builder()
-            .setRequiredNetworkType(NetworkType.CONNECTED)
-            .build()
-        val req = PeriodicWorkRequestBuilder<PeriodicMailSyncWorker>(15, TimeUnit.MINUTES)
-            .setConstraints(constraints)
-            .build()
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-            PERIODIC_SYNC_WORK,
-            ExistingPeriodicWorkPolicy.KEEP,
-            req,
-        )
+        WorkManager.getInstance(context).cancelUniqueWork(PERIODIC_SYNC_WORK)
     }
 
     fun enqueueImmediateFlush(context: Context) {

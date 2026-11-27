@@ -28,6 +28,8 @@ class EtsawaaMailApp : Application() {
         private set
     lateinit var updateManager: ApkUpdateManager
         private set
+    lateinit var staff: com.etsawaa.mail.staff.StaffRepository
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -46,6 +48,7 @@ class EtsawaaMailApp : Application() {
             db = database,
             apiClient = apiClient,
         )
+        staff = com.etsawaa.mail.staff.StaffRepository(this)
         updateManager = ApkUpdateManager(
             context = this,
             apiClient = apiClient,

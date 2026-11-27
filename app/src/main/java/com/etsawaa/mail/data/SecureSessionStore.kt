@@ -25,7 +25,7 @@ private val Context.mailDataStore: DataStore<Preferences> by preferencesDataStor
 data class StoredPrefsState(
     val isSignedIn: Boolean = false,
     val account: AccountProfile? = null,
-    val themeMode: ThemeMode = ThemeMode.LIGHT,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val language: AppLang = AppLang.EN,
     val serverUrl: String = BuildConfig.DEFAULT_SERVER_URL,
     val askedNotificationPermission: Boolean = false,
@@ -88,8 +88,12 @@ class SecureSessionStore(private val context: Context) {
                     signature = p[KEY_SIGNATURE].orEmpty(),
                 )
             } else null,
-            themeMode = runCatching { ThemeMode.valueOf(p[KEY_THEME] ?: ThemeMode.LIGHT.name) }.getOrDefault(ThemeMode.LIGHT),
-            language = if (p[KEY_LANG] == "ar") AppLang.AR else AppLang.EN,
+            themeMode = runCatching { ThemeMode.valueOf(p[KEY_THEME] ?: ThemeMode.SYSTEM.name) }.getOrDefault(ThemeMode.SYSTEM),
+            language = when (p[KEY_LANG]) {
+                "ar" -> AppLang.AR
+                "en" -> AppLang.EN
+                else -> if (java.util.Locale.getDefault().language == "ar") AppLang.AR else AppLang.EN
+            },
             serverUrl = p[KEY_SERVER_URL]?.takeIf { it.isNotBlank() } ?: BuildConfig.DEFAULT_SERVER_URL,
             askedNotificationPermission = p[KEY_ASKED_NOTIF] ?: false,
             pushServerConfigured = p[KEY_PUSH_SERVER_CFG] ?: false,

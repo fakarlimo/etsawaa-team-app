@@ -80,6 +80,7 @@ data class MailboxUiState(
     val isSettingsBusy: Boolean = false,
     val settingsBanner: Pair<String, Boolean>? = null,
     val availableUpdate: AppReleaseInfo? = null,
+    val updateProgress: Float? = null,
     val updateStatusMessage: String? = null,
     val isRefreshing: Boolean = false,
     val hasMoreMessages: Boolean = false,
@@ -917,6 +918,19 @@ class MailViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Quiet check on launch: shows the update card only when a newer version exists. */
+    fun checkUpdatesSilently() {
+        if (!_uiState.value.prefs.isSignedIn) return
+        viewModelScope.launch {
+            runCatching { updateManager.checkForUpdate() }
+                .onSuccess { release -> if (release != null) _uiState.update { it.copy(availableUpdate = release) } }
+        }
+    }
+
+    fun dismissUpdateCard() {
+        _uiState.update { it.copy(availableUpdate = null) }
+    }
+
     fun checkUpdates() {
         _uiState.update { it.copy(updateStatusMessage = null, isSettingsBusy = true) }
         viewModelScope.launch {
@@ -935,9 +949,13 @@ class MailViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun downloadAndInstallUpdate(release: AppReleaseInfo) {
-        _uiState.update { it.copy(updateStatusMessage = str(R.string.update_downloading)) }
+        if (_uiState.value.updateProgress != null) return
+        _uiState.update { it.copy(updateStatusMessage = str(R.string.update_downloading), updateProgress = 0f) }
         viewModelScope.launch {
-            val step = updateManager.downloadVerifyAndPrepareInstall(release)
+            val step = updateManager.downloadVerifyAndPrepareInstall(release) { p ->
+                _uiState.update { it.copy(updateProgress = p) }
+            }
+            _uiState.update { it.copy(updateProgress = null) }
             when (step) {
                 is UpdateInstallStep.Failed -> {
                     _uiState.update { it.copy(updateStatusMessage = str(R.string.update_integrity_failed)) }

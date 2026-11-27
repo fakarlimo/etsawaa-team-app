@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Etsawaa Mail</string>
-    <string name="brand_tagline">The mailbox for the Etsawaa team.</string>
+    <string name="app_name">Etsawaa Team</string>
+    <string name="brand_tagline">Work and mail for the Etsawaa team.</string>
     <string name="sign_in">Sign in</string>
     <string name="sign_in_title">Sign in to your mailbox</string>
     <string name="email">Email</string>

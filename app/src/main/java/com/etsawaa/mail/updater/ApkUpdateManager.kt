@@ -31,12 +31,15 @@ class ApkUpdateManager(
         return if (release.versionCode > BuildConfig.VERSION_CODE) release else null
     }
 
-    suspend fun downloadVerifyAndPrepareInstall(release: AppReleaseInfo): UpdateInstallStep =
+    suspend fun downloadVerifyAndPrepareInstall(
+        release: AppReleaseInfo,
+        onProgress: (Float) -> Unit = {},
+    ): UpdateInstallStep =
         withContext(Dispatchers.IO) {
             cleanupCachedApks()
             val targetFile = File(updatesDir, "etsawaa-mail-v${release.versionCode}.apk")
             runCatching {
-                apiClient.downloadUpdateApk(targetFile)
+                apiClient.downloadUpdateApk(targetFile, onProgress)
             }.onFailure { err ->
                 targetFile.delete()
                 return@withContext UpdateInstallStep.Failed(err.message ?: "Download failed")

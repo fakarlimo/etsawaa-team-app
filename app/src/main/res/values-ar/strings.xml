@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">بريد إتسوء</string>
-    <string name="brand_tagline">بريد فريق عمل إتسوء.</string>
+    <string name="app_name">فريق اتسوء</string>
+    <string name="brand_tagline">العمل والبريد لفريق اتسوء.</string>
     <string name="sign_in">تسجيل الدخول</string>
     <string name="sign_in_title">سجّل الدخول إلى بريدك</string>
     <string name="email">البريد الإلكتروني</string>

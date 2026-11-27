@@ -1,0 +1,84 @@
+package com.etsawaa.mail.ui.app
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.etsawaa.mail.staff.Roles
+import com.etsawaa.mail.ui.kit.AppIcons
+
+enum class Access { ALL, ADMIN, NOT_PRIMARY }
+
+enum class Group(val titleKey: String) { WORK("Workspace"), STAFF("Staff"), FINANCE("Finance"), GENERAL("General"), ACCOUNT("Account") }
+
+/**
+ * Every page of the staff portal and the mail, with the same roles as the website menu (`src/app/App.tsx`).
+ * [key] matches the website path so admin-controlled page permissions can name pages the same way on both.
+ */
+enum class Page(val key: String, val titleKey: String, val icon: ImageVector, val access: Access, val group: Group, val inMenu: Boolean = true) {
+    HOME("dashboard", "Dashboard", AppIcons.Home, Access.ALL, Group.WORK),
+    MERCHANTS("merchants", "Merchants", AppIcons.Store, Access.ALL, Group.WORK),
+    SHIPPING("shipping", "Shipping", AppIcons.Truck, Access.ALL, Group.WORK),
+    PACKAGING("packaging", "Packaging", AppIcons.Package, Access.ALL, Group.WORK),
+    CALENDAR("calendar", "Calendar", AppIcons.Calendar, Access.ALL, Group.WORK),
+    MAIL("mail", "Company mail", AppIcons.Mail, Access.ALL, Group.WORK),
+
+    EMPLOYEES("employees", "Employees", AppIcons.Users, Access.ADMIN, Group.STAFF),
+    TEAMS("teams", "Teams", AppIcons.Users, Access.ADMIN, Group.STAFF),
+    ATTENDANCE("attendance", "Attendance", AppIcons.Clipboard, Access.ALL, Group.STAFF),
+    RATINGS("ratings", "Daily rating", AppIcons.Star, Access.ADMIN, Group.STAFF),
+    PAYROLL("payroll", "Salary management", AppIcons.Wallet, Access.ADMIN, Group.STAFF),
+    PERFORMANCE("performance", "Performance", AppIcons.Target, Access.ALL, Group.STAFF),
+    APPROVALS("approvals", "Employee requests", AppIcons.Shield, Access.ADMIN, Group.STAFF),
+    MY_EARNINGS("my-earnings", "My earnings", AppIcons.Wallet, Access.NOT_PRIMARY, Group.STAFF),
+    MY_RATING("my-rating", "My rating", AppIcons.Star, Access.NOT_PRIMARY, Group.STAFF),
+
+    PAY_RUN("pay-run", "Pay salaries", AppIcons.Banknote, Access.ADMIN, Group.FINANCE),
+    REWARD_RUN("reward-run", "Pay rewards", AppIcons.Gift, Access.ADMIN, Group.FINANCE),
+    EXPENSES("expenses", "Expenses", AppIcons.Card, Access.ADMIN, Group.FINANCE),
+    SUBSCRIPTIONS("subscriptions", "Subscriptions", AppIcons.Repeat, Access.ADMIN, Group.FINANCE),
+    FINANCE("finance", "Finance", AppIcons.Wallet, Access.ADMIN, Group.FINANCE),
+
+    REPORTS("reports", "Reports", AppIcons.Chart, Access.ADMIN, Group.GENERAL),
+    USERS("users", "Users", AppIcons.User, Access.ADMIN, Group.GENERAL),
+    SETTINGS("settings", "Settings", AppIcons.Settings, Access.ADMIN, Group.GENERAL),
+    AUDIT("audit", "Audit log", AppIcons.Activity, Access.ADMIN, Group.GENERAL),
+
+    ACCOUNT("profile", "Profile", AppIcons.User, Access.ALL, Group.ACCOUNT),
+    NOTIFICATIONS("notifications", "Notifications", AppIcons.Bell, Access.ALL, Group.ACCOUNT, inMenu = false),
+
+    // Detail pages opened from lists (not in menus).
+    MERCHANT("merchant", "Merchants", AppIcons.Store, Access.ALL, Group.WORK, inMenu = false),
+    EMPLOYEE("employee", "Employees", AppIcons.Users, Access.ADMIN, Group.STAFF, inMenu = false),
+    RECORD("record", "Details", AppIcons.File, Access.ALL, Group.GENERAL, inMenu = false),
+}
+
+data class Route(val page: Page, val arg: String? = null)
+
+/** Who is looking: role, primary admin, and pages hidden by the admin (future page permissions). */
+data class Viewer(val role: String? = null, val isPrimary: Boolean = false, val hidden: Set<String> = emptySet()) {
+    val admin get() = Roles.isAdmin(role)
+    fun can(page: Page): Boolean {
+        if (page.key in hidden) return false
+        return when (page.access) {
+            Access.ALL -> true
+            Access.ADMIN -> admin
+            Access.NOT_PRIMARY -> !isPrimary
+        }
+    }
+}
+
+/** A tiny back stack. Tabs reset it; detail pages push onto it. */
+class Nav(start: Route) {
+    val stack = mutableStateListOf(start)
+    val current: Route get() = stack.last()
+    fun open(page: Page, arg: String? = null) { stack.add(Route(page, arg)) }
+    fun tab(page: Page) { stack.clear(); stack.add(Route(page)) }
+    fun back(): Boolean = if (stack.size > 1) { stack.removeAt(stack.lastIndex); true } else false
+}
+
+val LocalNav = staticCompositionLocalOf { Nav(Route(Page.HOME)) }
+val LocalViewer = staticCompositionLocalOf { Viewer() }
+
+@Composable
+fun canOpen(page: Page): Boolean = LocalViewer.current.can(page)

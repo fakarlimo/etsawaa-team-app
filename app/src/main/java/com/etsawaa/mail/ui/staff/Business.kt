@@ -1,0 +1,476 @@
+package com.etsawaa.mail.ui.staff
+
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.etsawaa.mail.staff.Roles
+import com.etsawaa.mail.staff.bool
+import com.etsawaa.mail.staff.error
+import com.etsawaa.mail.staff.str
+import com.etsawaa.mail.staff.strOrNull
+import com.etsawaa.mail.staff.tr
+import com.etsawaa.mail.ui.app.LocalNav
+import com.etsawaa.mail.ui.app.Page
+import com.etsawaa.mail.ui.app.PageFrame
+import com.etsawaa.mail.ui.kit.AppCard
+import com.etsawaa.mail.ui.kit.AppIcons
+import com.etsawaa.mail.ui.kit.Btn
+import com.etsawaa.mail.ui.kit.BtnKind
+import com.etsawaa.mail.ui.kit.ChipRow
+import com.etsawaa.mail.ui.kit.EmptyState
+import com.etsawaa.mail.ui.kit.ErrorBanner
+import com.etsawaa.mail.ui.kit.Field
+import com.etsawaa.mail.ui.kit.InitialsAvatar
+import com.etsawaa.mail.ui.kit.ListRow
+import com.etsawaa.mail.ui.kit.Loading
+import com.etsawaa.mail.ui.kit.Notice
+import com.etsawaa.mail.ui.kit.RoundIcon
+import com.etsawaa.mail.ui.kit.SectionTitle
+import com.etsawaa.mail.ui.kit.StatusPill
+import com.etsawaa.mail.ui.kit.T
+import com.etsawaa.mail.ui.kit.pal
+import com.etsawaa.mail.ui.theme.CairoFontFamily
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+val MERCHANT_STATUSES = listOf("lead", "awaiting_response", "initial_approval", "onboarded", "rejected")
+val SUPPLIER_STATUSES = listOf("best_offer", "on_hold", "rejected")
+val GOVERNORATES = listOf("Cairo", "Giza", "Alexandria", "Dakahlia", "Red Sea", "Beheira", "Fayoum", "Gharbia", "Ismailia", "Monufia", "Minya",
+    "Qalyubia", "New Valley", "Suez", "Aswan", "Assiut", "Beni Suef", "Port Said", "Damietta", "Sharqia", "South Sinai", "Kafr El Sheikh",
+    "Matrouh", "Luxor", "Qena", "North Sinai", "Sohag")
+
+private fun pageTitle(kind: String) = when (kind) { "shipping" -> "Shipping"; "packaging" -> "Packaging"; else -> "Merchants" }
+
+@Composable
+fun BusinessListScreen(kind: String) {
+    val t = tr()
+    val ar = t.arabic
+    val repo = LocalStaff.current
+    val nav = LocalNav.current
+    val me = profile()
+    val admin = Roles.isAdmin(me?.str("role"))
+    val state = rows("business_records")
+    directory()
+    val statuses = if (kind == "merchant") MERCHANT_STATUSES else SUPPLIER_STATUSES
+    var q by rememberSaveable(kind) { mutableStateOf("") }
+    var status by rememberSaveable(kind) { mutableStateOf("all") }
+    var archived by rememberSaveable(kind) { mutableStateOf(false) }
+    val base = state.rows.filter { it.str("kind") == kind && it.bool("archived") == archived }
+    val shown = base.filter { r ->
+        (status == "all" || r.str("status") == status) &&
+            (q.isBlank() || listOf("name", "contact_name", "category", "governorate", "address").any { k -> r.str(k).contains(q.trim(), true) } || repo.name(r.str("owner_id")).contains(q.trim(), true))
+    }.sortedByDescending { it.str("updated_at") }
+    PageFrame(
+        t(pageTitle(kind)),
+        t.pick("${number(shown.size, ar)} من ${number(base.size, ar)}", "${shown.size} of ${base.size}"),
+        onRefresh = { repo.load("business_records") },
+        floating = { m -> Btn(t(if (kind == "merchant") "Add merchant" else if (kind == "shipping") "Add company" else "Add supplier"), { nav.open(Page.MERCHANT, "new:$kind") }, m, icon = AppIcons.Plus) },
+    ) {
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                statuses.take(3).forEach { s ->
+                    val n = base.count { it.str("status") == s }
+                    AppCard(Modifier.weight(1f), padding = PaddingValues(10.dp), onClick = { status = if (status == s) "all" else s }) {
+                        T(number(n, ar), size = 18.sp, weight = FontWeight.Bold)
+                        T(t.label(s), size = 11.sp, color = pal.textMuted, maxLines = 1)
+                    }
+                }
+            }
+        }
+        item { Field(q, { q = it }, t("Search")) }
+        item { ChipRow(listOf("all" to t("All")) + statuses.map { it to t.label(it) }, status, { status = it }) }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { archived = !archived }) {
+                Checkbox(archived, { archived = it }, colors = CheckboxDefaults.colors(checkedColor = pal.brandAction))
+                T(t("Archived"), size = 13.sp)
+            }
+        }
+        state.error?.let { item { ErrorBanner(t.error(it), onRetry = { repo.ensure("business_records", true) }, retryLabel = t("Retry")) } }
+        if (state.loading && state.rows.isEmpty()) item { Loading() }
+        else if (shown.isEmpty()) item { EmptyState(t("No records yet"), t("Add the first record to get started."), AppIcons.Store) }
+        items(shown.size, key = { shown[it].str("id") }) { i ->
+            val b = shown[i]
+            AppCard(padding = PaddingValues(0.dp), onClick = { nav.open(Page.MERCHANT, b.str("id")) }) {
+                ListRow(
+                    title = b.str("name"),
+                    subtitle = listOfNotNull(
+                        b.strOrNull("category")?.let { t(it) }, b.strOrNull("governorate")?.let { t(it) },
+                        if (admin || b.str("owner_id") != me?.str("id")) repo.name(b.str("owner_id")) else null,
+                    ).joinToString(" · "),
+                    leading = { InitialsAvatar(b.str("name"), 42.dp, bg = pal.hero, square = true) },
+                    trailing = { StatusPill(b.str("status"), t.label(b.str("status"))) },
+                )
+            }
+        }
+    }
+}
+
+/** arg: "new:<kind>", "edit:<id>" or "<id>". */
+@Composable
+fun BusinessScreen(arg: String?) {
+    when {
+        arg == null -> EmptyState(tr()("No records yet"))
+        arg.startsWith("new:") -> BusinessForm(null, arg.removePrefix("new:"))
+        arg.startsWith("edit:") -> {
+            val r = rows("business_records").rows.firstOrNull { it.str("id") == arg.removePrefix("edit:") }
+            if (r == null) Loading() else BusinessForm(r, r.str("kind"))
+        }
+        else -> BusinessDetail(arg)
+    }
+}
+
+@Composable
+private fun BusinessDetail(id: String) {
+    val t = tr()
+    val ar = t.arabic
+    val repo = LocalStaff.current
+    val nav = LocalNav.current
+    val context = LocalContext.current
+    val me = profile()
+    val admin = Roles.isAdmin(me?.str("role"))
+    val b = rows("business_records").rows.firstOrNull { it.str("id") == id }
+    val phones = rows("contact_numbers").rows.filter { it.str("business_id") == id }
+    val links = rows("business_links").rows.filter { it.str("business_id") == id }
+    val comments = rows("business_comments").rows.filter { it.str("business_id") == id }.sortedByDescending { it.str("created_at") }
+    val appts = rows("appointments").rows.filter { it.str("business_id") == id }.sortedByDescending { it.str("starts_at") }
+    val history = rows("business_history").rows.filter { it.str("business_id") == id }.sortedByDescending { it.str("created_at") }
+    val platforms = rows("merchant_platforms").rows.filter { it.str("business_id") == id }
+    directory()
+    var tab by rememberSaveable { mutableStateOf("overview") }
+    val (act, run) = rememberAction()
+    if (b == null) { PageFrame(t("Merchants")) { item { Loading() } }; return }
+    PageFrame(
+        b.str("name"),
+        "${t.label(b.str("status"))} · ${repo.name(b.str("owner_id"))}",
+        onRefresh = { repo.refreshAll() },
+        actions = { RoundIcon(AppIcons.Edit, t("Edit"), { nav.open(Page.MERCHANT, "edit:$id") }) },
+    ) {
+        item {
+            AppCard {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    InitialsAvatar(b.str("name"), 54.dp, bg = pal.hero, square = true)
+                    Column(Modifier.weight(1f)) {
+                        T(b.str("name"), size = 17.sp, weight = FontWeight.Bold)
+                        T(listOfNotNull(b.strOrNull("contact_name"), b.strOrNull("governorate")?.let { t(it) }).joinToString(" · "), size = 12.sp, color = pal.textMuted)
+                    }
+                    StatusPill(b.str("status"), t.label(b.str("status")))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    phones.firstOrNull()?.let { p ->
+                        Btn(t("Call"), { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${p.str("number")}"))) }, Modifier.weight(1f), kind = BtnKind.Dark, icon = AppIcons.Phone, height = 44.dp)
+                        Btn("WhatsApp", { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/${p.str("normalized_number").ifBlank { p.str("number") }.filter { it.isDigit() }}"))) } }, Modifier.weight(1f), kind = BtnKind.Outline, icon = AppIcons.Message, height = 44.dp)
+                    }
+                }
+                b.strOrNull("store_url")?.let { url -> Btn(t("Store page"), { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }, Modifier.fillMaxWidth(), kind = BtnKind.Soft, icon = AppIcons.Link, height = 44.dp) }
+            }
+        }
+        item {
+            ChipRow(listOf(
+                "overview" to t("Overview"), "comments" to "${t("Comments")} ${comments.size}", "appointments" to "${t("Appointments")} ${appts.size}",
+                "photos" to t("Photos"), "voice" to t("Voice notes"), "history" to t("History"),
+            ), tab, { tab = it })
+        }
+        when (tab) {
+            "overview" -> item {
+                AppCard {
+                    Info(t("Business type"), t.label(b.str("business_type")))
+                    if (b.str("kind") == "merchant") { Info(t("Source"), t(b.str("source"))); Info(t("Category"), t(b.str("category"))) }
+                    Info(t("Address"), b.str("address"))
+                    Info(t("Added on"), day(b.strOrNull("added_on"), ar))
+                    b.strOrNull("first_onboarded_on")?.let { Info(t("Onboarded on"), day(it, ar)) }
+                    b.strOrNull("rejection_reason")?.let { Info(t("Rejection reason"), it) }
+                    phones.forEach { p -> Info(p.strOrNull("label") ?: t("Phone"), p.str("number")) }
+                    links.forEach { l -> Info(t.label(l.str("kind")), l.str("url")) }
+                    platforms.forEach { p -> Info(p.str("platform"), "${p.str("commission")}%") }
+                }
+                if (admin) {
+                    Btn(t(if (b.bool("archived")) "Restore" else "Archive"), {
+                        run({ repo.command("archive_business", buildJsonObject { put("id", id); put("archived", !b.bool("archived")) }) }, null)
+                    }, Modifier.fillMaxWidth().padding(top = 12.dp), kind = BtnKind.Outline, icon = AppIcons.Archive, busy = act.busy)
+                }
+                act.error?.let { ErrorBanner(t.error(it), Modifier.padding(top = 8.dp)) }
+            }
+            "comments" -> {
+                item { CommentBox(id) }
+                if (comments.isEmpty()) item { EmptyState(t.pick("لا توجد تعليقات", "No comments"), icon = AppIcons.Message) }
+                items(comments.size) { i ->
+                    val c = comments[i]
+                    AppCard {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Avatar(c.str("author_id"), repo.name(c.str("author_id")), 34.dp)
+                            Column(Modifier.weight(1f)) {
+                                T(repo.name(c.str("author_id")), size = 13.sp, weight = FontWeight.Bold)
+                                T(dateTime(c.str("created_at"), ar), size = 11.sp, color = pal.textMuted)
+                            }
+                        }
+                        T(c.str("body"), size = 14.sp, color = pal.textBody)
+                    }
+                }
+            }
+            "appointments" -> {
+                item { Btn(t("Book appointment"), { nav.open(Page.CALENDAR, "new:$id") }, Modifier.fillMaxWidth(), icon = AppIcons.Calendar) }
+                if (appts.isEmpty()) item { EmptyState(t.pick("لا توجد مواعيد", "No appointments"), icon = AppIcons.Calendar) }
+                items(appts.size) { i -> AppointmentCard(appts[i], b) }
+            }
+            "photos" -> item { PhotoPosts(id, admin) }
+            "voice" -> item { VoiceNotes(id, admin) }
+            "history" -> {
+                if (history.isEmpty()) item { EmptyState(t.pick("لا يوجد سجل", "No history"), icon = AppIcons.History) }
+                items(history.size) { i ->
+                    val h = history[i]
+                    AppCard(padding = PaddingValues(0.dp)) {
+                        ListRow(t(humanize(h.str("action"))), subtitle = "${repo.name(h.str("actor_id"))} · ${dateTime(h.str("created_at"), ar)}",
+                            leading = { Avatar(h.str("actor_id"), repo.name(h.str("actor_id")), 34.dp) })
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun Info(label: String, value: String) {
+    if (value.isBlank() || value == "—") return
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        T(label, Modifier.weight(0.4f), size = 12.sp, color = pal.textMuted, weight = FontWeight.SemiBold)
+        T(value, Modifier.weight(0.6f), size = 13.sp)
+    }
+}
+
+@Composable
+private fun CommentBox(businessId: String) {
+    val t = tr()
+    val repo = LocalStaff.current
+    var body by remember { mutableStateOf("") }
+    val (act, run) = rememberAction()
+    AppCard {
+        Field(body, { body = it }, t("Add comment"), singleLine = false, minLines = 2)
+        act.error?.let { ErrorBanner(t.error(it)) }
+        Btn(t("Add comment"), { run({ repo.command("add_comment", buildJsonObject { put("business_id", businessId); put("body", body.trim()) }) }) { body = "" } },
+            Modifier.fillMaxWidth(), busy = act.busy, enabled = body.isNotBlank(), height = 46.dp)
+    }
+}
+
+// ---------- form ----------
+
+@Composable
+private fun BusinessForm(record: JsonObject?, kind: String) {
+    val t = tr()
+    val repo = LocalStaff.current
+    val nav = LocalNav.current
+    val toast = LocalToast.current
+    val me = profile()
+    val admin = Roles.isAdmin(me?.str("role"))
+    val people = directory()
+    val lookups = rows("lookup_values").rows
+    val numbers = rows("contact_numbers").rows
+    val links = rows("business_links").rows
+    val shipping = rows("shipping_companies").rows.firstOrNull { it.str("business_id") == record?.str("id") }
+    val packaging = rows("packaging_suppliers").rows.firstOrNull { it.str("business_id") == record?.str("id") }
+    val existingPlatforms = rows("merchant_platforms").rows.filter { it.str("business_id") == record?.str("id") }
+    val existingCoverage = rows("shipping_coverage").rows.filter { it.str("business_id") == record?.str("id") }
+    val phones = numbers.filter { it.str("business_id") == record?.str("id") }
+    val id = record?.str("id")
+    val v = remember(id) {
+        mutableStateMapOf<String, String>().apply {
+            put("name", record?.str("name").orEmpty())
+            put("owner_id", record?.str("owner_id") ?: me?.str("id").orEmpty())
+            put("business_type", record?.strOrNull("business_type") ?: "trader")
+            put("source", record?.strOrNull("source") ?: "Other")
+            put("category", record?.str("category").orEmpty())
+            put("phone", phones.firstOrNull()?.str("number").orEmpty())
+            put("contact_name", record?.str("contact_name").orEmpty())
+            put("url", links.firstOrNull { it.str("business_id") == id && it.str("kind") == "website" }?.str("url").orEmpty())
+            put("social_url", links.firstOrNull { it.str("business_id") == id && it.str("kind") == "social" }?.str("url").orEmpty())
+            put("governorate", record?.str("governorate").orEmpty())
+            put("address", record?.str("address").orEmpty())
+            put("status", record?.strOrNull("status") ?: if (kind == "merchant") "lead" else "on_hold")
+            put("added_on", record?.strOrNull("added_on") ?: today().toString())
+            put("store_url", record?.str("store_url").orEmpty())
+            put("onboarded_on", today().toString())
+            put("rejection_reason", record?.str("rejection_reason").orEmpty())
+            put("comment", "")
+            put("pickup_type", shipping?.strOrNull("pickup_type") ?: "not_available")
+            put("pickup_cost", shipping?.str("pickup_cost").orEmpty())
+            put("pickup_min_orders", shipping?.str("pickup_min_orders").orEmpty())
+            put("return_fee", shipping?.strOrNull("return_fee") ?: "0")
+            put("custom_printing", packaging?.str("custom_printing").orEmpty())
+            put("samples_available", packaging?.str("samples_available").orEmpty())
+            put("printing_details", packaging?.str("printing_details").orEmpty())
+            put("min_order", packaging?.strOrNull("min_order") ?: "0")
+            put("shipping_cost", packaging?.strOrNull("shipping_cost") ?: "0")
+            put("shipping_terms", packaging?.str("shipping_terms").orEmpty())
+        }
+    }
+    val extraPhones = remember(id) { mutableStateListOf<Pair<String, String>>().apply { phones.drop(1).forEach { add(it.str("number") to it.str("label")) } } }
+    val (act, run) = rememberAction()
+    var local by remember { mutableStateOf<String?>(null) }
+    val statusChanged = record != null && v["status"] != record.str("status")
+    fun options(k: String) = lookups.filter { it.str("kind") == k && it.bool("active") }.map { it.str("name") to (if (t.arabic) it.strOrNull("name_ar") ?: it.str("name") else it.str("name")) }
+    fun url(s: String?): String { val x = s.orEmpty().trim(); return if (x.isBlank() || x.startsWith("http")) x else "https://$x" }
+
+    PageFrame(t(if (record == null) (if (kind == "merchant") "Add merchant" else "Add") else "Edit"), record?.str("name")) {
+        item {
+            AppCard {
+                Field(v["name"]!!, { v["name"] = it }, t(if (kind == "merchant") "Merchant name" else if (kind == "shipping") "Company name" else "Supplier name") + " *")
+                if (admin) Select(t("Owner") + " *", v["owner_id"]!!, people.map { it.str("id") to it.str("full_name") }) { v["owner_id"] = it }
+                Select(t("Business type"), v["business_type"]!!, listOf("trader", "brand", "company").map { it to t.label(it) }) { v["business_type"] = it }
+                if (kind == "merchant") {
+                    Select(t("Source"), v["source"]!!, options("source").ifEmpty { listOf("Other" to t("Other")) }) { v["source"] = it }
+                    Select(t("Category"), v["category"]!!, options("category")) { v["category"] = it }
+                }
+                Field(v["phone"]!!, { v["phone"] = it }, t("Phone") + " *", keyboard = KeyboardType.Phone, ltr = true)
+                extraPhones.forEachIndexed { i, (num, _) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Field(num, { extraPhones[i] = it to extraPhones[i].second }, t("Phone") + " ${i + 2}", Modifier.weight(1f), keyboard = KeyboardType.Phone, ltr = true)
+                        RoundIcon(AppIcons.Trash, t("Delete"), { extraPhones.removeAt(i) })
+                    }
+                }
+                Btn(t("Add contact"), { extraPhones.add("" to "") }, kind = BtnKind.Ghost, icon = AppIcons.Plus, height = 40.dp)
+                Field(v["contact_name"]!!, { v["contact_name"] = it }, t("Contact name"))
+                Field(v["url"]!!, { v["url"] = it }, t("Website"), keyboard = KeyboardType.Uri, ltr = true)
+                Field(v["social_url"]!!, { v["social_url"] = it }, t("Website or social page"), keyboard = KeyboardType.Uri, ltr = true)
+                Select(t("Governorate"), v["governorate"]!!, GOVERNORATES.map { it to t(it) }) { v["governorate"] = it }
+                Field(v["address"]!!, { v["address"] = it }, t("Address"))
+            }
+        }
+        item {
+            AppCard {
+                Select(t("Status") + " *", v["status"]!!, (if (kind == "merchant") MERCHANT_STATUSES else SUPPLIER_STATUSES).map { it to t.label(it) }) { v["status"] = it }
+                Field(v["added_on"]!!, { v["added_on"] = it }, t("Added on") + " *", ltr = true, help = "YYYY-MM-DD")
+                if (kind == "merchant" && v["status"] == "onboarded") {
+                    Field(v["store_url"]!!, { v["store_url"] = it }, t("Store page URL") + " *", keyboard = KeyboardType.Uri, ltr = true)
+                    if (record?.strOrNull("first_onboarded_on") == null) Field(v["onboarded_on"]!!, { v["onboarded_on"] = it }, t("Onboarded on"), ltr = true)
+                }
+                if (v["status"] == "rejected") Field(v["rejection_reason"]!!, { v["rejection_reason"] = it }, t("Rejection reason") + " *", singleLine = false, minLines = 2)
+                Field(v["comment"]!!, { v["comment"] = it }, t(if (record == null) "First comment" else "Comment") + if (statusChanged) " *" else "", singleLine = false, minLines = 2,
+                    help = if (statusChanged) t("A comment is required for status changes.") else null)
+            }
+        }
+        if (kind == "shipping") item {
+            AppCard {
+                Select(t("Pickup type") + " *", v["pickup_type"]!!, listOf("not_available", "free", "paid", "conditional_free").map { it to t.label(it) }) { v["pickup_type"] = it }
+                if (v["pickup_type"] in setOf("paid", "conditional_free")) Field(v["pickup_cost"]!!, { v["pickup_cost"] = it }, t("Pickup cost"), keyboard = KeyboardType.Decimal)
+                if (v["pickup_type"] == "conditional_free") Field(v["pickup_min_orders"]!!, { v["pickup_min_orders"] = it }, t("Minimum orders"), keyboard = KeyboardType.Number)
+                Field(v["return_fee"]!!, { v["return_fee"] = it }, t("Return fee"), keyboard = KeyboardType.Decimal)
+            }
+        }
+        if (kind == "packaging") item {
+            AppCard {
+                Check(t("Custom printing"), v["custom_printing"] == "true") { v["custom_printing"] = it.toString() }
+                Check(t("Samples available"), v["samples_available"] == "true") { v["samples_available"] = it.toString() }
+                if (v["custom_printing"] == "true") Field(v["printing_details"]!!, { v["printing_details"] = it }, t("Printing details"))
+                Field(v["min_order"]!!, { v["min_order"] = it }, t("Minimum order"), keyboard = KeyboardType.Number)
+                Field(v["shipping_cost"]!!, { v["shipping_cost"] = it }, t("Shipping cost"), keyboard = KeyboardType.Decimal)
+                Field(v["shipping_terms"]!!, { v["shipping_terms"] = it }, t("Shipping terms"), singleLine = false, minLines = 2)
+            }
+        }
+        item {
+            (local ?: act.error?.let { t.error(it) })?.let { ErrorBanner(it) }
+            Btn(t("Save"), {
+                val name = v["name"]!!.trim()
+                val store = url(v["store_url"])
+                local = when {
+                    name.length < 2 -> t("{{field}} is required.", "field" to t("Merchant name"))
+                    v["phone"]!!.isBlank() -> t("{{field}} is required.", "field" to t("Phone"))
+                    v["status"] == "onboarded" && kind == "merchant" && !Regex("^https?://[^ /]+/.+").matches(store) -> t.error("STORE_URL_REQUIRED")
+                    v["status"] == "rejected" && v["rejection_reason"]!!.isBlank() -> t.error("REJECTION_REASON_REQUIRED")
+                    statusChanged && v["comment"]!!.isBlank() -> t.error("COMMENT_REQUIRED")
+                    else -> null
+                }
+                if (local == null) {
+                    val payload = buildJsonObject {
+                        record?.let { put("id", it.str("id")); it.strOrNull("version")?.let { ver -> put("version", JsonPrimitive(ver.toLongOrNull() ?: 0)) } }
+                        v.forEach { (k, value) ->
+                            when (k) {
+                                "url", "social_url" -> put(k, url(value))
+                                "store_url" -> put(k, store)
+                                "custom_printing", "samples_available" -> put(k, value == "true")
+                                "pickup_cost", "pickup_min_orders", "return_fee", "min_order", "shipping_cost" -> value.toDoubleOrNull()?.let { put(k, it) }
+                                else -> put(k, value.trim())
+                            }
+                        }
+                        put("kind", kind)
+                        put("contacts", buildJsonArray { extraPhones.filter { it.first.isNotBlank() }.forEach { (n, l) -> add(buildJsonObject { put("number", n.trim()); put("label", l) }) } })
+                        put("platforms", JsonArray(existingPlatforms))
+                        put("coverage", JsonArray(existingCoverage))
+                    }
+                    run({ repo.command("save_business", payload) }) { toast(t("Saved successfully")); nav.back() }
+                }
+            }, Modifier.fillMaxWidth(), busy = act.busy)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun Select(label: String, value: String, options: List<Pair<String, String>>, onChange: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        T(label, size = 13.sp, weight = FontWeight.Bold, color = pal.textBody)
+        ExposedDropdownMenuBox(open, { open = it }) {
+            OutlinedTextField(
+                value = options.firstOrNull { it.first == value }?.second ?: value,
+                onValueChange = {}, readOnly = true,
+                textStyle = TextStyle(fontFamily = CairoFontFamily, fontSize = 15.sp, color = pal.textPrimary),
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) },
+                shape = RoundedCornerShape(16.dp),
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = pal.brandAction, unfocusedBorderColor = pal.borderStrong, focusedContainerColor = pal.surfaceCard, unfocusedContainerColor = pal.surfaceCard),
+                modifier = Modifier.fillMaxWidth().menuAnchor(),
+            )
+            ExposedDropdownMenu(open, { open = false }) {
+                options.forEach { (k, text) -> DropdownMenuItem(text = { Text(text, fontFamily = CairoFontFamily) }, onClick = { onChange(k); open = false }) }
+            }
+        }
+    }
+}
+
+@Composable
+fun Check(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onChange(!checked) }, verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(checked, onChange, colors = CheckboxDefaults.colors(checkedColor = pal.brandAction))
+        T(label, size = 14.sp)
+    }
+}

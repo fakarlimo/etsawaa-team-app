@@ -325,7 +325,7 @@ fun openHref(nav: com.etsawaa.mail.ui.app.Nav, href: String?) {
     if (href.isNullOrBlank()) return
     val path = href.substringBefore('?').trim('/')
     val id = Regex("[?&](id|business|record)=([^&]+)").find(href)?.groupValues?.get(2)
-    val page = Page.entries.firstOrNull { it.key == path.substringBefore('/') && it.inMenu } ?: if (path.isBlank()) Page.HOME else null
+    val page = Page.entries.firstOrNull { it.key == path.substringBefore('/') } ?: if (path.isBlank()) Page.HOME else null
     when {
         page == Page.MERCHANTS && id != null -> nav.open(Page.MERCHANT, id)
         page != null -> nav.open(page)

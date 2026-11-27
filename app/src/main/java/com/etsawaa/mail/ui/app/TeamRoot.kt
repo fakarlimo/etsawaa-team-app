@@ -107,9 +107,17 @@ fun TeamRoot(
                     val notifUnread = notifications.rows.count { it.str("recipient_id") == me && it.strOrNull("read_at") == null }
                     val viewer = Viewer(profile?.str("role"), me != null && me == primary, hidden)
                     LaunchedEffect(Unit) { repo.refreshAllAsync() }
+                    val pending by repo.pendingHref.collectAsState()
+                    LaunchedEffect(pending) {
+                        pending?.let { href -> com.etsawaa.mail.ui.staff.openHref(nav, href); repo.pendingHref.value = null }
+                    }
                     ProvideNav(nav, viewer) {
                         MainShell(mailUnread, notifUnread) { route ->
-                            if (route.page == Page.MAIL) Box(Modifier.fillMaxSize()) { mailContent() }
+                            if (route.page == Page.MAIL) {
+                                // Leave room for the floating bar on phones; the rail sits beside the mail on wide screens.
+                                val bottom = if (isWide()) 0.dp else BottomBarSpace - 24.dp
+                                Box(Modifier.fillMaxSize().background(pal.surfaceCard).padding(bottom = bottom)) { mailContent() }
+                            }
                             else PageHost(route, notifUnread)
                         }
                     }

@@ -5,7 +5,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $env:ANDROID_HOME = 'H:\Android\sdk'
 $env:GRADLE_USER_HOME = Join-Path $env:USERPROFILE '.gradle'
-$env:JAVA_HOME = 'C:\Program Files\Eclipse Adoptium\jdk-21.0.13.9-hotspot'
+$env:JAVA_HOME = @('C:\Program Files\Eclipse Adoptium\jdk-21.0.13.9-hotspot', 'H:\Android\jdk-21') | Where-Object { Test-Path (Join-Path $_ 'bin\java.exe') } | Select-Object -First 1
+if (!$env:JAVA_HOME) { throw 'JDK 21 not found' }
 $keytool = Join-Path $env:JAVA_HOME 'bin\keytool.exe'
 $credentialsPath = Join-Path $SigningDirectory 'credentials.json'
 $keystore = Join-Path $SigningDirectory 'etsawaa-mail-firebase.jks'
@@ -46,7 +47,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'Release build failed' }
         $gradleText = Get-Content 'app/build.gradle.kts' -Raw
         $version = [regex]::Match($gradleText, 'versionName = "([^"]+)"').Groups[1].Value
-        $output = Join-Path $PSScriptRoot "dist/etsawaa-mail-v$version.apk"
+        $output = Join-Path $PSScriptRoot "dist/etsawaa-team-v$version.apk"
         Copy-Item 'app/build/outputs/apk/release/app-release.apk' $output -Force
         & "$env:ANDROID_HOME\build-tools\35.0.0\apksigner.bat" verify --print-certs $output
         if ($LASTEXITCODE -ne 0) { throw 'APK signature verification failed' }

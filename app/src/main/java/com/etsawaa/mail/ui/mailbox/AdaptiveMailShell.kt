@@ -935,7 +935,7 @@ private fun MessageListPane(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
+                    .height(64.dp)
                     .padding(horizontal = 8.dp),
             ) {
                 if (showMenuAndSettingsIcons) {
@@ -953,6 +953,7 @@ private fun MessageListPane(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
+                com.etsawaa.mail.ui.app.ThemeLangButtons()
                 IconButton(onClick = onRefresh, modifier = Modifier.testTag("refresh_folder_button")) {
                     Icon(MailIcons.Refresh, contentDescription = stringResource(R.string.refresh), tint = palette.textMuted, modifier = Modifier.size(19.dp))
                 }

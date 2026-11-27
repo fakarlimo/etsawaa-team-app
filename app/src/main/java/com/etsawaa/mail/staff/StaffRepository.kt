@@ -55,6 +55,9 @@ class StaffRepository(context: Context) {
 
     private val loadLocks = HashMap<String, Mutex>()
 
+    /** Link from a tapped notification, opened once the shell is showing. */
+    val pendingHref = MutableStateFlow<String?>(null)
+
     init {
         scope.launch {
             store.cachedProfile()?.let { cached -> runCatching { _profile.value = json.parseToJsonElement(cached).jsonObject } }

@@ -201,6 +201,11 @@ class MainActivity : AppCompatActivity() {
             viewModel.applyDebugShowcaseCommand(langTag, themeName, authAction, email, pass, viewName)
             return
         }
+        intent.getStringExtra(com.etsawaa.mail.notifications.StaffNotifications.EXTRA_HREF)?.let { href ->
+            intent.removeExtra(com.etsawaa.mail.notifications.StaffNotifications.EXTRA_HREF)
+            (application as EtsawaaMailApp).staff.pendingHref.value = href
+            return
+        }
         val messageId = intent.getStringExtra(AppNotificationHelper.EXTRA_OPEN_MESSAGE_ID)
         val mailboxId = intent.getStringExtra(AppNotificationHelper.EXTRA_OPEN_MAILBOX_ID)
         if (!messageId.isNullOrBlank()) {

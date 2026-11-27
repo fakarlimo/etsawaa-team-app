@@ -67,8 +67,8 @@ class MainActivity : AppCompatActivity() {
         ActivityResultContracts.StartActivityForResult()
     ) {
         val apk = pendingVerifiedUpdateApk
-        pendingVerifiedUpdateApk = null
-        if (apk != null && apk.exists()) {
+        if (packageManager.canRequestPackageInstalls()) pendingVerifiedUpdateApk = null
+        if (packageManager.canRequestPackageInstalls() && apk != null && apk.exists()) {
             viewModel.resumePendingApkInstall(apk)
         }
     }
@@ -80,6 +80,8 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
+        pendingSaveSourceFile = savedInstanceState?.getString("pendingSave")?.let(::File)
+        pendingVerifiedUpdateApk = savedInstanceState?.getString("pendingApk")?.let(::File)
         consumeDeepLinkIntent(intent)
         val suppressNotifPrompt = intent?.getBooleanExtra("suppress_notif_prompt", false) == true
 
@@ -150,8 +152,8 @@ class MainActivity : AppCompatActivity() {
                             mailBusy = uiState.loginSubmitting,
                             mailError = uiState.loginError,
                             mailUnread = inbox?.unreadEmails ?: 0,
-                            onToggleTheme = { viewModel.setThemeMode(if (isDark) ThemeMode.LIGHT else ThemeMode.DARK) },
-                            onToggleLanguage = { viewModel.setLanguage(if (uiState.prefs.language == AppLang.AR) AppLang.EN else AppLang.AR) },
+                            onToggleTheme = { val mode = if (isDark) ThemeMode.LIGHT else ThemeMode.DARK; viewModel.setThemeMode(mode); lifecycleScope.launch { if (staffViewModel.repo.profile.value != null) runCatching { staffViewModel.repo.command("save_profile", kotlinx.serialization.json.buildJsonObject { put("theme", kotlinx.serialization.json.JsonPrimitive(if (mode == ThemeMode.DARK) "dark" else "light")) }) } } },
+                            onToggleLanguage = { val lang = if (uiState.prefs.language == AppLang.AR) AppLang.EN else AppLang.AR; viewModel.setLanguage(lang); lifecycleScope.launch { if (staffViewModel.repo.profile.value != null) runCatching { staffViewModel.repo.command("save_profile", kotlinx.serialization.json.buildJsonObject { put("language", kotlinx.serialization.json.JsonPrimitive(lang.tag)) }) } } },
                             onMailSignIn = viewModel::submitLogin,
                             mailContent = {
                                 AdaptiveMailShell(
@@ -179,6 +181,21 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val apk = pendingVerifiedUpdateApk
+        if (apk != null && apk.exists() && packageManager.canRequestPackageInstalls()) {
+            pendingVerifiedUpdateApk = null
+            viewModel.resumePendingApkInstall(apk)
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString("pendingSave", pendingSaveSourceFile?.absolutePath)
+        outState.putString("pendingApk", pendingVerifiedUpdateApk?.absolutePath)
+        super.onSaveInstanceState(outState)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -211,6 +228,7 @@ class MainActivity : AppCompatActivity() {
         if (!messageId.isNullOrBlank()) {
             intent.removeExtra(AppNotificationHelper.EXTRA_OPEN_MESSAGE_ID)
             intent.removeExtra(AppNotificationHelper.EXTRA_OPEN_MAILBOX_ID)
+            (application as EtsawaaMailApp).staff.pendingHref.value = "/mail"
             viewModel.handleNotificationDeepLink(mailboxId, messageId)
         }
     }

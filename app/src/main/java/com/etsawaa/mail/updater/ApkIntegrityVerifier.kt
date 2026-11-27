@@ -65,6 +65,7 @@ object ApkIntegrityVerifier {
         if (archiveCertSha256s.isEmpty()) {
             return ApkVerificationResult.Rejected("Archive has no signing certificates")
         }
+        if (pinnedCertSha256.isBlank()) return ApkVerificationResult.Rejected("Trusted signing certificate unavailable")
         if (pinnedCertSha256.isNotBlank()) {
             val certMatches = archiveCertSha256s.any { constantTimeEqualsHex(it, pinnedCertSha256) }
             if (!certMatches) {

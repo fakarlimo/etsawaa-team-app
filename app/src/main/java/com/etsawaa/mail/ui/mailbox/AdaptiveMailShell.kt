@@ -66,6 +66,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -186,8 +188,11 @@ fun AdaptiveMailShell(
     var showBatchMoveSheet by remember { mutableStateOf(false) }
     var showBatchDestroyConfirm by remember { mutableStateOf(false) }
 
+    val mailDensity = LocalDensity.current
+    val mailDirection = LocalLayoutDirection.current
+    var mailWindowLeft by remember { mutableStateOf(0.dp) }
     BoxWithConstraints(
-        modifier = Modifier
+        modifier = Modifier.onGloballyPositioned { coordinates -> mailWindowLeft = with(mailDensity) { coordinates.positionInWindow().x.toDp() } }
             .fillMaxSize()
             .background(palette.surfaceCard)
             .statusBarsPadding()
@@ -202,7 +207,9 @@ fun AdaptiveMailShell(
         }
 
         val detailComposable: @Composable (showBackBtn: Boolean) -> Unit = { showBack ->
-            when (uiState.detailPaneMode) {
+            Column(Modifier.fillMaxSize()) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { com.etsawaa.mail.ui.app.ThemeLangButtons() }
+                when (uiState.detailPaneMode) {
                 DetailPaneMode.COMPOSE -> {
                     val draft = uiState.composeDraft
                     if (draft != null) {
@@ -268,6 +275,7 @@ fun AdaptiveMailShell(
                         onOpenAttachment = viewModel::openAttachment,
                         onSaveAttachment = viewModel::saveAttachment,
                     )
+                }
                 }
             }
         }
@@ -382,7 +390,7 @@ fun AdaptiveMailShell(
 
                 // If foldable Book posture hinge is detected, align left split right to the physical hinge!
                 val listPaneWidth = if (foldPosture.isBookPosture && foldPosture.hingeLeftDp != null) {
-                    (foldPosture.hingeLeftDp - 65.dp).coerceIn(240.dp, 380.dp)
+                    (if (mailDirection == LayoutDirection.Rtl) mailWindowLeft + totalWidth - foldPosture.hingeLeftDp - foldPosture.hingeWidthDp - 65.dp else foldPosture.hingeLeftDp - mailWindowLeft - 65.dp).coerceIn(200.dp, (totalWidth - 240.dp).coerceAtLeast(200.dp))
                 } else {
                     296.dp
                 }
@@ -897,7 +905,7 @@ private fun MessageListPane(
                     Icon(MailIcons.Close, contentDescription = stringResource(R.string.clear_selection), tint = palette.textPrimary)
                 }
                 Text(
-                    text = stringResource(R.string.selected_count, uiState.selectedIds.size),
+                    text = androidx.compose.ui.res.pluralStringResource(R.plurals.selected_count, uiState.selectedIds.size, uiState.selectedIds.size),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = palette.textPrimary,

@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -79,7 +80,7 @@ import java.util.UUID
 
 // ---------- photo posts (up to 10 photos with captions; admins delete) ----------
 
-private class Draft(val uri: Uri) { var caption by mutableStateOf(""); var progress by mutableStateOf(0f) }
+private class Draft(val uri: Uri, val fileId: String = UUID.randomUUID().toString()) { var caption by mutableStateOf(""); var progress by androidx.compose.runtime.mutableFloatStateOf(0f); var uploaded: JsonObject? = null }
 
 @Composable
 fun PhotoPosts(businessId: String, admin: Boolean) {
@@ -92,13 +93,18 @@ fun PhotoPosts(businessId: String, admin: Boolean) {
     val posts = produceState<List<JsonObject>?>(null, businessId, reload) {
         value = runCatching { (repo.rpc("list_photo_posts", buildJsonObject { put("p_business", businessId) }) as? JsonArray)?.map { it.jsonObject } }.getOrNull() ?: emptyList()
     }.value
-    val drafts = remember { mutableStateListOf<Draft>() }
-    var note by remember { mutableStateOf("") }
+    val drafts = rememberSaveable(businessId, saver = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.snapshots.SnapshotStateList<Draft>,String>(
+        save = { list -> list.map { d -> buildJsonObject { put("uri",d.uri.toString());put("file",d.fileId);put("caption",d.caption);d.uploaded?.let { put("uploaded",it) } }.toString() } },
+        restore = { values -> mutableStateListOf<Draft>().apply { values.forEach { raw -> val o = kotlinx.serialization.json.Json.parseToJsonElement(raw).jsonObject;add(Draft(Uri.parse(o.str("uri")),o.str("file")).apply { caption=o.str("caption");uploaded=o["uploaded"] as? JsonObject }) } } }
+    )) { mutableStateListOf<Draft>() }
+    var postId by rememberSaveable(businessId) { mutableStateOf(UUID.randomUUID().toString()) }
+    var page by rememberSaveable(businessId) { mutableIntStateOf(0) }
+    var note by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     // The system photo picker needs no storage permission on any supported Android version.
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(10)) { uris ->
-        uris.take(10 - drafts.size).forEach { drafts.add(Draft(it)) }
+        uris.take(10 - drafts.size).forEach { uri -> runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }; drafts.add(Draft(uri)) }
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         AppCard {
@@ -107,13 +113,13 @@ fun PhotoPosts(businessId: String, admin: Boolean) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     LocalThumb(d.uri, Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)))
                     Column(Modifier.weight(1f)) {
-                        Field(d.caption, { d.caption = it }, t.pick("تعليق على الصورة (اختياري)", "Caption (optional)"))
+                        Field(d.caption, { d.caption = it.take(500) }, enabled = !busy && d.uploaded == null, label = t.pick("تعليق على الصورة (اختياري)", "Caption (optional)"))
                         if (busy) LinearProgressIndicator({ d.progress }, Modifier.fillMaxWidth(), color = pal.brandAction)
                     }
-                    if (!busy) RoundIcon(AppIcons.Close, t("Delete"), { drafts.removeAt(i) })
+                    if (!busy && d.uploaded == null) RoundIcon(AppIcons.Close, t("Delete"), { drafts.removeAt(i) })
                 }
             }
-            Field(note, { note = it }, t.pick("ملاحظة (اختياري)", "Note (optional)"), singleLine = false)
+            Field(note, { note = it.take(2000) }, enabled = !busy, label = t.pick("ملاحظة (اختياري)", "Note (optional)"), singleLine = false)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Btn(t.pick("اختيار صور", "Choose photos"), { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                     Modifier.weight(1f), kind = BtnKind.Outline, icon = AppIcons.Image, enabled = !busy && drafts.size < 10, height = 46.dp)
@@ -122,19 +128,20 @@ fun PhotoPosts(businessId: String, admin: Boolean) {
                     scope.launch {
                         try {
                             val me = repo.client.userId().orEmpty()
-                            val postId = UUID.randomUUID().toString()
                             val photos = buildJsonArray {
                                 drafts.forEach { d ->
+                                    d.uploaded?.let { add(it); return@forEach }
                                     val (bytes, w, h) = withContext(Dispatchers.Default) { compress(context, d.uri) }
-                                    val path = "$businessId/$me/$postId/${UUID.randomUUID()}.jpg"
+                                    val path = "$businessId/$me/$postId/${d.fileId}.jpg"
                                     d.progress = 0.3f
-                                    repo.client.upload("merchant-photos", path, bytes, "image/jpeg", upsert = false)
+                                    try { repo.client.upload("merchant-photos", path, bytes, "image/jpeg", upsert = false) } catch (e: com.etsawaa.mail.staff.StaffException) { if (e.status != 409) throw e }
                                     d.progress = 1f
-                                    add(buildJsonObject { put("storage_path", path); put("width", w); put("height", h); put("caption", d.caption.trim()); put("size_bytes", bytes.size) })
+                                    d.uploaded = buildJsonObject { put("storage_path", path); put("width", w); put("height", h); put("caption", d.caption.trim()); put("size_bytes", bytes.size) }
+                                    add(d.uploaded!!)
                                 }
                             }
                             repo.rpc("add_photo_post", buildJsonObject { put("p_business", businessId); put("p_note", note.trim()); put("p_photos", photos) })
-                            drafts.clear(); note = ""; reload++
+                            drafts.clear(); postId = UUID.randomUUID().toString(); note = ""; reload++
                         } catch (e: com.etsawaa.mail.staff.StaffException) { error = e.code } catch (e: Exception) { error = "PHOTO_SIZE" }
                         busy = false
                     }
@@ -145,7 +152,12 @@ fun PhotoPosts(businessId: String, admin: Boolean) {
         when {
             posts == null -> Loading()
             posts.isEmpty() -> EmptyState(t.pick("لا توجد صور", "No photos"), icon = AppIcons.Image)
-            else -> posts.forEach { p ->
+            else -> {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Btn(t("Previous"), { page = (page - 1).coerceAtLeast(0) }, enabled = page > 0, kind = BtnKind.Outline)
+                    Btn(t("Next"), { page++ }, enabled = page + 1 < posts.size, kind = BtnKind.Outline)
+                }
+                posts.drop(page.coerceAtMost((posts.size-1).coerceAtLeast(0))).take(1).forEach { p ->
                 AppCard {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Avatar(p.str("author_id"), repo.name(p.str("author_id")), 32.dp)
@@ -175,6 +187,7 @@ fun PhotoPosts(businessId: String, admin: Boolean) {
                     }
                 }
             }
+            }
         }
     }
 }
@@ -184,7 +197,7 @@ private fun LocalThumb(uri: Uri, modifier: Modifier) {
     val context = LocalContext.current
     val bmp = produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, uri) {
         value = withContext(Dispatchers.IO) {
-            runCatching { context.contentResolver.openInputStream(uri)?.use { PortalImages.decode(it.readBytes(), 160) } }.getOrNull()
+            runCatching { context.contentResolver.openInputStream(uri)?.use { PortalImages.decode(it.readBytesLimited(), 160) } }.getOrNull()
         }
     }.value
     if (bmp != null) androidx.compose.foundation.Image(bmp, null, modifier, contentScale = androidx.compose.ui.layout.ContentScale.Crop)
@@ -193,13 +206,22 @@ private fun LocalThumb(uri: Uri, modifier: Modifier) {
 
 /** Shrinks to at most 2000 px on the long side and JPEG 85%, like the website. */
 private fun compress(context: Context, uri: Uri): Triple<ByteArray, Int, Int> {
-    val raw = context.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
+    val raw = context.contentResolver.openInputStream(uri)?.use { it.readBytesLimited() } ?: error("Image unavailable")
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(raw, 0, raw.size, bounds)
     var sample = 1
     while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 2000) sample *= 2
     var bmp = BitmapFactory.decodeByteArray(raw, 0, raw.size, BitmapFactory.Options().apply { inSampleSize = sample })
         ?: error("decode")
+    val orientation = runCatching { android.media.ExifInterface(java.io.ByteArrayInputStream(raw)).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION,1) }.getOrDefault(1)
+    val matrix = android.graphics.Matrix().apply {
+        when(orientation) {
+            2 -> setScale(-1f,1f); 3 -> setRotate(180f); 4 -> setScale(1f,-1f)
+            5 -> { setRotate(90f); postScale(-1f,1f) }; 6 -> setRotate(90f)
+            7 -> { setRotate(270f); postScale(-1f,1f) }; 8 -> setRotate(270f)
+        }
+    }
+    if(orientation != 1) bmp = Bitmap.createBitmap(bmp,0,0,bmp.width,bmp.height,matrix,true)
     val scale = 2000f / maxOf(bmp.width, bmp.height)
     if (scale < 1f) bmp = Bitmap.createScaledBitmap(bmp, (bmp.width * scale).toInt(), (bmp.height * scale).toInt(), true)
     val out = ByteArrayOutputStream()
@@ -223,16 +245,19 @@ fun VoiceNotes(businessId: String, admin: Boolean) {
         value = runCatching { repo.client.select("business_voice_notes", "business_id=eq.$businessId&order=created_at.desc") }.getOrNull() ?: emptyList()
     }.value
     var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
-    var file by remember { mutableStateOf<File?>(null) }
-    var seconds by remember { mutableIntStateOf(0) }
-    var recorded by remember { mutableStateOf(false) }
-    var comment by remember { mutableStateOf("") }
+    var filePath by rememberSaveable(businessId) { mutableStateOf<String?>(null) }
+    val file = filePath?.let(::File)
+    var seconds by rememberSaveable(businessId) { mutableIntStateOf(0) }
+    var recorded by rememberSaveable(businessId) { mutableStateOf(false) }
+    var comment by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var denied by remember { mutableStateOf(false) }
+    var denied by rememberSaveable { mutableStateOf(false) }
     var playing by remember { mutableStateOf<String?>(null) }
+    var paused by remember { mutableStateOf<String?>(null) }
     val player = remember { MediaPlayer() }
-    DisposableEffect(Unit) { onDispose { runCatching { player.release() }; runCatching { recorder?.release() } } }
+    DisposableEffect(Unit) { onDispose { runCatching { player.release() }; runCatching { recorder?.stop() }; runCatching { recorder?.release() } } }
+    LaunchedEffect(filePath) { if (recorder == null && file?.exists() == true && file.length() > 0) recorded = true }
 
     fun start() {
         val f = File(context.cacheDir, "voice-${System.currentTimeMillis()}.m4a")
@@ -246,10 +271,10 @@ fun VoiceNotes(businessId: String, admin: Boolean) {
             setOutputFile(f.absolutePath)
             prepare(); start()
         }
-        recorder = r; file = f; seconds = 0; recorded = false
+        recorder = r; filePath = f.absolutePath; seconds = 0; recorded = false
     }
     fun stop() { runCatching { recorder?.stop() }; runCatching { recorder?.release() }; recorder = null; recorded = file?.exists() == true }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) { denied = false; runCatching { start() } } else denied = true }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) { denied = false; runCatching { start() }.onFailure { error = "REQUEST_FAILED" } } else denied = true }
     LaunchedEffect(recorder) { while (recorder != null) { delay(1000); seconds++; if (seconds >= 600) stop() } }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -268,7 +293,7 @@ fun VoiceNotes(businessId: String, admin: Boolean) {
                     T(t.pick("تسجيل جاهز: $clock", "Recording ready: $clock"), size = 13.sp, color = pal.textBody)
                     Field(comment, { comment = it }, t.pick("تعليق (اختياري)", "Comment (optional)"))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Btn(t("Delete"), { file?.delete(); file = null; recorded = false }, Modifier.weight(1f), kind = BtnKind.Outline, height = 46.dp, enabled = !busy)
+                        Btn(t("Delete"), { file?.delete(); filePath = null; recorded = false }, Modifier.weight(1f), kind = BtnKind.Outline, height = 46.dp, enabled = !busy)
                         Btn(t("Save"), {
                             busy = true; error = null
                             scope.launch {
@@ -281,15 +306,15 @@ fun VoiceNotes(businessId: String, admin: Boolean) {
                                         put("p_business", businessId); put("p_path", path); put("p_duration", seconds)
                                         if (comment.isBlank()) put("p_comment", JsonNull) else put("p_comment", comment.trim())
                                     })
-                                    f.delete(); file = null; recorded = false; comment = ""; reload++
-                                } catch (e: com.etsawaa.mail.staff.StaffException) { error = e.code }
+                                    f.delete(); filePath = null; recorded = false; comment = ""; reload++
+                                } catch (e: com.etsawaa.mail.staff.StaffException) { error = e.code } catch (_: Exception) { error = "REQUEST_FAILED" }
                                 busy = false
                             }
                         }, Modifier.weight(1f), busy = busy, height = 46.dp)
                     }
                 }
                 else -> Btn(t.pick("تسجيل ملاحظة صوتية", "Record a voice note"), {
-                    if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) runCatching { start() }
+                    if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) runCatching { start() }.onFailure { error = "REQUEST_FAILED" }
                     else permission.launch(Manifest.permission.RECORD_AUDIO)
                 }, Modifier.fillMaxWidth(), icon = AppIcons.Mic)
             }
@@ -304,20 +329,22 @@ fun VoiceNotes(businessId: String, admin: Boolean) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         RoundIcon(if (playing == id) AppIcons.Pause else AppIcons.Play, t.pick("تشغيل", "Play"), {
                             scope.launch {
-                                if (playing == id) { runCatching { player.stop() }; playing = null; return@launch }
+                                if (playing == id) { runCatching { player.pause() }; paused = id; playing = null; return@launch }
+                                if (paused == id) { runCatching { player.start() }; playing = id; paused = null; return@launch }
                                 runCatching {
                                     val url = repo.client.signedUrl("voice-notes", n.str("storage_path"), 3600)
                                     player.reset(); player.setDataSource(url); player.setOnCompletionListener { playing = null }
-                                    player.prepareAsync(); player.setOnPreparedListener { it.start() }
-                                    playing = id
-                                }
+                                    player.setOnErrorListener { _, _, _ -> error = "REQUEST_FAILED"; playing = null; paused = null; true }
+                                    player.setOnPreparedListener { it.start() }; player.prepareAsync()
+                                    playing = id; paused = null
+                                }.onFailure { error = "REQUEST_FAILED"; playing = null }
                             }
                         })
                         Column(Modifier.weight(1f)) {
                             T("${repo.name(n.str("author_id"))} · ${"%d:%02d".format(n.num("duration_seconds").toInt() / 60, n.num("duration_seconds").toInt() % 60)}", size = 13.sp, weight = FontWeight.Bold)
                             T(dateTime(n.str("created_at"), ar), size = 11.sp, color = pal.textMuted)
                         }
-                        if (admin || n.str("author_id") == profile()?.str("id")) RoundIcon(AppIcons.Trash, t("Delete"), {
+                        if (admin) RoundIcon(AppIcons.Trash, t("Delete"), {
                             scope.launch {
                                 runCatching {
                                     val path = repo.rpc("delete_voice_note", buildJsonObject { put("p_id", id) }).toString().trim('"')
@@ -332,4 +359,15 @@ fun VoiceNotes(businessId: String, admin: Boolean) {
             }
         }
     }
+}
+
+private fun java.io.InputStream.readBytesLimited(): ByteArray {
+    val out = ByteArrayOutputStream()
+    val buffer = ByteArray(8192)
+    while (true) {
+        val n = read(buffer); if (n < 0) break
+        require(out.size() + n <= 20 * 1024 * 1024) { "Image too large" }
+        out.write(buffer,0,n)
+    }
+    return out.toByteArray()
 }

@@ -33,13 +33,16 @@ data class TableState(val rows: List<JsonObject> = emptyList(), val loading: Boo
  * Shared cache of portal tables for the whole app. Screens ask for a table, the repository loads it once and
  * refreshes everything that is loaded after any write (the website does the same with React Query).
  */
-class StaffRepository(context: Context) {
+class StaffRepository(private val context: Context) {
     val store = StaffSessionStore(context)
     val client = StaffClient(store)
     val i18n = StaffI18n(context)
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Volatile var generation: Long = 0; private set
+    private var accountJob = SupervisorJob()
+    private var scope = CoroutineScope(accountJob + Dispatchers.IO)
     private val json = Json { ignoreUnknownKeys = true }
 
+    val revision = MutableStateFlow(0L)
     private val _tables = MutableStateFlow<Map<String, TableState>>(emptyMap())
     val tables: StateFlow<Map<String, TableState>> = _tables.asStateFlow()
 
@@ -58,21 +61,42 @@ class StaffRepository(context: Context) {
     /** Link from a tapped notification, opened once the shell is showing. */
     val pendingHref = MutableStateFlow<String?>(null)
 
-    init {
-        scope.launch {
-            store.cachedProfile()?.let { cached -> runCatching { _profile.value = json.parseToJsonElement(cached).jsonObject } }
-        }
+    init { client.onSessionLost = { invalidate() } }
+
+    suspend fun restoreProfile() {
+        val epoch = generation
+        val cached = store.cachedProfile()?.let { runCatching { json.parseToJsonElement(it).jsonObject }.getOrNull() }
+        if (epoch == generation) _profile.value = cached
+    }
+
+    var onInvalidated: () -> Unit = {}
+    fun invalidate(notifyAuth: Boolean = true) {
+        generation++
+        accountJob.cancel()
+        accountJob = SupervisorJob()
+        scope = CoroutineScope(accountJob + Dispatchers.IO)
+        _profile.value = null
+        _tables.value = emptyMap()
+        _directory.value = emptyList()
+        _hiddenPages.value = emptySet()
+        pendingHref.value = null
+        com.etsawaa.mail.ui.staff.PortalImages.clear()
+        com.etsawaa.mail.notifications.StaffNotifications.cancelAll(context)
+        androidx.work.WorkManager.getInstance(context).cancelAllWorkByTag("staff")
+        if (notifyAuth) onInvalidated()
     }
 
     val role: String? get() = _profile.value?.str("role")
     val isAdmin: Boolean get() = Roles.isAdmin(role)
 
     suspend fun loadProfile(): JsonObject {
+        val epoch = generation
         val id = client.userId() ?: throw StaffException("NOT_SIGNED_IN", status = 401)
         val row = client.select("profiles", "id=eq.$id").firstOrNull() ?: throw StaffException("NOT_PROVISIONED")
         if (!row.bool("active")) throw StaffException("NOT_PROVISIONED")
+        if (epoch != generation) throw kotlinx.coroutines.CancellationException()
         _profile.value = row
-        store.cacheProfile(row.toString())
+        store.cacheProfile(row.toString(), id)
         row.strOrNull("email")?.let { store.setEmail(it) }
         refreshPermissions()
         return row
@@ -83,6 +107,7 @@ class StaffRepository(context: Context) {
      * Missing setting = nothing hidden. The website will gain the same setting when page permissions ship.
      */
     private suspend fun refreshPermissions() {
+        val epoch = generation
         val hidden = runCatching {
             val setting = client.select("system_settings", "key=eq.page_permissions").firstOrNull()?.obj("value")
             val r = role.orEmpty()
@@ -91,7 +116,7 @@ class StaffRepository(context: Context) {
             val fromUser = (setting?.obj("users")?.get(id) as? JsonArray)?.map { it.toString().trim('"') }.orEmpty()
             (fromRole + fromUser).toSet()
         }.getOrDefault(emptySet())
-        _hiddenPages.value = hidden
+        if (epoch == generation) _hiddenPages.value = hidden
     }
 
     fun state(table: String): TableState = _tables.value[table] ?: TableState()
@@ -104,13 +129,16 @@ class StaffRepository(context: Context) {
     }
 
     suspend fun load(table: String) {
+        if (_profile.value == null) return
+        val epoch = generation
         val lock = synchronized(loadLocks) { loadLocks.getOrPut(table) { Mutex() } }
         lock.withLock {
+            if (epoch != generation) return
             _tables.update { it + (table to (it[table] ?: TableState()).copy(loading = true, error = null)) }
             runCatching { client.rows(table) }
-                .onSuccess { rows -> _tables.update { it + (table to TableState(rows, loading = false, loaded = true)) } }
+                .onSuccess { rows -> if (epoch == generation) _tables.update { it + (table to TableState(rows, loading = false, loaded = true)) } }
                 .onFailure { e ->
-                    _tables.update { it + (table to (it[table] ?: TableState()).copy(loading = false, error = (e as? StaffException)?.code ?: "OFFLINE")) }
+                    if (epoch == generation) _tables.update { it + (table to (it[table] ?: TableState()).copy(loading = false, error = (e as? StaffException)?.code ?: "OFFLINE")) }
                 }
         }
     }
@@ -121,23 +149,28 @@ class StaffRepository(context: Context) {
     }
 
     suspend fun refreshDirectory() {
+        val epoch = generation
         runCatching { client.rpc("directory") }
-            .onSuccess { el -> _directory.value = (el as? JsonArray)?.map { it.jsonObject } ?: emptyList() }
+            .onSuccess { el -> if (epoch == generation) _directory.value = (el as? JsonArray)?.map { it.jsonObject } ?: emptyList() }
     }
 
     /** Re-reads every loaded table, the profile and the directory (after a write or a pull to refresh). */
     suspend fun refreshAll() {
+        if (_profile.value == null) return
+        val epoch = generation
         val names = _tables.value.filterValues { it.loaded || it.error != null }.keys
         runCatching { loadProfile() }
-        for (t in names) load(t)
+        for (t in names) { if (epoch != generation) return; load(t) }
+        if (epoch != generation) return
         refreshDirectory()
+        revision.update { it + 1 }
     }
 
     fun refreshAllAsync() { scope.launch { refreshAll() } }
 
     /** app_command write; refreshes loaded data on success. */
-    suspend fun command(action: String, payload: JsonObject): JsonObject {
-        val res = client.command(action, payload)
+    suspend fun command(action: String, payload: JsonObject, key: String = java.util.UUID.randomUUID().toString()): JsonObject {
+        val res = client.command(action, payload, key)
         if (action !in QUIET) scope.launch { refreshAll() }
         return res
     }
@@ -163,13 +196,11 @@ class StaffRepository(context: Context) {
     /** Registers this phone for portal pushes. The table is created by the portal migration; failures are retried next launch. */
     suspend fun registerPush(token: String) {
         if (client.userId() == null || store.pushToken() == token) return
-        runCatching {
-            client.rpc("register_push_device", buildJsonObject {
-                put("p_token", token)
-                put("p_platform", "android")
-                put("p_app_version", BuildConfig.VERSION_NAME)
-            })
-        }.onSuccess { store.setPushToken(token) }
+        val epoch = generation
+        client.rpc("register_push_device", buildJsonObject {
+            put("p_token", token); put("p_platform", "android"); put("p_app_version", BuildConfig.VERSION_NAME)
+        })
+        if (epoch == generation) store.setPushToken(token)
     }
 
     suspend fun unregisterPush() {
@@ -179,6 +210,7 @@ class StaffRepository(context: Context) {
     }
 
     suspend fun signOut() {
+        invalidate()
         unregisterPush()
         client.signOut()
         _profile.value = null

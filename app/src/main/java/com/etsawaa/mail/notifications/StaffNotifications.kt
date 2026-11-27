@@ -1,5 +1,9 @@
 package com.etsawaa.mail.notifications
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.content.ContextCompat
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -47,10 +51,18 @@ object StaffNotifications {
         else -> CHANNEL_WORK
     }
 
+    fun cancelAll(context: Context) {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        manager.activeNotifications.filter { it.tag == "staff" }.forEach { manager.cancel("staff", it.id) }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+    }
+
     /** Shows one portal notification unless this id was already shown. */
     fun show(context: Context, id: String, title: String, body: String?, href: String?, kind: String?, arabic: Boolean) {
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (prefs.getBoolean(id, false)) return
+        if (prefs.contains(id)) return
         ensureChannels(context, arabic)
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -69,9 +81,9 @@ object StaffNotifications {
             .setAutoCancel(true)
             .setContentIntent(pi)
             .build()
-        runCatching { NotificationManagerCompat.from(context).notify(id.hashCode(), n) }
-        prefs.edit().putBoolean(id, true).apply()
+        try { NotificationManagerCompat.from(context).notify("staff", id.hashCode(), n) } catch (_: SecurityException) { return }
+        prefs.edit().putLong(id, System.currentTimeMillis()).apply()
         // Keep the de-duplication list small.
-        if (prefs.all.size > 500) prefs.edit().clear().putBoolean(id, true).apply()
+        if (prefs.all.size > 500) { val prune = prefs.edit(); prefs.all.entries.sortedBy { it.value as? Long ?: 0L }.take(prefs.all.size - 500).forEach { prune.remove(it.key) }; prune.apply() }
     }
 }

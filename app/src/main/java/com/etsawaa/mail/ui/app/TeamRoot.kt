@@ -35,6 +35,7 @@ import com.etsawaa.mail.ui.staff.LocalToast
 import com.etsawaa.mail.ui.staff.PageHost
 import com.etsawaa.mail.ui.staff.rows
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 
 /**
  * Root of the team app: the linking flow until both accounts are linked, then the shell with every page.
@@ -57,6 +58,7 @@ fun TeamRoot(
     accountExtras: AccountExtras,
 ) {
     val staff by staffVm.state.collectAsState()
+    val repoContext = androidx.compose.ui.platform.LocalContext.current
     val repo = staffVm.repo
     val tr = remember(arabic) { Tr(repo.i18n, arabic) }
     val snackbar = remember { SnackbarHostState() }
@@ -72,7 +74,7 @@ fun TeamRoot(
         Box(Modifier.fillMaxSize().background(pal.surfaceBackground)) {
             val staffReady = staff.stage == StaffStage.READY
             when {
-                staff.stage == StaffStage.CHECKING -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Loading() }
+                staff.stage == StaffStage.CHECKING -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Loading(); Box(Modifier.align(Alignment.TopEnd).padding(16.dp)) { ThemeLangButtons() } }
                 !(staffReady && mailLinked) -> LinkingFlow(
                     staff = staff,
                     staffLinked = staffReady,
@@ -97,7 +99,11 @@ fun TeamRoot(
                     ),
                 )
                 else -> {
-                    val nav = remember { Nav(Route(Page.HOME)) }
+                    val nav = androidx.compose.runtime.saveable.rememberSaveable(saver = androidx.compose.runtime.saveable.listSaver<Nav, String>(
+                        save = { n -> n.stack.map { it.page.name + "|" + it.arg.orEmpty() } },
+                        restore = { saved -> Nav(Route(Page.HOME)).apply { stack.clear(); saved.forEach { entry -> val parts = entry.split("|", limit = 2); stack.add(Route(Page.valueOf(parts[0]), parts.getOrNull(1)?.ifBlank { null })) } } }
+                    )) { Nav(Route(Page.HOME)) }
+                    val pageState = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
                     val profile by repo.profile.collectAsState()
                     val hidden by repo.hiddenPages.collectAsState()
                     val settings = rows("system_settings")
@@ -106,6 +112,22 @@ fun TeamRoot(
                     val notifications = rows("notifications")
                     val notifUnread = notifications.rows.count { it.str("recipient_id") == me && it.strOrNull("read_at") == null }
                     val viewer = Viewer(profile?.str("role"), me != null && me == primary, hidden)
+                    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+                    androidx.compose.runtime.DisposableEffect(owner) {
+                        val catchUp = {
+                            scope.launch { runCatching {
+                                repo.command("ensure_cycle", kotlinx.serialization.json.buildJsonObject { put("day", kotlinx.serialization.json.JsonPrimitive(java.time.LocalDate.now(java.time.ZoneId.of("Africa/Cairo")).toString())) })
+                                if (com.etsawaa.mail.notifications.PushManager.isFirebaseAvailable(repoContext)) com.etsawaa.mail.notifications.PushRegistrationWorker.enqueue(repoContext, com.google.firebase.messaging.FirebaseMessaging.getInstance().token.await())
+                            }; repo.refreshAll() }
+                            scope.launch { runCatching { val id = repo.client.userId(); if (id != null) repo.client.select("notifications", "recipient_id=eq.$id&read_at=is.null").forEach { com.etsawaa.mail.notifications.StaffNotificationWorker.enqueue(repoContext, it.str("id"), id) } } }
+                        }
+                        if (owner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) catchUp()
+                        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) catchUp()
+                        }
+                        owner.lifecycle.addObserver(observer)
+                        onDispose { owner.lifecycle.removeObserver(observer) }
+                    }
                     LaunchedEffect(Unit) { repo.refreshAllAsync() }
                     val pending by repo.pendingHref.collectAsState()
                     LaunchedEffect(pending) {
@@ -118,7 +140,7 @@ fun TeamRoot(
                                 val bottom = if (isWide()) 0.dp else BottomBarSpace - 24.dp
                                 Box(Modifier.fillMaxSize().background(pal.surfaceCard).padding(bottom = bottom)) { mailContent() }
                             }
-                            else PageHost(route, notifUnread)
+                            else pageState.SaveableStateProvider(route.page.name + route.arg.orEmpty()) { PageHost(route, notifUnread) }
                         }
                     }
                 }

@@ -39,14 +39,15 @@ class StaffAuthViewModel(app: Application) : AndroidViewModel(app) {
     val state: StateFlow<StaffAuthState> = _state.asStateFlow()
 
     init {
-        repo.client.onSessionLost = { _state.update { StaffAuthState(stage = StaffStage.SIGNED_OUT) } }
+        repo.onInvalidated = { _state.update { StaffAuthState(stage = StaffStage.SIGNED_OUT) } }
         viewModelScope.launch {
-            val linked = repo.store.linked.first()
+            runCatching { repo.restoreProfile() }
+            val linked = runCatching { repo.store.linked.first() }.getOrDefault(false)
             if (!linked) {
                 _state.value = StaffAuthState(stage = StaffStage.SIGNED_OUT)
             } else {
                 // Open at once from the cache; confirm with the server in the background.
-                if (repo.profile.value != null && repo.client.currentAal() == "aal2") _state.update { it.copy(stage = StaffStage.READY) }
+                if (repo.profile.value != null && (repo.role == Roles.EMPLOYEE || repo.client.currentAal() == "aal2")) _state.update { it.copy(stage = StaffStage.READY) }
                 route(silent = true)
             }
         }
@@ -68,6 +69,7 @@ class StaffAuthViewModel(app: Application) : AndroidViewModel(app) {
 
     fun signIn(email: String, password: String) = run {
         if (!repo.client.configured) throw StaffException("NOT_CONFIGURED")
+        repo.invalidate(notifyAuth = false)
         repo.client.signIn(email, password)
         _state.update { it.copy(email = email.trim()) }
         route()
@@ -77,6 +79,9 @@ class StaffAuthViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun route(silent: Boolean = false) {
         try {
             repo.loadProfile()
+            if (repo.role == Roles.EMPLOYEE) {
+                _state.update { it.copy(stage = StaffStage.READY) }; afterReady(); return
+            }
             val status = repo.rpc("security_status") as? JsonObject ?: JsonObject(emptyMap())
             val aal2 = repo.client.currentAal() == "aal2"
             val hasFactor = status.bool("has_factor")
@@ -91,16 +96,22 @@ class StaffAuthViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         } catch (e: StaffException) {
-            if (e.code == "OFFLINE" && silent && repo.profile.value != null) return
+            if (e.code == "OFFLINE" && silent && _state.value.stage == StaffStage.READY) return
             if (e.code == "NOT_PROVISIONED" || e.status == 401) {
                 repo.signOut()
                 _state.update { StaffAuthState(stage = StaffStage.SIGNED_OUT, error = if (e.code == "NOT_PROVISIONED") "NOT_PROVISIONED" else null) }
             } else if (!silent) throw e
+            else _state.update { it.copy(stage = StaffStage.SIGNED_OUT, error = e.code) }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (e: Exception) {
+            if (!silent) throw e
+            _state.update { it.copy(stage = StaffStage.SIGNED_OUT, error = "REQUEST_FAILED") }
         }
     }
 
     private fun afterReady() {
         viewModelScope.launch {
+            runCatching { repo.command("ensure_cycle", buildJsonObject { put("day", java.time.LocalDate.now(java.time.ZoneId.of("Africa/Cairo")).toString()) }); repo.load("work_cycles") }
             repo.ensureDirectory()
             val app = getApplication<EtsawaaMailApp>()
             if (PushManager.isFirebaseAvailable(app)) {

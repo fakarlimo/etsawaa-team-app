@@ -32,7 +32,7 @@ data class StoredPrefsState(
     val pushServerConfigured: Boolean = false,
 )
 
-class SecureSessionStore(private val context: Context) {
+class SecureSessionStore(private val context: Context) : MailCredentials {
     companion object {
         private val KEY_ENC_ACCESS = stringPreferencesKey("enc_access_token")
         private val KEY_ENC_REFRESH = stringPreferencesKey("enc_refresh_token")
@@ -118,7 +118,7 @@ class SecureSessionStore(private val context: Context) {
         }
     }
 
-    suspend fun updateTokens(accessToken: String, refreshToken: String) {
+    override suspend fun updateTokens(accessToken: String, refreshToken: String) {
         val encAccess = encrypt(accessToken)
         val encRefresh = encrypt(refreshToken)
         context.mailDataStore.edit { p ->
@@ -134,17 +134,17 @@ class SecureSessionStore(private val context: Context) {
         }
     }
 
-    suspend fun getAccessToken(): String? {
+    override suspend fun getAccessToken(): String? {
         val p = context.mailDataStore.data.first()
         return decrypt(p[KEY_ENC_ACCESS])
     }
 
-    suspend fun getRefreshToken(): String? {
+    override suspend fun getRefreshToken(): String? {
         val p = context.mailDataStore.data.first()
         return decrypt(p[KEY_ENC_REFRESH])
     }
 
-    suspend fun getServerUrl(): String {
+    override suspend fun getServerUrl(): String {
         val p = context.mailDataStore.data.first()
         return p[KEY_SERVER_URL]?.takeIf { it.isNotBlank() } ?: BuildConfig.DEFAULT_SERVER_URL
     }

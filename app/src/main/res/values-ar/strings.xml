@@ -127,7 +127,14 @@
     <string name="filter_starred">المميزة بنجمة</string>
     <string name="filter_attachments">بمرفقات</string>
     <string name="search_all_folders">البحث في كل المجلدات</string>
-    <string name="selected_count">تم تحديد %1$d</string>
+    <plurals name="selected_count">
+        <item quantity="zero">لم يتم تحديد أي رسالة</item>
+        <item quantity="one">رسالة واحدة محددة</item>
+        <item quantity="two">رسالتان محددتان</item>
+        <item quantity="few">%1$d رسائل محددة</item>
+        <item quantity="many">%1$d رسالة محددة</item>
+        <item quantity="other">%1$d رسالة محددة</item>
+    </plurals>
     <string name="clear_selection">إلغاء التحديد</string>
     <string name="draft_badge">مسودة</string>
     <string name="draft_saving">جارٍ حفظ المسودة…</string>
@@ -156,7 +163,14 @@
     <string name="notifications">الإشعارات</string>
     <string name="notif_channel_mail">البريد الجديد</string>
     <string name="notif_channel_mail_desc">تنبيهات عند وصول رسائل جديدة إلى صندوق الوارد.</string>
-    <string name="notif_summary_title">%1$d رسائل جديدة</string>
+    <plurals name="notif_summary_title">
+        <item quantity="zero">لا توجد رسائل جديدة</item>
+        <item quantity="one">رسالة جديدة واحدة</item>
+        <item quantity="two">رسالتان جديدتان</item>
+        <item quantity="few">%1$d رسائل جديدة</item>
+        <item quantity="many">%1$d رسالة جديدة</item>
+        <item quantity="other">%1$d رسالة جديدة</item>
+    </plurals>
     <string name="notif_rationale_title">تنبيهات الرسائل الجديدة</string>
     <string name="notif_rationale_body">اسمح بالإشعارات ليُعلمك بريد إتسوء تلقائيًا باسم المرسل والموضوع فور وصول رسائل العمل الجديدة.</string>
     <string name="notif_allow">السماح بالإشعارات</string>

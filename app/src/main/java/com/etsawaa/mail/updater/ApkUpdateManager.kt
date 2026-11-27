@@ -45,6 +45,19 @@ class ApkUpdateManager(
                 return@withContext UpdateInstallStep.Failed(err.message ?: "Download failed")
             }
 
+            val result = verifyForInstall(targetFile, release.sha256)
+            if (result !is UpdateInstallStep.Failed) context.getSharedPreferences("verified_updates", Context.MODE_PRIVATE).edit().putString(targetFile.name, release.sha256).apply()
+            result
+        }
+
+    suspend fun reverifyForInstall(file: File): UpdateInstallStep {
+        if (file.canonicalFile.parentFile != updatesDir.canonicalFile) return UpdateInstallStep.Failed("Invalid update path")
+        val digest = context.getSharedPreferences("verified_updates", Context.MODE_PRIVATE).getString(file.name, null)
+            ?: return UpdateInstallStep.Failed("Update verification metadata unavailable")
+        return verifyForInstall(file, digest)
+    }
+
+    private suspend fun verifyForInstall(targetFile: File, expectedSha: String): UpdateInstallStep = withContext(Dispatchers.IO) {
             val actualSha = ApkIntegrityVerifier.computeFileSha256Hex(targetFile)
             val pm = context.packageManager
 
@@ -83,13 +96,22 @@ class ApkUpdateManager(
                 archiveInfo.versionCode.toLong()
             }
 
+            if (Build.VERSION.SDK_INT >= 28) {
+                val installedSigning = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo
+                if (installedSigning?.hasMultipleSigners() == true) {
+                    val expectedSet = installedSigning.apkContentsSigners.map { ApkIntegrityVerifier.sha256BytesHex(it.toByteArray()) }.toSet()
+                    val actualSet = archiveInfo.signingInfo?.apkContentsSigners?.map { ApkIntegrityVerifier.sha256BytesHex(it.toByteArray()) }?.toSet().orEmpty()
+                    if (actualSet != expectedSet) return@withContext UpdateInstallStep.Failed("Signing certificate set mismatch")
+                }
+            }
             val pinnedExpected = BuildConfig.PINNED_SIGNING_CERT_SHA256.ifBlank {
-                release.signingCertSha256.orEmpty()
+                val installed = if (Build.VERSION.SDK_INT >= 28) context.packageManager.getPackageInfo(context.packageName, android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES).signingInfo?.apkContentsSigners else @Suppress("DEPRECATION") context.packageManager.getPackageInfo(context.packageName, android.content.pm.PackageManager.GET_SIGNATURES).signatures
+                installed?.firstOrNull()?.let { ApkIntegrityVerifier.sha256BytesHex(it.toByteArray()) }.orEmpty()
             }
 
             val verification = ApkIntegrityVerifier.verifyDownloadedPackage(
                 actualFileSha256 = actualSha,
-                expectedSha256 = release.sha256,
+                expectedSha256 = expectedSha,
                 archivePackageName = archiveInfo.packageName.orEmpty(),
                 expectedPackageName = context.packageName,
                 archiveVersionCode = archiveVersion,
@@ -104,14 +126,14 @@ class ApkUpdateManager(
             }
 
             return@withContext buildInstallOrPermissionStep(targetFile)
-        }
+    }
 
     fun buildInstallOrPermissionStep(verifiedApk: File): UpdateInstallStep {
         if (!context.packageManager.canRequestPackageInstalls()) {
             val settingsIntent = Intent(
                 Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                 Uri.parse("package:${context.packageName}"),
-            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
             return UpdateInstallStep.NeedsInstallPermission(settingsIntent, verifiedApk)
         }
 

@@ -29,7 +29,7 @@ enum class Page(val key: String, val titleKey: String, val icon: ImageVector, va
     RATINGS("ratings", "Daily rating", AppIcons.Star, Access.ADMIN, Group.STAFF),
     PAYROLL("payroll", "Salary management", AppIcons.Wallet, Access.ADMIN, Group.STAFF),
     PERFORMANCE("performance", "Performance", AppIcons.Target, Access.ALL, Group.STAFF),
-    APPROVALS("approvals", "Employee requests", AppIcons.Shield, Access.ADMIN, Group.STAFF),
+    APPROVALS("approvals", "Employee requests", AppIcons.Shield, Access.ALL, Group.STAFF),
     MY_EARNINGS("my-earnings", "My earnings", AppIcons.Wallet, Access.NOT_PRIMARY, Group.STAFF),
     MY_RATING("my-rating", "My rating", AppIcons.Star, Access.NOT_PRIMARY, Group.STAFF),
 

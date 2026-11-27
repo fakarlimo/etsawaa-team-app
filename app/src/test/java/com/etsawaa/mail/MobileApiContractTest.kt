@@ -15,19 +15,7 @@ import org.junit.Test
 
 class MobileApiContractTest {
 
-    private lateinit var server: MockWebServer
     private val json = Json { ignoreUnknownKeys = true }
-
-    @Before
-    fun setUp() {
-        server = MockWebServer()
-        server.start()
-    }
-
-    @After
-    fun tearDown() {
-        server.shutdown()
-    }
 
     @Test
     fun loginResponse_deserializesSessionMailboxesAndPushFlag() {
@@ -62,11 +50,6 @@ class MobileApiContractTest {
 
     @Test
     fun apiHttpException_preservesStatusCodeAndErrorCode() {
-        server.enqueue(
-            MockResponse()
-                .setResponseCode(429)
-                .setBody("""{"ok":false,"code":"RATE_LIMITED","error":"Too many login attempts"}""")
-        )
         val ex = ApiHttpException(429, "RATE_LIMITED", "Too many login attempts")
         assertEquals(429, ex.statusCode)
         assertEquals("RATE_LIMITED", ex.errorCode)

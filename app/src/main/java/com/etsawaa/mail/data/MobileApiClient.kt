@@ -192,9 +192,17 @@ data class AppUpdateCheckResponse(
     val release: AppReleaseInfo? = null,
 )
 
+interface MailCredentials {
+    suspend fun getAccessToken(): String?
+    suspend fun getRefreshToken(): String?
+    suspend fun getServerUrl(): String
+    suspend fun updateTokens(accessToken: String, refreshToken: String)
+}
+
 class MobileApiClient(
-    private val sessionStore: SecureSessionStore,
+    private val sessionStore: MailCredentials,
     private val onSessionRevoked: suspend () -> Unit,
+    private val httpClient: OkHttpClient = defaultHttpClient(),
 ) {
     val json = Json {
         ignoreUnknownKeys = true
@@ -202,11 +210,14 @@ class MobileApiClient(
         explicitNulls = false
     }
 
-    private val httpClient: OkHttpClient = OkHttpClient.Builder()
+    companion object {
+        private fun defaultHttpClient(): OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(45, TimeUnit.SECONDS)
         .writeTimeout(60, TimeUnit.SECONDS)
         .build()
+
+    }
 
     private val refreshMutex = Mutex()
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
@@ -389,10 +400,7 @@ class MobileApiClient(
         allowRetry: Boolean = true,
     ): String = withContext(Dispatchers.IO) {
         val access = sessionStore.getAccessToken()
-            ?: run {
-                onSessionRevoked()
-                throw ApiHttpException(401, "UNAUTHORIZED", "Not signed in")
-            }
+            ?: throw ApiHttpException(401, "UNAUTHORIZED", "Not signed in")
 
         val reqBuilder = Request.Builder()
             .url(url)
@@ -408,8 +416,7 @@ class MobileApiClient(
             val raw = res.body?.string().orEmpty()
             if (res.code == 401) {
                 val err = parseApiError(401, raw)
-                if (err.errorCode == "ACCOUNT_REVOKED" || !allowRetry) {
-                    onSessionRevoked()
+                if (!allowRetry) {
                     throw err
                 }
                 val refreshed = tryRefreshAccessToken(previousAccess = access)
@@ -433,10 +440,7 @@ class MobileApiClient(
         onProgress: (Float) -> Unit = {},
     ) {
         val access = sessionStore.getAccessToken()
-            ?: run {
-                onSessionRevoked()
-                throw ApiHttpException(401, "UNAUTHORIZED", "Not signed in")
-            }
+            ?: throw ApiHttpException(401, "UNAUTHORIZED", "Not signed in")
         val req = Request.Builder()
             .url(url)
             .header("Authorization", "Bearer $access")
@@ -445,7 +449,8 @@ class MobileApiClient(
 
         httpClient.newCall(req).execute().use { res ->
             if (res.code == 401) {
-                if (!allowRetry || !tryRefreshAccessToken(access)) {
+                if (!allowRetry) throw ApiHttpException(401, "UNAUTHORIZED", "Unauthorized")
+                if (!tryRefreshAccessToken(access)) {
                     onSessionRevoked()
                     throw ApiHttpException(401, "ACCOUNT_REVOKED", "Unauthorized")
                 }
@@ -488,22 +493,23 @@ class MobileApiClient(
         if (!currentAccess.isNullOrBlank() && currentAccess != previousAccess) {
             return@withLock true
         }
-        val refresh = sessionStore.getRefreshToken() ?: return@withLock false
+        val refresh = sessionStore.getRefreshToken() ?: throw ApiHttpException(401, "REFRESH_UNAVAILABLE", "Refresh unavailable")
         val body = """{"refreshToken":${json.encodeToString(kotlinx.serialization.serializer(), refresh)}}"""
         val req = Request.Builder()
             .url("${apiBase()}/auth/refresh")
             .post(body.toRequestBody(jsonMedia))
             .build()
-        return@withLock runCatching {
+        return@withLock run {
             httpClient.newCall(req).execute().use { res ->
-                if (!res.isSuccessful) return@use false
+                if (res.code == 401) return@use false
+                if (!res.isSuccessful) throw parseApiError(res.code, res.body?.string().orEmpty())
                 val parsed = json.decodeFromString(RefreshResponse.serializer(), res.body?.string().orEmpty())
                 if (parsed.ok && parsed.accessToken.isNotBlank() && parsed.refreshToken.isNotBlank()) {
                     sessionStore.updateTokens(parsed.accessToken, parsed.refreshToken)
                     true
-                } else false
+                } else throw java.io.IOException("Invalid refresh response")
             }
-        }.getOrDefault(false)
+        }
     }
 
     private fun parseApiError(statusCode: Int, rawBody: String): ApiHttpException {

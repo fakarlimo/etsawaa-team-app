@@ -35,7 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -187,8 +187,10 @@ fun HealthCard() {
     val context = LocalContext.current
     var tick by remember { mutableIntStateOf(0) }
     val owner = LocalLifecycleOwner.current
-    LaunchedEffect(owner) {
-        owner.lifecycle.addObserver(LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) tick++ })
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val observer = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) tick++ }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
     }
     val notificationsOn = remember(tick) { NotificationManagerCompat.from(context).areNotificationsEnabled() }
     val batteryFree = remember(tick) { (context.getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(context.packageName) }
@@ -217,7 +219,7 @@ fun HealthCard() {
 }
 
 @Composable
-private fun UpdateCard() {
+fun UpdateCard() {
     val t = tr()
     val x = LocalAccountExtras.current
     AppCard(color = pal.hero) {
@@ -245,7 +247,7 @@ private fun PersonalDetails(onBack: () -> Unit) {
     var name by rememberSaveable { mutableStateOf(me?.str("full_name").orEmpty()) }
     var birth by rememberSaveable { mutableStateOf(me?.str("birth_date").orEmpty()) }
     var phone by rememberSaveable { mutableStateOf(me?.str("phone").orEmpty()) }
-    var photoBusy by remember { mutableStateOf(false) }
+    var photoBusy by rememberSaveable { mutableStateOf(false) }
     val (act, run) = rememberAction()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null && me != null) {
@@ -263,6 +265,8 @@ private fun PersonalDetails(onBack: () -> Unit) {
         }
     }
     BackScreen(t("Personal details"), onBack) {
+        item { NativeForm("Change email", listOf(Input("email", "Email", "email"))) { fields -> repo.client.updateUser(fields); toast(t("Check your email to confirm the change")) } }
+
         item {
             AppCard {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -296,10 +300,13 @@ private fun PersonalDetails(onBack: () -> Unit) {
 @Composable
 private fun IdentityDocuments() {
     val t = tr()
+    val repo = LocalStaff.current
     val me = profile()?.str("id")
     val docs = rows("identity_documents").rows.filter { it.str("employee_id") == me }
     AppCard {
         SectionTitle(t("Identity documents"))
+        NativeForm("Request replacement",listOf(choiceInput("side","Side",listOf("front" to "Front","back" to "Back"),"front"),textInput("reason","Reason"))) { repo.command("request_document_change",it) }
+
         if (docs.isEmpty()) T(t.pick("لم ترفع مستندات الهوية بعد. ارفعها من موقع بوابة الموظفين.", "You have not uploaded identity documents yet. Upload them on the staff portal website."), size = 13.sp, color = pal.textMuted)
         docs.forEach { d -> Info(t(d.str("side").replaceFirstChar { it.uppercase() }), if (d.bool("unlocked")) t.pick("مفتوح للتعديل", "Open for changes") else t("Locked")) }
     }
@@ -314,9 +321,10 @@ private fun SecurityPage(onBack: () -> Unit) {
     var again by remember { mutableStateOf("") }
     val (act, run) = rememberAction()
     var status by remember { mutableStateOf<JsonObject?>(null) }
-    LaunchedEffect(Unit) { status = runCatching { repo.client.serverCommand("mfa_status") }.getOrNull() }
+    LaunchedEffect(Unit) { if (repo.isAdmin) status = runCatching { repo.client.serverCommand("mfa_status") }.getOrNull() }
     BackScreen(t("Security"), onBack) {
-        item {
+        if (repo.isAdmin) item { SecurityChanges() }
+        if (repo.isAdmin) item {
             AppCard {
                 SectionTitle(t("Two-factor authentication"))
                 T(status?.strOrNull("active_since")?.let { t("Authenticator active since {{date}}", "date" to day(it, t.arabic)) } ?: t("Set up authenticator"), size = 13.sp)
@@ -343,14 +351,17 @@ private fun SecurityPage(onBack: () -> Unit) {
 private fun PreferencesPage(onBack: () -> Unit) {
     val t = tr()
     val a = LocalAppActions.current
+    val repo = LocalStaff.current
+    val (act, run) = rememberAction()
     val admin = Roles.isAdmin(profile()?.str("role"))
     BackScreen(t("Preferences"), onBack) {
         item {
             AppCard {
+                act.error?.let { ErrorBanner(t.error(it)) }
                 SectionTitle(t("Language"))
-                ChipRow(listOf("ar" to "العربية", "en" to "English"), if (a.arabic) "ar" else "en", { if ((it == "ar") != a.arabic) a.toggleLanguage() })
+                ChipRow(listOf("ar" to "العربية", "en" to "English"), if (a.arabic) "ar" else "en", { lang -> if ((lang == "ar") != a.arabic) a.toggleLanguage(); run({ repo.command("save_profile", buildJsonObject { put("language", lang) }) }, null) })
                 SectionTitle(t.pick("المظهر", "Appearance"))
-                ChipRow(listOf("light" to t("Light mode"), "dark" to t("Dark mode")), if (a.isDark) "dark" else "light", { if ((it == "dark") != a.isDark) a.toggleTheme() })
+                ChipRow(listOf("light" to t("Light mode"), "dark" to t("Dark mode")), if (a.isDark) "dark" else "light", { theme -> if ((theme == "dark") != a.isDark) a.toggleTheme(); run({ repo.command("save_profile", buildJsonObject { put("theme", theme) }) }, null) })
             }
         }
         item { HealthCard() }

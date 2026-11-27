@@ -34,7 +34,7 @@ object AppIcons {
     val Sun = icon("Sun", "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z", "M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41")
     val Moon = icon("Moon", "M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z")
     val Languages = icon("Languages", "m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1", "m22 22-5-10-5 10M14 18h6")
-    val Back = icon("Back", "M5 12h14M13 6l6 6-6 6", mirror = true)
+    val Back = icon("Back", "M19 12H5M11 6l-6 6 6 6", mirror = true)
     val Chevron = icon("Chevron", "m9 18 6-6-6-6", mirror = true)
     val ChevronDown = icon("ChevronDown", "m6 9 6 6 6-6")
     val Plus = icon("Plus", "M12 5v14M5 12h14")

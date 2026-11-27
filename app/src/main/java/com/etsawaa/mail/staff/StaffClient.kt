@@ -56,9 +56,10 @@ class StaffClient(private val store: StaffSessionStore) {
     // ---------- auth ----------
 
     suspend fun signIn(email: String, password: String): StaffTokens {
+        val epoch = store.generation
         val body = buildJsonObject { put("email", email.trim()); put("password", password) }
         val res = raw("POST", "$base/auth/v1/token?grant_type=password", body.toString(), token = null)
-        return saveTokens(res)
+        return saveTokens(res, epoch)
     }
 
     suspend fun signOut() {
@@ -93,6 +94,7 @@ class StaffClient(private val store: StaffSessionStore) {
 
     /** Challenge + verify in one step; on success the session is upgraded to aal2. */
     suspend fun verifyTotp(factorId: String, code: String) {
+        val epoch = store.generation
         val challenge = authed("POST", "$base/auth/v1/factors/$factorId/challenge", "{}").jsonObject
         val body = buildJsonObject { put("challenge_id", challenge.str("id")); put("code", code) }
         val res = try {
@@ -100,7 +102,7 @@ class StaffClient(private val store: StaffSessionStore) {
         } catch (e: StaffException) {
             throw StaffException("CODE_INVALID", e.message ?: "CODE_INVALID", e.status)
         }
-        saveTokens(res)
+        saveTokens(res, epoch)
     }
 
     suspend fun updateUser(fields: JsonObject) {
@@ -197,7 +199,10 @@ class StaffClient(private val store: StaffSessionStore) {
     suspend fun download(url: String): ByteArray = withContext(Dispatchers.IO) {
         http.newCall(Request.Builder().url(url).header("apikey", key).build()).execute().use {
             if (!it.isSuccessful) throw StaffException("DOWNLOAD_FAILED", status = it.code)
-            it.body?.bytes() ?: ByteArray(0)
+            it.body?.byteStream()?.use { input ->
+                val output = java.io.ByteArrayOutputStream(); val buffer = ByteArray(8192)
+                while (true) { val count = input.read(buffer); if (count < 0) break; if (output.size() + count > 20 * 1024 * 1024) throw StaffException("DOWNLOAD_FAILED");output.write(buffer,0,count) };output.toByteArray()
+            } ?: ByteArray(0)
         }
     }
 
@@ -221,17 +226,18 @@ class StaffClient(private val store: StaffSessionStore) {
     private suspend fun forceRefresh(previous: String? = null): String = refreshLock.withLock {
         val now = store.access()
         if (now != null && previous != null && now != previous) return@withLock now
+        val epoch = store.generation
         val refresh = store.refresh() ?: run { onSessionLost(); throw StaffException("NOT_SIGNED_IN", status = 401) }
         val body = buildJsonObject { put("refresh_token", refresh) }
         try {
-            saveTokens(raw("POST", "$base/auth/v1/token?grant_type=refresh_token", body.toString(), token = null)).access
+            saveTokens(raw("POST", "$base/auth/v1/token?grant_type=refresh_token", body.toString(), token = null), epoch).access
         } catch (e: StaffException) {
-            if (e.status in 400..499) { store.clear(); onSessionLost() }
+            if (e.status in listOf(400, 401) && epoch == store.generation) { store.clear(); onSessionLost() }
             throw e
         }
     }
 
-    private suspend fun saveTokens(res: JsonElement): StaffTokens {
+    private suspend fun saveTokens(res: JsonElement, epoch: Long = store.generation): StaffTokens {
         val o = res.jsonObject
         val access = o.str("access_token")
         val tokens = StaffTokens(
@@ -241,7 +247,7 @@ class StaffClient(private val store: StaffSessionStore) {
             userId = o["user"]?.jsonObject?.str("id") ?: claim(access, "sub").orEmpty(),
         )
         if (tokens.access.isBlank() || tokens.refresh.isBlank()) throw StaffException("SIGN_IN_FAILED")
-        store.save(tokens)
+        store.save(tokens, epoch)
         return tokens
     }
 

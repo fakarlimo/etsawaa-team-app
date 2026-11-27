@@ -173,7 +173,7 @@ object AppNotificationHelper {
         )
 
         val inboxStyle = NotificationCompat.InboxStyle()
-            .setBigContentTitle(context.getString(R.string.notif_summary_title, active.size))
+            .setBigContentTitle(context.resources.getQuantityString(R.plurals.notif_summary_title, active.size, active.size))
         active.take(6).forEach { item ->
             inboxStyle.addLine("${item.sender} — ${item.subject}")
         }
@@ -182,7 +182,7 @@ object AppNotificationHelper {
             .setSmallIcon(R.drawable.ic_stat_etsawaa_mail)
             .setColor(ContextCompat.getColor(context, R.color.brand_red))
             .setContentTitle(context.getString(R.string.app_name))
-            .setContentText(context.getString(R.string.notif_summary_title, active.size))
+            .setContentText(context.resources.getQuantityString(R.plurals.notif_summary_title, active.size, active.size))
             .setStyle(inboxStyle)
             .setContentIntent(pi)
             .setGroup(GROUP_KEY_INBOX)
@@ -198,6 +198,6 @@ object AppNotificationHelper {
     }
 
     fun cancelAllNotifications(context: Context) {
-        NotificationManagerCompat.from(context).cancelAll()
+        context.getSystemService(android.app.NotificationManager::class.java).activeNotifications.filter { it.tag != "staff" }.forEach { NotificationManagerCompat.from(context).cancel(it.tag, it.id) }
     }
 }

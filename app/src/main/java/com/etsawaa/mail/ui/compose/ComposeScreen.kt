@@ -87,13 +87,15 @@ fun ComposeScreen(
 ) {
     val palette = LocalEtsawaaPalette.current
 
-    var toValue by remember(initialDraft.localId) { mutableStateOf(initialDraft.to) }
-    var ccValue by remember(initialDraft.localId) { mutableStateOf(initialDraft.cc) }
-    var bccValue by remember(initialDraft.localId) { mutableStateOf(initialDraft.bcc) }
-    var showCcBcc by remember(initialDraft.localId) { mutableStateOf(initialDraft.cc.isNotBlank() || initialDraft.bcc.isNotBlank()) }
-    var subjectValue by remember(initialDraft.localId) { mutableStateOf(initialDraft.subject) }
+    var toValue by androidx.compose.runtime.saveable.rememberSaveable(initialDraft.localId) { mutableStateOf(initialDraft.to) }
+    var ccValue by androidx.compose.runtime.saveable.rememberSaveable(initialDraft.localId) { mutableStateOf(initialDraft.cc) }
+    var bccValue by androidx.compose.runtime.saveable.rememberSaveable(initialDraft.localId) { mutableStateOf(initialDraft.bcc) }
+    var showCcBcc by androidx.compose.runtime.saveable.rememberSaveable(initialDraft.localId) { mutableStateOf(initialDraft.cc.isNotBlank() || initialDraft.bcc.isNotBlank()) }
+    var subjectValue by androidx.compose.runtime.saveable.rememberSaveable(initialDraft.localId) { mutableStateOf(initialDraft.subject) }
 
-    var richSnapshot by remember(initialDraft.localId) {
+    var richSnapshot by androidx.compose.runtime.saveable.rememberSaveable(initialDraft.localId, stateSaver = androidx.compose.runtime.saveable.Saver<RichEditorSnapshot,String>(
+        save = { RichTextCodec.toSanitizedHtmlAndPlain(it).first }, restore = { RichTextCodec.fromHtml(it) }
+    )) {
         mutableStateOf(
             if (initialDraft.htmlBody.isNotBlank()) {
                 RichTextCodec.fromHtml(initialDraft.htmlBody)
@@ -138,6 +140,11 @@ fun ComposeScreen(
         if (!hasContent) return@LaunchedEffect
         delay(1800)
         onAutoSaveDraft(buildCurrentDraft())
+    }
+
+    val latestDraft by androidx.compose.runtime.rememberUpdatedState(buildCurrentDraft())
+    androidx.compose.runtime.DisposableEffect(initialDraft.localId) {
+        onDispose { onAutoSaveDraft(latestDraft) }
     }
 
     val currentLineIdx = textFieldValue.text

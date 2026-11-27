@@ -95,4 +95,9 @@ class ApkIntegrityVerifierTest {
         )
         assertTrue(wrongCert is ApkVerificationResult.Rejected)
     }
+    @Test
+    fun verifyDownloadedPackage_rejectsMissingTrustAnchor() {
+        val result = ApkIntegrityVerifier.verifyDownloadedPackage(sampleFileHash, sampleFileHash, "com.etsawaa.mail", "com.etsawaa.mail", 2, 1, listOf(sampleCertHash), "")
+        assertTrue(result is ApkVerificationResult.Rejected)
+    }
 }

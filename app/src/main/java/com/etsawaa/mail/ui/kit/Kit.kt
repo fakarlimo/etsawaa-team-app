@@ -35,6 +35,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.ui.semantics.selected
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -122,7 +123,7 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, action: String? = 
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         T(text, Modifier.weight(1f), size = 15.sp, weight = FontWeight.Bold)
         if (action != null && onAction != null) {
-            T(action, Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onAction).padding(8.dp), size = 12.sp, weight = FontWeight.Bold, color = pal.brandActionText)
+            T(action, Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onAction).heightIn(min = 48.dp).padding(8.dp), size = 12.sp, weight = FontWeight.Bold, color = pal.brandActionText)
         }
     }
 }
@@ -152,7 +153,7 @@ fun Btn(
     Surface(
         onClick = onClick,
         enabled = active,
-        modifier = modifier.heightIn(min = height),
+        modifier = modifier.heightIn(min = maxOf(height, 48.dp)),
         shape = RoundedCornerShape(999.dp),
         color = if (active || kind == BtnKind.Ghost) bg else pal.borderSubtle,
         contentColor = if (active) fg else pal.textMuted,
@@ -240,7 +241,7 @@ fun Field(
         OutlinedTextField(
             value = value,
             onValueChange = onChange,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
             enabled = enabled,
             singleLine = singleLine,
             minLines = minLines,
@@ -304,7 +305,7 @@ fun ErrorBanner(text: String, modifier: Modifier = Modifier, onRetry: (() -> Uni
     ) {
         Icon(AppIcons.Alert, null, Modifier.size(20.dp), tint = pal.statusDanger)
         T(text, Modifier.weight(1f), size = 13.sp, color = pal.statusDanger, weight = FontWeight.SemiBold)
-        if (onRetry != null) T(retryLabel, Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onRetry).padding(6.dp), size = 13.sp, weight = FontWeight.Bold, color = pal.statusDanger)
+        if (onRetry != null) T(retryLabel, Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onRetry).heightIn(min = 48.dp).padding(6.dp), size = 13.sp, weight = FontWeight.Bold, color = pal.statusDanger)
     }
 }
 
@@ -388,7 +389,7 @@ fun ChipRow(options: List<Pair<String, String>>, selected: String, onSelect: (St
                 color = if (on) (if (pal.isDark) pal.textPrimary else pal.hero) else pal.surfaceCard,
                 contentColor = if (on) (if (pal.isDark) pal.surfaceBackground else Color.White) else pal.textPrimary,
                 border = if (on) null else BorderStroke(1.dp, pal.borderSubtle),
-                modifier = Modifier.heightIn(min = 40.dp),
+                modifier = Modifier.heightIn(min = 48.dp).semantics { this.selected = on },
             ) {
                 Box(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
                     Text(text, fontFamily = CairoFontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
@@ -448,6 +449,7 @@ fun Readable(modifier: Modifier = Modifier, max: Dp = 560.dp, content: @Composab
 @Composable
 fun FullScreenMessage(title: String, body: String, icon: ImageVector = AppIcons.Lock, action: String? = null, onAction: (() -> Unit)? = null) {
     Box(Modifier.fillMaxSize().background(pal.surfaceBackground), contentAlignment = Alignment.Center) {
+        Box(Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.statusBars).padding(16.dp)) { com.etsawaa.mail.ui.app.ThemeLangButtons() }
         EmptyState(title, body, icon, action, onAction)
     }
 }

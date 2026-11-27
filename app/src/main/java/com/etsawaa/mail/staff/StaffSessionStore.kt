@@ -20,6 +20,7 @@ private val Context.staffDataStore: DataStore<Preferences> by preferencesDataSto
 
 /** Staff portal session, encrypted with a key held in the Android Keystore (separate from the mail session). */
 class StaffSessionStore(private val context: Context) {
+    @Volatile var generation: Long = 0; private set
     private val keyAccess = stringPreferencesKey("enc_access")
     private val keyRefresh = stringPreferencesKey("enc_refresh")
     private val keyExpires = longPreferencesKey("expires_at")
@@ -47,8 +48,9 @@ class StaffSessionStore(private val context: Context) {
     val linked: Flow<Boolean> = context.staffDataStore.data.map { !it[keyRefresh].isNullOrBlank() }
     val email: Flow<String?> = context.staffDataStore.data.map { it[keyEmail] }
 
-    suspend fun save(t: StaffTokens) {
+    suspend fun save(t: StaffTokens, expected: Long = generation) {
         context.staffDataStore.edit {
+            if (expected != generation) throw kotlinx.coroutines.CancellationException()
             it[keyAccess] = enc(t.access)
             it[keyRefresh] = enc(t.refresh)
             it[keyExpires] = t.expiresAt
@@ -68,9 +70,10 @@ class StaffSessionStore(private val context: Context) {
 
     /** Last known profile JSON, so the shell can draw instantly while the network loads. */
     suspend fun cachedProfile(): String? = context.staffDataStore.data.first()[keyCache]
-    suspend fun cacheProfile(json: String) { context.staffDataStore.edit { it[keyCache] = json } }
+    suspend fun cacheProfile(json: String, userId: String) { context.staffDataStore.edit { if (it[keyUser] == userId) it[keyCache] = json } }
 
     suspend fun clear() {
+        generation++
         context.staffDataStore.edit { it.clear() }
     }
 }

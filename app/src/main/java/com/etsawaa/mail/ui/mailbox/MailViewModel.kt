@@ -182,7 +182,7 @@ class MailViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
-        // Live foreground delta sync every 15s while signed in and visible (zero notification noise)
+        // One catch-up on entering foreground; pushes and user actions drive later sync.
         viewModelScope.launch {
             combine(
                 sessionStore.prefsFlow,
@@ -191,8 +191,7 @@ class MailViewModel(application: Application) : AndroidViewModel(application) {
                 .distinctUntilChanged()
                 .collect { activeInForeground ->
                     if (activeInForeground) {
-                        while (isActive && AppVisibilityTracker.isForeground.value && _uiState.value.prefs.isSignedIn) {
-                            delay(15_000)
+                        run {
                             repo.syncNow()
                                 .onSuccess { _uiState.update { s -> s.copy(isOffline = false) } }
                         }
@@ -708,6 +707,7 @@ class MailViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun autoSaveComposeDraft(draft: LocalDraftData) {
+        if (_uiState.value.composeDraft?.localId != draft.localId || _uiState.value.isSending) return
         _uiState.update { it.copy(draftSavingState = "saving") }
         viewModelScope.launch {
             val saved = repo.saveDraftLocallyAndSync(draft)
@@ -973,9 +973,9 @@ class MailViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun resumePendingApkInstall(verifiedApk: File) {
-        val step = updateManager.buildInstallOrPermissionStep(verifiedApk)
-        if (step is UpdateInstallStep.ReadyToLaunchInstaller) {
-            _effects.tryEmit(UiEffect.HandleUpdateInstall(step))
+        viewModelScope.launch {
+            val step = runCatching { updateManager.reverifyForInstall(verifiedApk) }.getOrElse { UpdateInstallStep.Failed(it.message ?: "Verification failed") }
+            _effects.emit(UiEffect.HandleUpdateInstall(step))
         }
     }
 

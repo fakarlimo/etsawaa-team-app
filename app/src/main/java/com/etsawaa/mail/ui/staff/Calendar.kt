@@ -178,16 +178,17 @@ private fun BookForm(businessId: String?) {
     val toast = LocalToast.current
     val me = profile()
     val admin = Roles.isAdmin(me?.str("role"))
-    val merchants = rows("business_records").rows.filter { !it.str("archived").toBoolean() && (admin || it.str("owner_id") == me?.str("id")) }.sortedBy { it.str("name") }
+    val merchants = rows("business_records").rows.filter { it.str("kind") == "merchant" && !it.str("archived").toBoolean() && (admin || it.str("owner_id") == me?.str("id")) }.sortedBy { it.str("name") }
     var business by rememberSaveable { mutableStateOf(businessId.orEmpty()) }
     var kind by rememberSaveable { mutableStateOf("call") }
-    var date by rememberSaveable { mutableStateOf(today().toString()) }
-    var timeText by rememberSaveable { mutableStateOf(LocalTime.now(CAIRO).plusHours(1).withMinute(0).toString().take(5)) }
+    val initialTime = remember { LocalDateTime.now(CAIRO).plusHours(1).withMinute(0) }
+    var date by rememberSaveable { mutableStateOf(initialTime.toLocalDate().toString()) }
+    var timeText by rememberSaveable { mutableStateOf(initialTime.toLocalTime().toString().take(5)) }
     var duration by rememberSaveable { mutableStateOf("30") }
     var url by rememberSaveable { mutableStateOf("") }
     var notes by rememberSaveable { mutableStateOf("") }
-    var pickDate by remember { mutableStateOf(false) }
-    var pickTime by remember { mutableStateOf(false) }
+    var pickDate by rememberSaveable { mutableStateOf(false) }
+    var pickTime by rememberSaveable { mutableStateOf(false) }
     val (act, run) = rememberAction()
     PageFrame(t("Book appointment")) {
         item {
@@ -207,7 +208,8 @@ private fun BookForm(businessId: String?) {
         act.error?.let { item { ErrorBanner(t.error(it)) } }
         item {
             Btn(t("Save"), {
-                val local = LocalDateTime.of(LocalDate.parse(date), LocalTime.parse(timeText))
+                val local = runCatching { LocalDateTime.of(LocalDate.parse(date), LocalTime.parse(timeText)) }.getOrNull()
+                if (local == null) return@Btn
                 val iso = local.atZone(CAIRO).withZoneSameInstant(ZoneOffset.UTC).toInstant().toString()
                 val payload = buildJsonObject {
                     if (business.isNotBlank()) put("business_id", business)
@@ -215,7 +217,7 @@ private fun BookForm(businessId: String?) {
                     put("meeting_url", url.trim()); put("notes", notes.trim())
                 }
                 run({ repo.command("schedule_appointment", payload) }) { toast(t("Saved successfully")); nav.back() }
-            }, Modifier.fillMaxWidth(), busy = act.busy, enabled = (duration.toIntOrNull() ?: 0) in 5..1440)
+            }, Modifier.fillMaxWidth(), busy = act.busy, enabled = business.isNotBlank() && (duration.toIntOrNull() ?: 0) in 5..1440)
         }
     }
     if (pickDate) {
@@ -232,7 +234,7 @@ private fun BookForm(businessId: String?) {
                 TimePicker(s)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton({ pickTime = false }) { T(t("Cancel")) }
-                    TextButton({ timeText = "%02d:%02d".format(s.hour, s.minute); pickTime = false }) { T(t("Save")) }
+                    TextButton({ timeText = "%02d:%02d".format(java.util.Locale.ROOT, s.hour, s.minute); pickTime = false }) { T(t("Save")) }
                 }
             }
         }

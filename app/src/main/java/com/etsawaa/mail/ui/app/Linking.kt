@@ -138,8 +138,8 @@ private fun StartScreen(staffLinked: Boolean, mailLinked: Boolean, staffEmail: S
                 ThemeLangButtons(onHero = true)
             }
             T(t.pick("تطبيق فريق اتسوء", "The Etsawaa team app"), size = 13.sp, weight = FontWeight.Bold, color = pal.accent)
-            T(t.pick("شغلك وبريدك\nفي مكان واحد", "Your work and mail\nin one place"), size = 32.sp, weight = FontWeight.Bold, color = pal.heroText, lineHeight = 42.sp)
-            T(t.pick("اربط حسابيك مرة واحدة فقط، وبعدها يفتح التطبيق مباشرة.", "Link your two accounts once, then the app opens directly."), size = 14.sp, color = pal.heroMuted)
+            T(t.pick("عملك وبريدك\nفي مكان واحد", "Your work and mail\nin one place"), size = 32.sp, weight = FontWeight.Bold, color = pal.heroText, lineHeight = 42.sp)
+            T(t.pick("اربط حسابيك مرة واحدة فقط، ثم يفتح التطبيق مباشرة.", "Link your two accounts once, then the app opens directly."), size = 14.sp, color = pal.heroMuted)
         }
         Readable {
             PaperSheet(Modifier.padding(top = 0.dp)) {
@@ -149,6 +149,7 @@ private fun StartScreen(staffLinked: Boolean, mailLinked: Boolean, staffEmail: S
                     repeat(2) { i -> Box(Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(99.dp)).background(if (i < done) pal.statusSuccess else pal.borderStrong)) }
                 }
                 T(t.pick("تم ربط $done من 2. يفتح التطبيق بعد ربط الحسابين.", "$done of 2 linked. The app opens after both are linked."), size = 12.sp, color = pal.textMuted)
+                if (mailLinked && LocalAccountExtras.current.updateVersion != null) com.etsawaa.mail.ui.staff.UpdateCard()
                 Spacer(Modifier.height(24.dp))
             }
         }
@@ -333,7 +334,7 @@ private fun RecoveryScreen(s: StaffAuthState, cb: LinkingCallbacks) {
 @Composable
 fun OtpBoxes(enabled: Boolean, onComplete: (String) -> Unit, onChange: (String) -> Unit = {}) {
     val t = tr()
-    var value by remember { mutableStateOf("") }
+    var value by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -348,7 +349,9 @@ fun OtpBoxes(enabled: Boolean, onComplete: (String) -> Unit, onChange: (String) 
             enabled = enabled,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
             modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = t("Verification code") },
-            decorationBox = {
+            decorationBox = { innerTextField ->
+                Box {
+                Box(Modifier.size(1.dp)) { innerTextField() }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     repeat(6) { i ->
                         val filled = i < value.length
@@ -358,6 +361,7 @@ fun OtpBoxes(enabled: Boolean, onComplete: (String) -> Unit, onChange: (String) 
                             contentAlignment = Alignment.Center,
                         ) { T(value.getOrNull(i)?.toString().orEmpty(), size = 22.sp, weight = FontWeight.Bold) }
                     }
+                }
                 }
             },
         )

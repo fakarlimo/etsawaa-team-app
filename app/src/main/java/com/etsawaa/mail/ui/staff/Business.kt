@@ -4,6 +4,8 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -69,6 +71,7 @@ import com.etsawaa.mail.ui.kit.T
 import com.etsawaa.mail.ui.kit.pal
 import com.etsawaa.mail.ui.theme.CairoFontFamily
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
@@ -168,6 +171,7 @@ private fun BusinessDetail(id: String) {
     val repo = LocalStaff.current
     val nav = LocalNav.current
     val context = LocalContext.current
+    val toast = LocalToast.current
     val me = profile()
     val admin = Roles.isAdmin(me?.str("role"))
     val b = rows("business_records").rows.firstOrNull { it.str("id") == id }
@@ -199,7 +203,7 @@ private fun BusinessDetail(id: String) {
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     phones.firstOrNull()?.let { p ->
-                        Btn(t("Call"), { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${p.str("number")}"))) }, Modifier.weight(1f), kind = BtnKind.Dark, icon = AppIcons.Phone, height = 44.dp)
+                        Btn(t("Call"), { runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${p.str("number")}"))) }.onFailure { toast(t("No app can open this link")) } }, Modifier.weight(1f), kind = BtnKind.Dark, icon = AppIcons.Phone, height = 44.dp)
                         Btn("WhatsApp", { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/${p.str("normalized_number").ifBlank { p.str("number") }.filter { it.isDigit() }}"))) } }, Modifier.weight(1f), kind = BtnKind.Outline, icon = AppIcons.Message, height = 44.dp)
                     }
                 }
@@ -209,7 +213,7 @@ private fun BusinessDetail(id: String) {
         item {
             ChipRow(listOf(
                 "overview" to t("Overview"), "comments" to "${t("Comments")} ${comments.size}", "appointments" to "${t("Appointments")} ${appts.size}",
-                "photos" to t("Photos"), "voice" to t("Voice notes"), "history" to t("History"),
+                "photos" to t("Photos"), "voice" to t("Voice notes"), "actions" to t("Actions"), "history" to t("History"),
             ), tab, { tab = it })
         }
         when (tab) {
@@ -254,8 +258,9 @@ private fun BusinessDetail(id: String) {
                 if (appts.isEmpty()) item { EmptyState(t.pick("لا توجد مواعيد", "No appointments"), icon = AppIcons.Calendar) }
                 items(appts.size) { i -> AppointmentCard(appts[i], b) }
             }
-            "photos" -> item { PhotoPosts(id, admin) }
-            "voice" -> item { VoiceNotes(id, admin) }
+            "photos" -> item { PhotoPosts(id, me?.str("role") == Roles.ADMIN) }
+            "voice" -> item { VoiceNotes(id, me?.str("role") == Roles.ADMIN) }
+            "actions" -> item { androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { if (b != null) MerchantActions(b) } }
             "history" -> {
                 if (history.isEmpty()) item { EmptyState(t.pick("لا يوجد سجل", "No history"), icon = AppIcons.History) }
                 items(history.size) { i ->
@@ -283,7 +288,7 @@ fun Info(label: String, value: String) {
 private fun CommentBox(businessId: String) {
     val t = tr()
     val repo = LocalStaff.current
-    var body by remember { mutableStateOf("") }
+    var body by rememberSaveable { mutableStateOf("") }
     val (act, run) = rememberAction()
     AppCard {
         Field(body, { body = it }, t("Add comment"), singleLine = false, minLines = 2)
@@ -305,6 +310,11 @@ private fun BusinessForm(record: JsonObject?, kind: String) {
     val admin = Roles.isAdmin(me?.str("role"))
     val people = directory()
     val lookups = rows("lookup_values").rows
+    val dependencies = listOf("contact_numbers", "business_links", "shipping_companies", "packaging_suppliers", "merchant_platforms", "shipping_coverage").map { rows(it) }
+    if (record != null && dependencies.any { !it.loaded || it.error != null }) {
+        PageFrame(t("Edit"), onRefresh = { repo.refreshAll() }) { item { dependencies.firstOrNull { it.error != null }?.error?.let { ErrorBanner(t.error(it)) } ?: com.etsawaa.mail.ui.kit.Loading() } }
+        return
+    }
     val numbers = rows("contact_numbers").rows
     val links = rows("business_links").rows
     val shipping = rows("shipping_companies").rows.firstOrNull { it.str("business_id") == record?.str("id") }
@@ -313,7 +323,9 @@ private fun BusinessForm(record: JsonObject?, kind: String) {
     val existingCoverage = rows("shipping_coverage").rows.filter { it.str("business_id") == record?.str("id") }
     val phones = numbers.filter { it.str("business_id") == record?.str("id") }
     val id = record?.str("id")
-    val v = remember(id) {
+    val v = rememberSaveable(id, saver = androidx.compose.runtime.saveable.mapSaver(
+        save = { it.toMap() }, restore = { saved -> mutableStateMapOf<String,String>().apply { saved.forEach { (k,v) -> put(k,v as String) } } }
+    )) {
         mutableStateMapOf<String, String>().apply {
             put("name", record?.str("name").orEmpty())
             put("owner_id", record?.str("owner_id") ?: me?.str("id").orEmpty())
@@ -344,7 +356,14 @@ private fun BusinessForm(record: JsonObject?, kind: String) {
             put("shipping_terms", packaging?.str("shipping_terms").orEmpty())
         }
     }
-    val extraPhones = remember(id) { mutableStateListOf<Pair<String, String>>().apply { phones.drop(1).forEach { add(it.str("number") to it.str("label")) } } }
+    val extraPhones = rememberSaveable(id, saver = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.snapshots.SnapshotStateList<Pair<String,String>>,String>(
+        save = { list -> list.flatMap { listOf(it.first,it.second) } }, restore = { saved -> mutableStateListOf<Pair<String,String>>().apply { saved.chunked(2).forEach { add(it[0] to it[1]) } } }
+    )) { mutableStateListOf<Pair<String, String>>().apply { phones.drop(1).forEach { add(it.str("number") to it.str("label")) } } }
+    var coverageJson by rememberSaveable(id) { mutableStateOf(JsonArray(existingCoverage).toString()) }
+    val coverage = kotlinx.serialization.json.Json.parseToJsonElement(coverageJson) as JsonArray
+    var platformJson by rememberSaveable(id) { mutableStateOf(JsonArray(existingPlatforms).toString()) }
+    val platformRows = kotlinx.serialization.json.Json.parseToJsonElement(platformJson) as JsonArray
+    var candidateJson by rememberSaveable(id) { mutableStateOf("") }
     val (act, run) = rememberAction()
     var local by remember { mutableStateOf<String?>(null) }
     val statusChanged = record != null && v["status"] != record.str("status")
@@ -407,17 +426,48 @@ private fun BusinessForm(record: JsonObject?, kind: String) {
                 Field(v["shipping_terms"]!!, { v["shipping_terms"] = it }, t("Shipping terms"), singleLine = false, minLines = 2)
             }
         }
+        if (kind == "shipping") item { AppCard {
+            listOf("shipping" to "Shipping coverage", "pickup" to "Pickup coverage").forEach { (type,label) ->
+                SectionTitle(t(label))
+                GOVERNORATES.forEach { governorate ->
+                    val on = coverage.any { it.jsonObject.str("kind") == type && it.jsonObject.str("governorate") == governorate }
+                    Check(t(governorate),on) { checked ->
+                        val next = coverage.filterNot { it.jsonObject.str("kind") == type && it.jsonObject.str("governorate") == governorate }.toMutableList()
+                        if (checked) next.add(buildJsonObject { put("kind",type);put("governorate",governorate) })
+                        coverageJson = JsonArray(next).toString()
+                    }
+                }
+            }
+        } }
+        if (kind == "merchant") item { AppCard {
+            SectionTitle(t("Platforms"))
+            platformRows.forEachIndexed { index, value ->
+                val row = value.jsonObject
+                Field(row.str("commission"), { raw ->
+                    val updated = JsonObject(row + ("commission" to JsonPrimitive(raw)))
+                    platformJson = JsonArray(platformRows.toMutableList().apply { this[index] = updated }).toString()
+                }, row.str("platform"), keyboard = KeyboardType.Decimal)
+                Btn(t("Delete"), { platformJson = JsonArray(platformRows.filterIndexed { i,_ -> i != index }).toString() },kind=BtnKind.Ghost)
+            }
+            options("platform").forEach { (key,label) -> if (platformRows.none { it.jsonObject.str("platform") == key }) Btn(label, { platformJson = JsonArray(platformRows + buildJsonObject { put("platform",key);put("commission",0) }).toString() },kind=BtnKind.Outline) }
+        } }
+        if (act.error?.contains("DUPLICATE_RECORD") == true && candidateJson.isNotBlank()) item {
+            NativeForm("Request review",listOf(textInput("reason","Reason"))) { fields -> repo.command("request_duplicate_review", buildJsonObject { put("candidate",kotlinx.serialization.json.Json.parseToJsonElement(candidateJson));put("reason",fields["reason"]!!) });nav.back() }
+        }
         item {
             (local ?: act.error?.let { t.error(it) })?.let { ErrorBanner(it) }
             Btn(t("Save"), {
                 val name = v["name"]!!.trim()
                 val store = url(v["store_url"])
                 local = when {
+                    platformRows.any { it.jsonObject.str("commission").toDoubleOrNull()?.let { n -> n.isFinite() && n >= 0 } != true } -> t("Invalid number")
                     name.length < 2 -> t("{{field}} is required.", "field" to t("Merchant name"))
                     v["phone"]!!.isBlank() -> t("{{field}} is required.", "field" to t("Phone"))
                     v["status"] == "onboarded" && kind == "merchant" && !Regex("^https?://[^ /]+/.+").matches(store) -> t.error("STORE_URL_REQUIRED")
                     v["status"] == "rejected" && v["rejection_reason"]!!.isBlank() -> t.error("REJECTION_REASON_REQUIRED")
                     statusChanged && v["comment"]!!.isBlank() -> t.error("COMMENT_REQUIRED")
+                    listOf("pickup_min_orders", "min_order").any { !v[it].isNullOrBlank() && (v[it]?.toIntOrNull() == null || v[it]!!.toInt() < 0) } -> t("Invalid number")
+                    listOf("pickup_cost", "return_fee", "shipping_cost").any { !v[it].isNullOrBlank() && (v[it]?.toDoubleOrNull()?.let { n -> n.isFinite() && n >= 0 } != true) } -> t("Invalid number")
                     else -> null
                 }
                 if (local == null) {
@@ -428,15 +478,17 @@ private fun BusinessForm(record: JsonObject?, kind: String) {
                                 "url", "social_url" -> put(k, url(value))
                                 "store_url" -> put(k, store)
                                 "custom_printing", "samples_available" -> put(k, value == "true")
-                                "pickup_cost", "pickup_min_orders", "return_fee", "min_order", "shipping_cost" -> value.toDoubleOrNull()?.let { put(k, it) }
+                                "pickup_min_orders", "min_order" -> if (value.isNotBlank()) put(k, value.toInt())
+                                "pickup_cost", "return_fee", "shipping_cost" -> if (value.isNotBlank()) put(k, value.toDouble())
                                 else -> put(k, value.trim())
                             }
                         }
                         put("kind", kind)
                         put("contacts", buildJsonArray { extraPhones.filter { it.first.isNotBlank() }.forEach { (n, l) -> add(buildJsonObject { put("number", n.trim()); put("label", l) }) } })
-                        put("platforms", JsonArray(existingPlatforms))
-                        put("coverage", JsonArray(existingCoverage))
+                        put("platforms", JsonArray(platformRows.map { item -> JsonObject(item.jsonObject + ("commission" to JsonPrimitive(item.jsonObject.str("commission").toDouble()))) }))
+                        put("coverage", coverage)
                     }
+                    candidateJson = payload.toString()
                     run({ repo.command("save_business", payload) }) { toast(t("Saved successfully")); nav.back() }
                 }
             }, Modifier.fillMaxWidth(), busy = act.busy)
@@ -447,7 +499,7 @@ private fun BusinessForm(record: JsonObject?, kind: String) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Select(label: String, value: String, options: List<Pair<String, String>>, onChange: (String) -> Unit) {
-    var open by remember { mutableStateOf(false) }
+    var open by rememberSaveable { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         T(label, size = 13.sp, weight = FontWeight.Bold, color = pal.textBody)
         ExposedDropdownMenuBox(open, { open = it }) {
@@ -469,8 +521,8 @@ fun Select(label: String, value: String, options: List<Pair<String, String>>, on
 
 @Composable
 fun Check(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onChange(!checked) }, verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(checked, onChange, colors = CheckboxDefaults.colors(checkedColor = pal.brandAction))
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toggleable(checked, role = Role.Checkbox, onValueChange = onChange), verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(checked, null, colors = CheckboxDefaults.colors(checkedColor = pal.brandAction))
         T(label, size = 14.sp)
     }
 }

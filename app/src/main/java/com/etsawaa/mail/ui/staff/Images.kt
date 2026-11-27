@@ -40,6 +40,7 @@ object PortalImages {
     fun cached(key: String): ImageBitmap? = cache.get(key)
 
     suspend fun load(repo: StaffRepository, bucket: String, path: String, maxSide: Int = 512): ImageBitmap? {
+        val epoch = repo.generation
         val key = "$bucket/$path@$maxSide"
         cache.get(key)?.let { return it }
         val lock = synchronized(locks) { locks.getOrPut(key) { Mutex() } }
@@ -48,7 +49,7 @@ object PortalImages {
                 val url = repo.client.signedUrl(bucket, path, 600)
                 val bytes = repo.client.download(url)
                 withContext(Dispatchers.Default) { decode(bytes, maxSide) }
-            }.getOrNull()?.also { cache.put(key, it) }
+            }.getOrNull()?.takeIf { epoch == repo.generation }?.also { cache.put(key, it) }
         }
     }
 

@@ -56,7 +56,7 @@ fun cyclePicker(): Pair<Cycle, @Composable () -> Unit> {
     val current = cycleFor(cycles)
     val cycle = cycles.firstOrNull { it.str("id") == chosen }?.toCycle() ?: current
     val ui: @Composable () -> Unit = {
-        if (cycles.size > 1) ChipRow(cycles.take(6).map { it.str("id") to cycleText(it.toCycle(), t.arabic) }, cycle.id.orEmpty(), { chosen = it })
+        if (cycles.size > 1) ChipRow(cycles.map { it.str("id") to cycleText(it.toCycle(), t.arabic) }, cycle.id.orEmpty(), { chosen = it })
     }
     return cycle to ui
 }
@@ -79,6 +79,7 @@ fun AttendanceScreen() {
     val days = generateSequence(cycle.start) { it.plusDays(1) }.takeWhile { !it.isAfter(cycle.end) }.toList()
     PageFrame(t("Attendance"), cycleText(cycle, ar), onRefresh = { repo.load("attendance_records") }) {
         item { picker() }
+        if (admin && target.isNotBlank()) item { AttendanceEditor(target) }
         if (admin && people.isNotEmpty()) item {
             ChipRow(people.map { it.str("id") to repo.name(it.str("id")) }, target, { who = it })
         }
@@ -142,7 +143,7 @@ fun EarningsScreen(kind: String) {
                         Box(Modifier.fillMaxWidth((if (target > 0) (approved / target).coerceIn(0.0, 1.0) else 0.0).toFloat()).height(10.dp).clip(RoundedCornerShape(99.dp)).background(pal.accent))
                     }
                 }
-                Pill(t(if (s.str("status") == "approved") "Approved" else "Estimate"), pal.accent, pal.onAccent)
+                Pill(t(if (s.str("status") in listOf("approved", "paid")) "Approved" else "Estimate"), pal.accent, pal.onAccent)
             }
         }
         item {

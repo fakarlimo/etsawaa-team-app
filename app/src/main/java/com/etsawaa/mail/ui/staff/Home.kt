@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.etsawaa.mail.staff.Roles
 import com.etsawaa.mail.staff.bool
+import com.etsawaa.mail.staff.obj
 import com.etsawaa.mail.staff.num
 import com.etsawaa.mail.staff.str
 import com.etsawaa.mail.staff.strOrNull
@@ -76,10 +78,13 @@ import kotlinx.serialization.json.put
 @Composable
 fun statement(employeeId: String?, cycleId: String?, kind: String): JsonObject? {
     val repo = LocalStaff.current
-    val tables = repo.tables.value
-    val stamp = tables["attendance_records"]?.rows?.size to tables["target_credits"]?.rows?.size
+    val tables by repo.tables.collectAsState()
+    val saved = rows("statements").rows.firstOrNull { it.str("employee_id") == employeeId && it.str("cycle_id") == cycleId && it.str("kind") == kind }
+    val version by repo.revision.collectAsState()
+    val stamp = tables.mapValues { it.value.rows }.hashCode() to version
     return produceState<JsonObject?>(null, employeeId, cycleId, kind, stamp) {
-        value = if (employeeId == null || cycleId == null) null else runCatching {
+        value = if (saved?.str("status") in listOf("approved", "paid")) saved?.obj("snapshot")?.let { JsonObject(it + ("status" to kotlinx.serialization.json.JsonPrimitive(saved!!.str("status")))) }
+        else if (employeeId == null || cycleId == null) null else runCatching {
             repo.client.command("calculate_statement", buildJsonObject { put("employee_id", employeeId); put("cycle_id", cycleId); put("kind", kind) })
         }.getOrNull()
     }.value
@@ -89,7 +94,9 @@ fun statement(employeeId: String?, cycleId: String?, kind: String): JsonObject? 
 @Composable
 fun ratingSummary(cycleId: String?): List<JsonObject> {
     val repo = LocalStaff.current
-    val stamp = repo.tables.value["daily_ratings"]?.rows?.size
+    val tables by repo.tables.collectAsState()
+    val version by repo.revision.collectAsState()
+    val stamp = tables.mapValues { it.value.rows }.hashCode() to version
     return produceState(emptyList<JsonObject>(), cycleId, stamp) {
         value = if (cycleId == null) emptyList() else runCatching {
             (repo.rpc("rating_cycle_summary", buildJsonObject { put("p_cycle", cycleId) }) as? JsonArray)?.map { it.jsonObject }.orEmpty()
@@ -177,6 +184,7 @@ fun HomeScreen(notifUnread: Int) {
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(pal.surfaceBackground).padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
+                        HealthCard()
                         needOutcome.firstOrNull()?.let { a ->
                             val b = business.rows.firstOrNull { it.str("id") == a.str("business_id") }
                             AppCard(onClick = { nav.open(Page.CALENDAR, "outcome:${a.str("id")}") }) {

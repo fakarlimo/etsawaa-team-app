@@ -127,7 +127,10 @@
     <string name="filter_starred">Starred</string>
     <string name="filter_attachments">Attachments</string>
     <string name="search_all_folders">Search all folders</string>
-    <string name="selected_count">%1$d selected</string>
+    <plurals name="selected_count">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
     <string name="clear_selection">Clear selection</string>
     <string name="draft_badge">Draft</string>
     <string name="draft_saving">Saving draft…</string>
@@ -156,7 +159,10 @@
     <string name="notifications">Notifications</string>
     <string name="notif_channel_mail">New mail</string>
     <string name="notif_channel_mail_desc">Alerts when new messages arrive in your inbox.</string>
-    <string name="notif_summary_title">%1$d new messages</string>
+    <plurals name="notif_summary_title">
+        <item quantity="one">%1$d new message</item>
+        <item quantity="other">%1$d new messages</item>
+    </plurals>
     <string name="notif_rationale_title">Stay notified of new mail</string>
     <string name="notif_rationale_body">Allow notifications so Etsawaa Mail can alert you automatically with the sender and subject when new team messages arrive.</string>
     <string name="notif_allow">Allow notifications</string>

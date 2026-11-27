@@ -41,12 +41,6 @@ object PushManager {
     ) {
         runCatching { apiClient.unregisterFcmToken() }
         sessionStore.setRegisteredFcmToken(null)
-        if (isFirebaseAvailable(context)) {
-            runCatching {
-                val messaging = FirebaseMessaging.getInstance()
-                messaging.isAutoInitEnabled = false
-                messaging.deleteToken().await()
-            }
-        }
+        // Staff and mail share this Firebase installation. Unregister only the mail backend.
     }
 }

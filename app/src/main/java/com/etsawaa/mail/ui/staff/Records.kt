@@ -60,7 +60,7 @@ fun fmt(row: JsonObject, col: Col): String {
     val repo = LocalStaff.current
     return when (col.fmt) {
         Fmt.TEXT -> t(raw)
-        Fmt.MONEY -> money(raw.toDoubleOrNull() ?: 0.0, t.arabic)
+        Fmt.MONEY -> money(raw.toDoubleOrNull() ?: 0.0, t.arabic, row.strOrNull("currency") ?: "EGP")
         Fmt.DAY -> day(raw, t.arabic)
         Fmt.DATETIME -> dateTime(raw, t.arabic)
         Fmt.PERSON -> repo.name(raw)
@@ -133,7 +133,7 @@ fun RecordDetailScreen(arg: String?) {
     }
 }
 
-private val HIDDEN_KEYS = setOf("id", "version", "normalized_name", "normalized_url", "normalized_number", "snapshot", "payload", "before_data", "after_data")
+private val HIDDEN_KEYS = setOf("id", "version", "normalized_name", "normalized_url", "normalized_number", "snapshot", "payload")
 
 fun humanize(key: String): String = key.removeSuffix("_id").replace('_', ' ').replaceFirstChar { it.uppercase() }
 

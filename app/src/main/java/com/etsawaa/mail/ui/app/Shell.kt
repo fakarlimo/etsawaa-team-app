@@ -1,6 +1,10 @@
 package com.etsawaa.mail.ui.app
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -136,12 +140,12 @@ private fun FloatingTabBar(active: Page, mailUnread: Int, modifier: Modifier = M
                     shape = RoundedCornerShape(999.dp),
                     color = if (on) pal.brandAction else Color.Transparent,
                     contentColor = if (on) Color.White else pal.navInactive,
-                    modifier = Modifier.height(52.dp).then(if (on) Modifier else Modifier.width(52.dp)).semantics { contentDescription = label },
+                    modifier = Modifier.height(52.dp).weight(1f).semantics { contentDescription = label },
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Row(Modifier.padding(horizontal = if (on) 16.dp else 0.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(if (page == Page.ACCOUNT) AppIcons.Menu else page.icon, null, Modifier.size(22.dp))
-                            if (on) T(label, size = 13.sp, weight = FontWeight.Bold, color = Color.White, maxLines = 1)
+                            if (on && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 380) T(label, size = 13.sp, weight = FontWeight.Bold, color = Color.White, maxLines = 1)
                         }
                         if (page == Page.MAIL && mailUnread > 0) Box(
                             Modifier.align(Alignment.TopStart).padding(4.dp).size(18.dp).clip(CircleShape).background(pal.accent),
@@ -158,7 +162,7 @@ private fun FloatingTabBar(active: Page, mailUnread: Int, modifier: Modifier = M
 private fun SideRail(active: Page, mailUnread: Int, notifUnread: Int) {
     val nav = LocalNav.current
     Column(
-        Modifier.fillMaxHeight().width(92.dp).background(pal.navBar).windowInsetsPadding(WindowInsets.statusBars).windowInsetsPadding(WindowInsets.navigationBars).padding(vertical = 14.dp),
+        Modifier.fillMaxHeight().width(92.dp).verticalScroll(rememberScrollState()).background(pal.navBar).windowInsetsPadding(WindowInsets.statusBars).windowInsetsPadding(WindowInsets.navigationBars).padding(vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -180,7 +184,7 @@ private fun SideRail(active: Page, mailUnread: Int, notifUnread: Int) {
                 }
             }
         }
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(12.dp))
         RoundIcon(AppIcons.Bell, tr().pick("الإشعارات", "Notifications"), { nav.open(Page.NOTIFICATIONS) }, onHero = true, badge = notifUnread)
     }
 }
@@ -205,7 +209,7 @@ fun PageFrame(
     var refreshing by remember { mutableStateOf(false) }
     val wide = isWide()
     Box(Modifier.fillMaxSize().background(pal.surfaceBackground)) {
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().imePadding()) {
             Row(
                 Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -221,7 +225,7 @@ fun PageFrame(
             }
             val list: @Composable () -> Unit = {
                 LazyColumn(
-                    Modifier.fillMaxSize(),
+                    Modifier.fillMaxSize().safeDrawingPadding(),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = if (wide) 32.dp else BottomBarSpace + 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     content = content,

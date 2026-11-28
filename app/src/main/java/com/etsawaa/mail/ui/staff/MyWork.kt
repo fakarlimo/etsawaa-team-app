@@ -46,6 +46,11 @@ import com.etsawaa.mail.ui.kit.StatTile
 import com.etsawaa.mail.ui.kit.T
 import com.etsawaa.mail.ui.kit.pal
 import kotlinx.serialization.json.JsonArray
+import com.etsawaa.mail.ui.kit.Btn
+import com.etsawaa.mail.ui.kit.BtnKind
+import com.etsawaa.mail.staff.arr
+import com.etsawaa.mail.staff.bool
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 
 /** Cycle picker shared by the "my" pages: current cycle and the ones before it. */
@@ -177,7 +182,30 @@ fun EarningsScreen(kind: String) {
             }
         }
         s.strOrNull("due_on")?.let { item { Notice(t.pick("يتم الصرف يوم ${day(it, ar)}", "Paid on ${day(it, ar)}"), icon = AppIcons.Calendar) } }
+        item { PrintPayslipButton(kind, me?.str("full_name").orEmpty(), cycle, s, me?.str("id")) }
     }
+}
+
+/** Prints or saves the pay slip as PDF through Android's print dialog, like the website's «طباعة PDF». */
+@Composable
+fun PrintPayslipButton(kind: String, employeeName: String, cycle: Cycle, s: JsonObject, employeeId: String?) {
+    val t = tr()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val commission = s.str("pay_mode") == "commission"
+    val showCredits = (kind == "incentive" && !commission) || (kind == "payroll" && commission)
+    val business = rows("business_records").rows
+    val credits = rows("target_credits").rows.filter { it.str("employee_id") == employeeId && it.str("cycle_id") == cycle.id }
+    Btn(t("Print PDF"), {
+        val list = if (!showCredits) emptyList() else credits.map { c ->
+            val id = c.str("business_id")
+            val name = business.firstOrNull { it.str("id") == id }?.str("name")?.ifBlank { null }
+                ?: s.arr("merchants").map { it.jsonObject }.firstOrNull { it.str("business_id") == id }?.str("name")?.ifBlank { null }
+                ?: t("Merchants")
+            name to t.label(if (c.bool("excluded")) "rejected" else if (c.bool("settled")) "approved" else "pending")
+        }
+        val job = t(if (kind == "incentive") "Reward slip" else "Pay slip") + " " + employeeName + " " + cycle.start
+        Payslip.print(context, Payslip.html(t, kind, employeeName, cycle, s, list), job)
+    }, Modifier.fillMaxWidth(), kind = BtnKind.Outline, icon = AppIcons.Download)
 }
 
 /** The employee's daily ratings for a cycle (the website's «تقييمي» tab). */

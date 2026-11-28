@@ -295,23 +295,7 @@ private fun PersonalDetails(onBack: () -> Unit) {
                 }, Modifier.fillMaxWidth(), busy = act.busy, enabled = name.isNotBlank())
             }
         }
-        item { IdentityDocuments() }
-    }
-}
-
-/** Front and back of the national ID, as on the website (read-only once locked; replacement goes through a request). */
-@Composable
-private fun IdentityDocuments() {
-    val t = tr()
-    val repo = LocalStaff.current
-    val me = profile()?.str("id")
-    val docs = rows("identity_documents").rows.filter { it.str("employee_id") == me }
-    AppCard {
-        SectionTitle(t("Identity documents"))
-        NativeForm("Request replacement",listOf(choiceInput("side","Side",listOf("front" to "Front","back" to "Back"),"front"),textInput("reason","Reason"))) { repo.command("request_document_change",it) }
-
-        if (docs.isEmpty()) T(t.pick("لم ترفع مستندات الهوية بعد. ارفعها من موقع بوابة الموظفين.", "You have not uploaded identity documents yet. Upload them on the staff portal website."), size = 13.sp, color = pal.textMuted)
-        docs.forEach { d -> Info(t(d.str("side").replaceFirstChar { it.uppercase() }), if (d.bool("unlocked")) t.pick("مفتوح للتعديل", "Open for changes") else t("Locked")) }
+        if (me?.str("role") != Roles.ADMIN) item { MyIdentityDocuments() }
     }
 }
 

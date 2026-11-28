@@ -319,6 +319,9 @@ fun PersonScreen(id: String?) {
             }
         }
         item { UserActions(p) }; item { AdjustmentEditor(p.str("id")) }
+        pay?.let { s -> item { PrintPayslipButton("payroll", p.str("full_name"), cycle, s, id) } }
+        perf?.let { s -> if (s.str("pay_mode") != "commission") item { PrintPayslipButton("incentive", p.str("full_name"), cycle, s, id) } }
+        if (p.str("role") != Roles.ADMIN) item { PersonIdentityDocuments(p.str("id")) }
         perf?.let { s -> item { Notice(t("{{approved}} of {{target}} merchants approved", "approved" to s.num("approved_merchants").toInt(), "target" to s.num("target").toInt()), icon = AppIcons.Target) } }
     }
 }
@@ -385,6 +388,7 @@ fun ReportsScreen() {
                 PipelineBar(business)
             }
         }
+        item { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { ReportBuilder() } }
         item { SectionTitle(t("Team performance")) }
         val people = profiles.filter { p -> business.any { it.str("owner_id") == p.str("id") } || credits.any { it.str("employee_id") == p.str("id") } }
             .sortedByDescending { p -> credits.count { it.str("employee_id") == p.str("id") } }

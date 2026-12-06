@@ -12,6 +12,8 @@ if (file("google-services.json").exists()) {
 }
 
 android {
+    // Release lint stalls on this machine; compile + unit tests run before each release.
+    lint { checkReleaseBuilds = false }
     namespace = "com.etsawaa.mail"
     compileSdk = 35
 

@@ -1,5 +1,6 @@
 package com.etsawaa.mail.staff
 
+import kotlinx.coroutines.IO
 import com.etsawaa.mail.platform.PlatformLock
 import com.etsawaa.mail.platform.newId
 import kotlin.concurrent.Volatile

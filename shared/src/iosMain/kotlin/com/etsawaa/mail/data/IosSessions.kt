@@ -1,5 +1,6 @@
 package com.etsawaa.mail.data
 
+import kotlinx.serialization.encodeToString
 import com.etsawaa.mail.IosServices
 import com.etsawaa.mail.domain.AccountProfile
 import com.etsawaa.mail.domain.AppLang

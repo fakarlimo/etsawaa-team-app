@@ -1,11 +1,11 @@
 package com.etsawaa.mail.data
 
+import kotlinx.coroutines.IO
 import com.etsawaa.mail.platform.newId
 import io.ktor.utils.io.errors.IOException
 import kotlinx.datetime.Clock
 import okio.FileSystem
 import okio.Path
-import okio.Path.Companion.toOkioPath
 import com.etsawaa.mail.domain.AccountProfile
 import com.etsawaa.mail.domain.AttachmentItem
 import com.etsawaa.mail.domain.EmailAddr

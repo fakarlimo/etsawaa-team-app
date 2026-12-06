@@ -46,7 +46,7 @@ internal val GroupColors = listOf(
 )
 
 private fun colorKeyOf(hex: String?): String =
-    GroupColors.firstOrNull { "#%06x".format(it.second and 0xFFFFFF).equals(hex, ignoreCase = true) }?.first ?: "slate"
+    GroupColors.firstOrNull { ("#" + (it.second and 0xFFFFFF).toString(16).padStart(6, '0')).equals(hex, ignoreCase = true) }?.first ?: "slate"
 
 /** Create (group == null), rename/recolour or delete a user group. */
 @OptIn(ExperimentalLayoutApi::class)

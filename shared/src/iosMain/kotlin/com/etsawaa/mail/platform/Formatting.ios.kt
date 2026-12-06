@@ -12,7 +12,7 @@ internal actual fun formatLocalDateTime(value: LocalDateTime, pattern: String, a
         locale = NSLocale(localeIdentifier = if (arabic) "ar_EG@numbers=latn" else "en_GB")
         timeZone = NSTimeZone.timeZoneForSecondsFromGMT(0)
         dateFormat = pattern
-    }.stringFromDate(NSDate(timeIntervalSince1970 = value.toInstant(TimeZone.UTC).epochSeconds.toDouble()))
+    }.stringFromDate(NSDate.dateWithTimeIntervalSince1970(value.toInstant(TimeZone.UTC).epochSeconds.toDouble()))
 
 internal actual fun formatMegabytes(value: Double): String = NSNumberFormatter().apply {
     locale = NSLocale(localeIdentifier = "en_US")

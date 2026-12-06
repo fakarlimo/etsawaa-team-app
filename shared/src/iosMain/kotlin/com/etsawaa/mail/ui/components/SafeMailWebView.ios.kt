@@ -42,9 +42,9 @@ actual fun SafeMailWebView(
                 val scheme = url?.scheme?.lowercase()
                 if (decidePolicyForNavigationAction.navigationType == WKNavigationTypeLinkActivated) {
                     if (scheme in listOf("https", "http", "mailto", "tel")) url?.absoluteString?.let(services::openUrl)
-                    decisionHandler(WKNavigationActionPolicyCancel)
+                    decisionHandler(WKNavigationActionPolicy.WKNavigationActionPolicyCancel)
                 } else {
-                    decisionHandler(if (scheme == "about" || scheme == "data") WKNavigationActionPolicyAllow else WKNavigationActionPolicyCancel)
+                    decisionHandler(if (scheme == "about" || scheme == "data") WKNavigationActionPolicy.WKNavigationActionPolicyAllow else WKNavigationActionPolicy.WKNavigationActionPolicyCancel)
                 }
             }
         }

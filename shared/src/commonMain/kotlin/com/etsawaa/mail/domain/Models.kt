@@ -148,5 +148,5 @@ data class LocalDraftData(
     val inReplyTo: String = "",
     val references: List<String> = emptyList(),
     val attachments: List<AttachmentItem> = emptyList(),
-    val updatedAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = kotlinx.datetime.Clock.System.now().toEpochMilliseconds(),
 )

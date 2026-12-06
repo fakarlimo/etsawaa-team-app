@@ -234,12 +234,12 @@ class IosApp(
             val now = Clock.System.now().toEpochMilliseconds()
             val arabic = mailSession.prefsFlow.first().language.tag == "ar"
             dao.upsertNotified(fresh.map { message ->
-                val sender = message.from.firstOrNull()?.displayFull().orEmpty()
+                val sender = message.from?.firstOrNull()?.displayFull().orEmpty()
                 if (show) {
-                    val title = message.subject.ifBlank { if (arabic) "(بلا موضوع)" else "(No subject)" }
+                    val title = message.subject.orEmpty().ifBlank { if (arabic) "(بلا موضوع)" else "(No subject)" }
                     services.postNotification("mail:${message.id}", title, listOf(sender, message.preview).filter(String::isNotBlank).joinToString("\n"), "mail", owner)
                 }
-                NotifiedMessageEntity(message.id, sender, message.subject, message.preview, now, show)
+                NotifiedMessageEntity(message.id, sender, message.subject.orEmpty(), message.preview, now, show)
             })
         }
     }

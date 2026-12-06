@@ -2,6 +2,7 @@
 
 package com.etsawaa.mail.platform
 
+import kotlinx.coroutines.IO
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -40,9 +41,11 @@ internal class IosBack {
 
 internal actual val appTextStyle: PlatformTextStyle? = null
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable internal actual fun screenWidthDp(): Int =
     with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp().value.toInt() }
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable internal actual fun screenHeightDp(): Int =
     with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp().value.toInt() }
 

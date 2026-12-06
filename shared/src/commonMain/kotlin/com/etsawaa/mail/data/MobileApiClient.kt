@@ -1,5 +1,6 @@
 package com.etsawaa.mail.data
 
+import kotlinx.coroutines.IO
 import com.etsawaa.mail.platform.newId
 import io.ktor.client.HttpClient
 import io.ktor.client.request.request
@@ -15,6 +16,7 @@ import io.ktor.utils.io.errors.IOException
 import okio.FileSystem
 import okio.Path
 import okio.buffer
+import okio.use
 import com.etsawaa.mail.domain.AccountProfile
 import com.etsawaa.mail.domain.AppReleaseInfo
 import com.etsawaa.mail.domain.AttachmentItem

@@ -1,5 +1,6 @@
 package com.etsawaa.mail.data
 
+import kotlinx.coroutines.IO
 import androidx.room.ConstructedBy
 import androidx.room.RoomDatabaseConstructor
 import androidx.room.migration.Migration

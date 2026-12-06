@@ -66,6 +66,7 @@ data class MailboxUiState(
     val searchQuery: String = "",
     val searchAllFolders: Boolean = false,
     val selectedIds: Set<String> = emptySet(),
+    val selectingAll: Boolean = false,
     val detailPaneMode: DetailPaneMode = DetailPaneMode.READER,
     val mobileScreen: MobileScreen = MobileScreen.LIST,
     val selectedMessageId: String? = null,
@@ -366,11 +367,57 @@ class MailViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun clearSelection() {
-        _uiState.update { it.copy(selectedIds = emptySet()) }
+        _uiState.update { it.copy(selectedIds = emptySet(), selectingAll = false) }
+    }
+
+    suspend fun staffDirectory(): List<com.etsawaa.mail.domain.EmailAddr>? = repo.staffDirectory().getOrNull()
+
+    /** Create / edit / delete a user group. onDone(true) closes the editor. */
+    fun saveGroup(intent: String, id: String?, name: String?, color: String?, onDone: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val result = repo.saveGroup(
+                com.etsawaa.mail.data.GroupRequestPayload(
+                    intent = intent, id = id, name = name, color = color,
+                    messages = if (intent == "delete") "inbox" else null,
+                ),
+            )
+            val partial = result.getOrNull() == true
+            _uiState.update {
+                it.copy(snackbarMessage = when {
+                    result.isFailure -> str(R.string.error)
+                    partial -> str(R.string.group_color_failed)
+                    else -> str(R.string.saved)
+                })
+            }
+            if (result.isSuccess && intent == "delete" && _uiState.value.selectedMailboxId == id) {
+                _uiState.value.mailboxes.firstOrNull { it.role == "inbox" }?.let { selectMailbox(it.id) }
+            }
+            onDone(result.isSuccess)
+        }
+    }
+
+    fun selectAllMessages() {
+        val start = _uiState.value
+        if (start.selectingAll || start.selectedMailboxId.isBlank()) return
+        _uiState.update { it.copy(selectingAll = true) }
+        viewModelScope.launch {
+            val result = repo.matchingMessageIds(start.selectedMailboxId, start.searchQuery, start.filter, start.searchAllFolders)
+            _uiState.update { current ->
+                val sameScope = current.prefs.isSignedIn && current.selectedMailboxId == start.selectedMailboxId &&
+                    current.filter == start.filter && current.searchQuery == start.searchQuery && current.searchAllFolders == start.searchAllFolders
+                if (current.selectingAll && sameScope && current.selectedIds == start.selectedIds) current.copy(
+                    selectedIds = result.getOrElse { current.selectedIds }, selectingAll = false,
+                    snackbarMessage = if (result.isFailure) str(R.string.select_all_failed) else current.snackbarMessage,
+                ) else current.copy(selectingAll = false)
+            }
+        }
     }
 
     fun performBatchAction(action: String, targetMailboxId: String? = null) {
-        val ids = _uiState.value.selectedIds.toList()
+        val start = _uiState.value
+        if (start.selectingAll) return
+        val startMailboxId = start.selectedMailboxId
+        val ids = start.selectedIds.toList()
         if (ids.isEmpty()) return
         _uiState.update {
             val clearingCurrent = action in setOf("trash", "spam", "notspam", "move", "destroy") &&
@@ -382,7 +429,15 @@ class MailViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         viewModelScope.launch {
-            repo.performAction(ids, action, targetMailboxId)
+            for ((index, batch) in ids.chunked(100).withIndex()) {
+                if (repo.performAction(batch, action, targetMailboxId).isFailure) {
+                    _uiState.update {
+                        it.copy(selectedIds = if (it.selectedMailboxId == startMailboxId) ids.drop(index * 100).toSet() else it.selectedIds,
+                            snackbarMessage = str(R.string.error))
+                    }
+                    break
+                }
+            }
         }
     }
 

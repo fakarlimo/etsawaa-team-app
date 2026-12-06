@@ -22,6 +22,7 @@ data class MailboxEntity(
     val unreadEmails: Int,
     val sortOrder: Int,
     val displayIndex: Int,
+    val color: String? = null,
 )
 
 @Entity(tableName = "messages")
@@ -217,7 +218,7 @@ interface MailDao {
         PendingActionEntity::class,
         NotifiedMessageEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class MailDatabase : RoomDatabase() {
@@ -245,7 +246,11 @@ abstract class MailDatabase : RoomDatabase() {
                     MailDatabase::class.java,
                     "etsawaa_mail.db"
                 )
-                    .fallbackToDestructiveMigration()
+                    .addMigrations(object : androidx.room.migration.Migration(1, 2) {
+                        override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                            db.execSQL("ALTER TABLE mailboxes ADD COLUMN color TEXT")
+                        }
+                    })
                     .build()
                     .also { instance = it }
             }

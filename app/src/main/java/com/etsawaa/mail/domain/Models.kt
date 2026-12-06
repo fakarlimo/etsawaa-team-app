@@ -20,6 +20,7 @@ data class MailboxFolder(
     val totalEmails: Int = 0,
     val unreadEmails: Int = 0,
     val sortOrder: Int = 0,
+    val color: String? = null,
 ) {
     val showUnreadBadge: Boolean
         get() = unreadEmails > 0 && role != "sent" && role != "trash" && role != "drafts"

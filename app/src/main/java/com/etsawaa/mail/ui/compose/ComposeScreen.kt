@@ -23,10 +23,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,6 +51,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,6 +62,7 @@ import com.etsawaa.mail.R
 import com.etsawaa.mail.domain.AttachmentItem
 import com.etsawaa.mail.domain.BlockFormat
 import com.etsawaa.mail.domain.ComposeMode
+import com.etsawaa.mail.domain.EmailAddr
 import com.etsawaa.mail.domain.EmailUtils
 import com.etsawaa.mail.domain.LocalDraftData
 import com.etsawaa.mail.domain.ParagraphDir
@@ -84,13 +90,15 @@ fun ComposeScreen(
     onPickAttachments: (List<Uri>) -> Unit,
     onRemoveAttachment: (AttachmentItem) -> Unit,
     onSend: (LocalDraftData) -> Unit,
+    loadDirectory: suspend () -> List<EmailAddr>? = { null },
 ) {
     val palette = LocalEtsawaaPalette.current
 
-    var toValue by androidx.compose.runtime.saveable.rememberSaveable(initialDraft.localId) { mutableStateOf(initialDraft.to) }
-    var ccValue by androidx.compose.runtime.saveable.rememberSaveable(initialDraft.localId) { mutableStateOf(initialDraft.cc) }
-    var bccValue by androidx.compose.runtime.saveable.rememberSaveable(initialDraft.localId) { mutableStateOf(initialDraft.bcc) }
+    var toValue by androidx.compose.runtime.saveable.rememberSaveable(initialDraft.localId) { mutableStateOf(commitRecipientInput(initialDraft.to)) }
+    var ccValue by androidx.compose.runtime.saveable.rememberSaveable(initialDraft.localId) { mutableStateOf(commitRecipientInput(initialDraft.cc)) }
+    var bccValue by androidx.compose.runtime.saveable.rememberSaveable(initialDraft.localId) { mutableStateOf(commitRecipientInput(initialDraft.bcc)) }
     var showCcBcc by androidx.compose.runtime.saveable.rememberSaveable(initialDraft.localId) { mutableStateOf(initialDraft.cc.isNotBlank() || initialDraft.bcc.isNotBlank()) }
+    var showDirectory by remember { mutableStateOf(false) }
     var subjectValue by androidx.compose.runtime.saveable.rememberSaveable(initialDraft.localId) { mutableStateOf(initialDraft.subject) }
 
     var richSnapshot by androidx.compose.runtime.saveable.rememberSaveable(initialDraft.localId, stateSaver = androidx.compose.runtime.saveable.Saver<RichEditorSnapshot,String>(
@@ -125,9 +133,9 @@ fun ComposeScreen(
     fun buildCurrentDraft(): LocalDraftData {
         val (cleanHtml, cleanPlain) = RichTextCodec.toSanitizedHtmlAndPlain(richSnapshot)
         return initialDraft.copy(
-            to = toValue,
-            cc = ccValue,
-            bcc = bccValue,
+            to = toValue.trimEnd(' ', ','),
+            cc = ccValue.trimEnd(' ', ','),
+            bcc = bccValue.trimEnd(' ', ','),
             subject = subjectValue,
             htmlBody = cleanHtml,
             textBody = cleanPlain,
@@ -136,7 +144,8 @@ fun ComposeScreen(
 
     // Debounced auto-save & server draft sync every 1.8s when content changes
     LaunchedEffect(toValue, ccValue, bccValue, subjectValue, richSnapshot, initialDraft.attachments) {
-        val hasContent = toValue.isNotBlank() || subjectValue.isNotBlank() || richSnapshot.text.trim().isNotEmpty()
+        val hasContent = toValue.isNotBlank() || ccValue.isNotBlank() || bccValue.isNotBlank() ||
+            subjectValue.isNotBlank() || richSnapshot.text.trim().isNotEmpty() || initialDraft.attachments.isNotEmpty()
         if (!hasContent) return@LaunchedEffect
         delay(1800)
         onAutoSaveDraft(buildCurrentDraft())
@@ -159,6 +168,18 @@ fun ComposeScreen(
         else -> R.string.new_message
     }
 
+    if (showDirectory) StaffDirectoryPicker(
+        load = loadDirectory,
+        onClose = { showDirectory = false },
+        onPick = { address ->
+            val current = EmailUtils.parseRecipientList(toValue)
+            if (current.list.none { it.email.equals(address.email, ignoreCase = true) }) {
+                if (current.badToken == null) toValue = commitRecipientInput(EmailUtils.formatAddressInput(current.list + address))
+                else toValue = address.displayFull() + ", " + toValue
+            }
+            showDirectory = false
+        },
+    )
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -227,14 +248,16 @@ fun ComposeScreen(
             }
 
             // To / Cc / Bcc / Subject Rows
-            RecipientRow(
+            AddressRow(
                 label = stringResource(R.string.to),
                 value = toValue,
                 onValueChange = { toValue = it },
-                forceLtr = true,
                 testTag = "compose_to_field",
-                trailing = if (!showCcBcc) {
-                    {
+                trailing = {
+                    IconButton(onClick = { showDirectory = true }) {
+                        Icon(com.etsawaa.mail.ui.kit.AppIcons.Users, contentDescription = stringResource(R.string.staff_directory), tint = palette.textMuted)
+                    }
+                    if (!showCcBcc) {
                         TextButton(onClick = { showCcBcc = true }) {
                             Text(
                                 text = stringResource(R.string.show_cc_bcc),
@@ -244,24 +267,22 @@ fun ComposeScreen(
                             )
                         }
                     }
-                } else null,
+                },
             )
             HorizontalHairline()
 
             if (showCcBcc) {
-                RecipientRow(
+                AddressRow(
                     label = stringResource(R.string.cc),
                     value = ccValue,
                     onValueChange = { ccValue = it },
-                    forceLtr = true,
                     testTag = "compose_cc_field",
                 )
                 HorizontalHairline()
-                RecipientRow(
+                AddressRow(
                     label = stringResource(R.string.bcc),
                     value = bccValue,
                     onValueChange = { bccValue = it },
-                    forceLtr = true,
                     testTag = "compose_bcc_field",
                 )
                 HorizontalHairline()
@@ -630,6 +651,66 @@ fun ComposeScreen(
             },
         )
     }
+}
+
+@Composable
+private fun AddressRow(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    testTag: String,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    val palette = LocalEtsawaaPalette.current
+    val lastSeparator = value.lastIndexOfAny(charArrayOf(',', ';', '\n'))
+    val parsed = EmailUtils.parseRecipientList(value.take(lastSeparator + 1))
+    val prefix = if (parsed.badToken == null) EmailUtils.formatAddressInput(parsed.list) else ""
+    val remaining = if (parsed.badToken == null) value.substring(lastSeparator + 1).trimStart() else value
+    fun joined(text: String) = if (prefix.isEmpty()) text else "$prefix, $text"
+
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 46.dp).padding(horizontal = 12.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(label, Modifier.width(42.dp), color = palette.textMuted, style = MaterialTheme.typography.labelSmall)
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Column(Modifier.weight(1f)) {
+                if (parsed.badToken == null && parsed.list.isNotEmpty()) {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        parsed.list.forEachIndexed { index, address ->
+                            InputChip(
+                                selected = false,
+                                onClick = {
+                                    val other = EmailUtils.formatAddressInput(parsed.list.filterIndexed { i, _ -> i != index })
+                                    onValueChange(if (other.isBlank()) remaining else "$other, $remaining")
+                                },
+                                label = { Text(address.displayShort(), maxLines = 1) },
+                                trailingIcon = {
+                                    Icon(MailIcons.Close, contentDescription = stringResource(R.string.remove_recipient, address.displayFull()), Modifier.size(15.dp))
+                                },
+                            )
+                        }
+                    }
+                }
+                BasicTextField(
+                    remaining, { edit -> onValueChange(joined(edit)) },
+                    singleLine = true,
+                    cursorBrush = SolidColor(palette.brandAction),
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = palette.textPrimary),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { onValueChange(commitRecipientInput(joined(remaining))) }),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 32.dp).testTag(testTag),
+                )
+            }
+        }
+        trailing?.invoke()
+    }
+}
+
+private fun commitRecipientInput(input: String): String {
+    val parsed = EmailUtils.parseRecipientList(input)
+    return if (parsed.badToken == null && parsed.list.isNotEmpty()) EmailUtils.formatAddressInput(parsed.list) + ", " else input
 }
 
 @Composable

@@ -101,6 +101,29 @@ data class SyncResponse(
 )
 
 @Serializable
+data class DirectoryPerson(val name: String = "", val email: String)
+
+@Serializable
+data class DirectoryResponse(val ok: Boolean, val people: List<DirectoryPerson> = emptyList())
+
+@Serializable
+data class GroupRequestPayload(
+    val intent: String,
+    val id: String? = null,
+    val name: String? = null,
+    val color: String? = null,
+    val messages: String? = null,
+)
+
+@Serializable
+data class GroupResponse(
+    val ok: Boolean,
+    val partial: Boolean = false,
+    val id: String? = null,
+    val mailboxes: List<MailboxFolder> = emptyList(),
+)
+
+@Serializable
 data class ActionsRequestPayload(
     val ids: List<String>,
     val action: String,
@@ -303,6 +326,19 @@ class MobileApiClient(
         val body = json.encodeToString(ActionsRequestPayload.serializer(), ActionsRequestPayload(ids, action, targetMailboxId))
         val raw = executeAuthenticatedJson("POST", "/messages/actions", body)
         return json.decodeFromString(ActionsResponse.serializer(), raw).mailboxes
+    }
+
+    /** Staff mailboxes only (system mailboxes hidden), same list as the webmail compose picker. */
+    suspend fun fetchDirectory(): List<DirectoryPerson> {
+        val raw = executeAuthenticatedJson("GET", "/directory", null)
+        return json.decodeFromString(DirectoryResponse.serializer(), raw).people
+    }
+
+    /** intent: create | edit | delete. color is a webmail colour key (slate, red, ...). */
+    suspend fun saveGroup(payload: GroupRequestPayload): GroupResponse {
+        val body = json.encodeToString(GroupRequestPayload.serializer(), payload)
+        val raw = executeAuthenticatedJson("POST", "/groups", body)
+        return json.decodeFromString(GroupResponse.serializer(), raw)
     }
 
     suspend fun uploadAttachment(name: String, mimeType: String, bytes: ByteArray): AttachmentItem =

@@ -53,7 +53,7 @@ import com.etsawaa.mail.domain.MailboxFolder
 import com.etsawaa.mail.domain.MessageDetail
 import com.etsawaa.mail.ui.components.EtsawaaOutlineButton
 import com.etsawaa.mail.ui.components.HorizontalHairline
-import com.etsawaa.mail.ui.components.InitialsAvatar
+import com.etsawaa.mail.ui.components.SenderAvatar
 import com.etsawaa.mail.ui.components.SafeMailWebView
 import com.etsawaa.mail.ui.components.localizedFolderName
 import com.etsawaa.mail.ui.theme.LocalEtsawaaPalette
@@ -217,7 +217,7 @@ fun MessageReaderScreen(
                     .fillMaxWidth()
                     .clickable { showAllRecipients = !showAllRecipients },
             ) {
-                InitialsAvatar(name = sender?.name, email = sender?.email, size = 40.dp)
+                SenderAvatar(name = sender?.name, email = sender?.email, size = 40.dp)
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(

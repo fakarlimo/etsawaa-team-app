@@ -179,4 +179,18 @@
     <string name="update_verifying">Verifying package signature &amp; SHA-256…</string>
     <string name="update_integrity_failed">Update verification failed. Package rejected.</string>
     <string name="update_allow_install">Allow installing updates from Etsawaa Mail to continue.</string>
+    <string name="select_all_messages">Select all messages</string>
+    <string name="select_all_failed">Could not select all messages. Refresh and try again.</string>
+    <string name="staff_directory">Staff directory</string>
+    <string name="remove_recipient">Remove %1$s</string>
+    <string name="search_staff">Search by name or email</string>
+    <string name="no_staff_found">No matching staff</string>
+    <string name="groups">Groups</string>
+    <string name="new_group">New group</string>
+    <string name="edit_group">Edit group</string>
+    <string name="group_name">Group name</string>
+    <string name="group_color">Colour</string>
+    <string name="delete_group">Delete group</string>
+    <string name="delete_group_help">Its messages move to the inbox. This cannot be undone.</string>
+    <string name="group_color_failed">The group was saved, but its colour was not. Try again.</string>
 </resources>

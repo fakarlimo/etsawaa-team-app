@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.etsawaa.mail.staff.error
 import com.etsawaa.mail.staff.Roles
 import com.etsawaa.mail.staff.obj
 import com.etsawaa.mail.staff.num

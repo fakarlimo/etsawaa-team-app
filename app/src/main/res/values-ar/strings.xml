@@ -187,4 +187,18 @@
     <string name="update_verifying">جارٍ التحقق من التوقيع وبصمة SHA-256…</string>
     <string name="update_integrity_failed">فشل التحقق من سلامة التحديث وتم رفض الملف.</string>
     <string name="update_allow_install">اسمح بتثبيت التحديثات من بريد إتسوء للمتابعة.</string>
+    <string name="select_all_messages">تحديد جميع الرسائل</string>
+    <string name="select_all_failed">تعذّر تحديد جميع الرسائل. حدّث القائمة وحاول مرة أخرى.</string>
+    <string name="staff_directory">دليل الموظفين</string>
+    <string name="remove_recipient">إزالة %1$s</string>
+    <string name="search_staff">ابحث بالاسم أو البريد</string>
+    <string name="no_staff_found">لا يوجد موظفون مطابقون</string>
+    <string name="groups">المجموعات</string>
+    <string name="new_group">مجموعة جديدة</string>
+    <string name="edit_group">تعديل المجموعة</string>
+    <string name="group_name">اسم المجموعة</string>
+    <string name="group_color">اللون</string>
+    <string name="delete_group">حذف المجموعة</string>
+    <string name="delete_group_help">ستنتقل رسائلها إلى البريد الوارد. لا يمكن التراجع عن ذلك.</string>
+    <string name="group_color_failed">حُفظت المجموعة لكن لم يُحفظ لونها. حاول مرة أخرى.</string>
 </resources>

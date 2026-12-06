@@ -62,6 +62,7 @@ class MailRepository(
                     totalEmails = it.totalEmails,
                     unreadEmails = it.unreadEmails,
                     sortOrder = it.sortOrder,
+                    color = it.color,
                 )
             }
         }
@@ -156,6 +157,21 @@ class MailRepository(
             File(appContext.cacheDir, "attachments").deleteRecursively()
             File(appContext.cacheDir, "updates").deleteRecursively()
         }
+    }
+
+    suspend fun matchingMessageIds(mailboxId: String, query: String, filter: MessageFilter, searchAll: Boolean): Result<Set<String>> = runCatching {
+        val selected = linkedSetOf<String>()
+        var position = 0
+        var emailState: String? = null
+        do {
+            val page = apiClient.fetchMessages(mailboxId, query, filter.apiValue, searchAll, position, 200)
+            check(emailState == null || page.emailState == emailState) { "Mailbox changed during selection" }
+            emailState = page.emailState
+            check(page.items.isNotEmpty() || position >= page.total) { "Mailbox selection was incomplete" }
+            for (item in page.items) check(selected.add(item.id)) { "Mailbox changed during selection" }
+            position += page.items.size
+        } while (position < page.total)
+        selected
     }
 
     suspend fun refreshFolderFromRemote(
@@ -326,6 +342,17 @@ class MailRepository(
             AppNotificationHelper.clearNotificationsForMessages(appContext, dao, listOf(messageId))
         }
         detail
+    }
+
+    suspend fun staffDirectory(): Result<List<com.etsawaa.mail.domain.EmailAddr>> = runCatching {
+        apiClient.fetchDirectory().map { com.etsawaa.mail.domain.EmailAddr(it.name.ifBlank { null }, it.email) }
+    }
+
+    /** Returns true when the colour could not be saved (the group itself was saved). */
+    suspend fun saveGroup(payload: GroupRequestPayload): Result<Boolean> = runCatching {
+        val response = apiClient.saveGroup(payload)
+        saveMailboxesToRoom(response.mailboxes)
+        response.partial
     }
 
     suspend fun performAction(ids: List<String>, action: String, targetMailboxId: String? = null): Result<Unit> =
@@ -558,6 +585,7 @@ class MailRepository(
                 unreadEmails = b.unreadEmails,
                 sortOrder = b.sortOrder,
                 displayIndex = index,
+                color = b.color,
             )
         }
         dao.upsertMailboxes(entities)

@@ -186,6 +186,8 @@ fun AdaptiveMailShell(
     val currentFolder = uiState.mailboxes.firstOrNull { it.id == uiState.selectedMailboxId }
 
     var showBatchMoveSheet by remember { mutableStateOf(false) }
+    // null = closed, "" = new group, otherwise the group id being edited
+    var groupEditorId by remember { mutableStateOf<String?>(null) }
     var showBatchDestroyConfirm by remember { mutableStateOf(false) }
 
     val actions=com.etsawaa.mail.ui.app.LocalAppActions.current
@@ -227,6 +229,7 @@ fun AdaptiveMailShell(
                             onPickAttachments = viewModel::uploadComposeAttachments,
                             onRemoveAttachment = viewModel::removeComposeAttachment,
                             onSend = viewModel::sendComposeMessage,
+                            loadDirectory = viewModel::staffDirectory,
                         )
                     }
                 }
@@ -317,6 +320,8 @@ fun AdaptiveMailShell(
                                     scope.launch { drawerState.close() }
                                     viewModel.selectMailbox(id)
                                 },
+                                onNewGroup = { groupEditorId = "" },
+                                onEditGroup = { groupEditorId = it },
                                 onOpenSettings = {
                                     scope.launch { drawerState.close() }
                                     viewModel.openSettings()
@@ -352,6 +357,7 @@ fun AdaptiveMailShell(
                                     onBatchAction = { act ->
                                         if (act == "destroy_prompt") showBatchDestroyConfirm = true
                                         else if (act == "move_prompt") showBatchMoveSheet = true
+                                        else if (act == "select_all") viewModel.selectAllMessages()
                                         else viewModel.performBatchAction(act)
                                     },
                                     modifier = Modifier.fillMaxSize(),
@@ -427,6 +433,7 @@ fun AdaptiveMailShell(
                         onBatchAction = { act ->
                             if (act == "destroy_prompt") showBatchDestroyConfirm = true
                             else if (act == "move_prompt") showBatchMoveSheet = true
+                            else if (act == "select_all") viewModel.selectAllMessages()
                             else viewModel.performBatchAction(act)
                         },
                         modifier = Modifier
@@ -464,6 +471,8 @@ fun AdaptiveMailShell(
                         onSelectFolder = viewModel::selectMailbox,
                         onOpenSettings = viewModel::openSettings,
                         onSignOut = viewModel::signOut,
+                        onNewGroup = { groupEditorId = "" },
+                        onEditGroup = { groupEditorId = it },
                         modifier = Modifier
                             .width(228.dp)
                             .fillMaxHeight(),
@@ -488,6 +497,7 @@ fun AdaptiveMailShell(
                         onBatchAction = { act ->
                             if (act == "destroy_prompt") showBatchDestroyConfirm = true
                             else if (act == "move_prompt") showBatchMoveSheet = true
+                            else if (act == "select_all") viewModel.selectAllMessages()
                             else viewModel.performBatchAction(act)
                         },
                         modifier = Modifier
@@ -515,6 +525,16 @@ fun AdaptiveMailShell(
                 shape = RoundedCornerShape(8.dp),
             )
         }
+    }
+
+    groupEditorId?.let { editingId ->
+        val group = uiState.mailboxes.firstOrNull { it.id == editingId && it.role == null }
+        GroupEditorDialog(
+            group = group,
+            onSave = { name, color, done -> viewModel.saveGroup(if (group == null) "create" else "edit", group?.id, name, color, done) },
+            onDelete = { done -> viewModel.saveGroup("delete", group?.id, null, null, done) },
+            onClose = { groupEditorId = null },
+        )
     }
 
     // Batch Move-to Bottom Sheet
@@ -545,7 +565,7 @@ fun AdaptiveMailShell(
                                 }
                                 .padding(horizontal = 20.dp, vertical = 14.dp),
                         ) {
-                            Icon(MailIcons.forFolderRole(box.role), contentDescription = null, tint = palette.textMuted)
+                            Icon(MailIcons.forFolderRole(box.role), contentDescription = null, tint = mailboxTint(box, palette.textMuted))
                             Text(
                                 text = localizedFolderName(box),
                                 style = MaterialTheme.typography.bodyLarge,
@@ -632,10 +652,11 @@ private fun FolderSidebarPane(
     onOpenSettings: () -> Unit,
     onSignOut: () -> Unit,
     modifier: Modifier = Modifier,
+    onNewGroup: () -> Unit = {},
+    onEditGroup: (String) -> Unit = {},
 ) {
     val palette = LocalEtsawaaPalette.current
     val acct = uiState.prefs.account
-
     Column(
         modifier = modifier
             .background(palette.surfaceBackground)
@@ -678,7 +699,7 @@ private fun FolderSidebarPane(
                     Icon(
                         imageVector = MailIcons.forFolderRole(box.role),
                         contentDescription = null,
-                        tint = if (active) palette.brandActionText else palette.textMuted,
+                        tint = mailboxTint(box, if (active) palette.brandActionText else palette.textMuted),
                         modifier = Modifier.size(19.dp),
                     )
                     Text(
@@ -698,6 +719,20 @@ private fun FolderSidebarPane(
                             color = if (active) palette.brandActionText else palette.textPrimary,
                         )
                     }
+                    if (box.role == null) {
+                        Icon(
+                            com.etsawaa.mail.ui.kit.AppIcons.Edit,
+                            contentDescription = stringResource(R.string.edit_group) + " " + box.name,
+                            tint = palette.textMuted,
+                            modifier = Modifier.size(28.dp).clip(RoundedCornerShape(6.dp)).clickable { onEditGroup(box.id) }.padding(6.dp),
+                        )
+                    }
+                }
+            }
+            item(key = "manage-groups") {
+                TextButton(onClick = onNewGroup, modifier = Modifier.padding(horizontal = 6.dp)) {
+                    Icon(com.etsawaa.mail.ui.kit.AppIcons.Plus, null, tint = palette.brandAction, modifier = Modifier.size(16.dp))
+                    Text(stringResource(R.string.new_group), style = MaterialTheme.typography.labelMedium, color = palette.brandAction, modifier = Modifier.padding(start = 6.dp))
                 }
             }
         }
@@ -822,7 +857,7 @@ private fun CompactFolderRail(
                     Icon(
                         imageVector = MailIcons.forFolderRole(box.role),
                         contentDescription = localizedFolderName(box),
-                        tint = if (active) palette.brandActionText else palette.textMuted,
+                        tint = mailboxTint(box, if (active) palette.brandActionText else palette.textMuted),
                         modifier = Modifier.size(21.dp),
                     )
                     if (box.showUnreadBadge) {
@@ -913,6 +948,9 @@ private fun MessageListPane(
                     color = palette.textPrimary,
                     modifier = Modifier.padding(end = 6.dp),
                 )
+                IconButton(onClick = { onBatchAction("select_all") }, enabled = !uiState.selectingAll) {
+                    Icon(com.etsawaa.mail.ui.kit.AppIcons.Clipboard, contentDescription = stringResource(R.string.select_all_messages), tint = palette.textPrimary)
+                }
                 IconButton(onClick = { onBatchAction("seen") }) {
                     Icon(MailIcons.MailOpen, contentDescription = stringResource(R.string.mark_read), tint = palette.textPrimary)
                 }
@@ -1241,12 +1279,8 @@ private fun MessageRowItem(
                     Icon(MailIcons.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
                 }
             } else {
-                InitialsAvatar(
-                    name = primaryParty?.name,
-                    email = primaryParty?.email,
-                    size = 40.dp,
-                    unreadAccent = msg.isUnread,
-                )
+                if (showRecipientInsteadOfSender) InitialsAvatar(primaryParty?.name, primaryParty?.email, size = 36.dp, unreadAccent = msg.isUnread)
+                else com.etsawaa.mail.ui.components.SenderAvatar(primaryParty?.name, primaryParty?.email, size = 36.dp, unreadAccent = msg.isUnread)
             }
 
             Column(modifier = Modifier.weight(1f)) {
@@ -1324,4 +1358,9 @@ private fun MessageRowItem(
             }
         }
     }
+}
+
+private fun mailboxTint(folder: MailboxFolder, fallback: Color): Color {
+    val color = folder.color?.takeIf { it.matches(Regex("^#[0-9a-fA-F]{6}$")) } ?: return fallback
+    return Color(android.graphics.Color.parseColor(color))
 }

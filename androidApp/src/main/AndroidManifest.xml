@@ -12,7 +12,7 @@
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <application
-        android:name=".EtsawaaMailApp"
+        android:name="com.etsawaa.mail.EtsawaaMailApp"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="false"
@@ -36,7 +36,7 @@
             android:resource="@color/brand_red" />
 
         <activity
-            android:name=".MainActivity"
+            android:name="com.etsawaa.mail.MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize">
@@ -47,7 +47,7 @@
         </activity>
 
         <service
-            android:name=".notifications.EtsawaaFirebaseMessagingService"
+            android:name="com.etsawaa.mail.notifications.EtsawaaFirebaseMessagingService"
             android:exported="false">
             <intent-filter>
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
@@ -65,7 +65,7 @@
         </provider>
 
         <receiver
-            android:name=".updater.UpdateReplacedReceiver"
+            android:name="com.etsawaa.mail.updater.UpdateReplacedReceiver"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />

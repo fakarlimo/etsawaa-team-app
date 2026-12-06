@@ -14,4 +14,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "EtsawaaMail"
-include(":app")
+include(":shared", ":androidApp")

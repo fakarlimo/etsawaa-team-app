@@ -12,9 +12,9 @@ class I18nStringsParityTest {
     private val placeholderRegex = Regex("%(\\d+\\$)?[sd]")
 
     private fun resolveResFile(relPath: String): File {
-        val direct = File("src/main/res/$relPath")
+        val direct = File("src/androidMain/res/$relPath")
         if (direct.exists()) return direct
-        val fromRoot = File("app/src/main/res/$relPath")
+        val fromRoot = File("shared/src/androidMain/res/$relPath")
         if (fromRoot.exists()) return fromRoot
         error("Could not locate resource file: $relPath")
     }

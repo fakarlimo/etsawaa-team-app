@@ -43,12 +43,12 @@ try {
     $env:ETSAWAA_PINNED_CERT_SHA256 = $certMatch.Groups[1].Value.Replace(':','').ToLowerInvariant()
     Push-Location $PSScriptRoot
     try {
-        & .\gradlew.bat assembleRelease --console=plain
+        & .\gradlew.bat :shared:testDebugUnitTest :androidApp:assembleRelease --console=plain
         if ($LASTEXITCODE -ne 0) { throw 'Release build failed' }
-        $gradleText = Get-Content 'app/build.gradle.kts' -Raw
-        $version = [regex]::Match($gradleText, 'versionName = "([^"]+)"').Groups[1].Value
+        $gradleText = Get-Content 'gradle/libs.versions.toml' -Raw
+        $version = [regex]::Match($gradleText, 'appVersionName = "([^"]+)"').Groups[1].Value
         $output = Join-Path $PSScriptRoot "dist/etsawaa-team-v$version.apk"
-        Copy-Item 'app/build/outputs/apk/release/app-release.apk' $output -Force
+        Copy-Item 'androidApp/build/outputs/apk/release/androidApp-release.apk' $output -Force
         & "$env:ANDROID_HOME\build-tools\35.0.0\apksigner.bat" verify --print-certs $output
         if ($LASTEXITCODE -ne 0) { throw 'APK signature verification failed' }
         Write-Output "Signed release: $output"

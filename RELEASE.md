@@ -1,7 +1,7 @@
 # Android production releases
 
 The app uses https://mail.etsawaa.com and Firebase project `etsawaa-mail`.
-The Firebase Android configuration is `app/google-services.json` (ignored by Git).
+The Firebase Android configuration is `androidApp/google-services.json` (ignored by Git).
 The server service-account JSON is mounted read-only at
 `/run/secrets/firebase-service-account.json` in `webmail`; its host location is
 `/opt/mail/secrets/firebase-service-account.json`.
@@ -33,7 +33,7 @@ Replacement signing certificate SHA-256:
 
 ## Verification
 
-`testDebugUnitTest`: 14 tests passed after adding Firebase configuration.
+`:shared:testDebugUnitTest`: 14 tests passed after adding Firebase configuration.
 Server checks: HTTPS login, bootstrap/mailboxes, settings read, token refresh/logout,
 protected web download, APK checksum, and Firebase OAuth + FCM validate-only request.
 Actual push delivery requires the new APK installed on a Google Play enabled device,

@@ -35,10 +35,13 @@ android {
             if (i <= 0 || line.trimStart().startsWith("#")) null
             else line.substring(0, i).trim() to line.substring(i + 1).trim().trim('"')
         }.toMap() else emptyMap()
-        val staffUrl = System.getenv("ETSAWAA_STAFF_URL") ?: staffVars["VITE_SUPABASE_URL"] ?: ""
+        val staffUrl = System.getenv("ETSAWAA_STAFF_URL")?.takeIf { it.isNotBlank() }
+            ?: staffVars["VITE_SUPABASE_URL"]?.takeIf { it.isNotBlank() }
+            ?: "https://hug-api.etsawaa.com"
         val staffKey = System.getenv("ETSAWAA_STAFF_KEY") ?: staffVars["VITE_SUPABASE_PUBLISHABLE_KEY"] ?: ""
         buildConfigField("String", "STAFF_SUPABASE_URL", "\"$staffUrl\"")
         buildConfigField("String", "STAFF_SUPABASE_KEY", "\"$staffKey\"")
+        buildConfigField("String", "STAFF_SITE_URL", "\"https://hug.etsawaa.com\"")
 
         val pinnedCert = System.getenv("ETSAWAA_PINNED_CERT_SHA256")?.trim().orEmpty()
         buildConfigField("String", "PINNED_SIGNING_CERT_SHA256", "\"$pinnedCert\"")

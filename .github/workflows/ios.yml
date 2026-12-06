@@ -26,8 +26,11 @@ jobs:
           path: ~/.konan
           key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
           restore-keys: konan-${{ runner.os }}-${{ runner.arch }}-
+      - name: Download Kotlin/Native toolchain
+        # KSP for iOS needs the Kotlin/Native stdlib on disk before it runs (fresh runners have none).
+        run: bash ./gradlew :shared:commonizeNativeDistribution --console=plain
       - name: Link iPhone framework
-        run: bash ./gradlew :shared:linkReleaseFrameworkIosArm64 --console=plain
+        run: bash ./gradlew :shared:linkReleaseFrameworkIosArm64 --console=plain --stacktrace
       - name: Archive unsigned app
         run: |
           version=$(awk -F'"' '/^appVersionName / {print $2}' gradle/libs.versions.toml)

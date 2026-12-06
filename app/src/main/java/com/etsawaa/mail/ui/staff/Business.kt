@@ -4,6 +4,8 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
@@ -47,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import com.etsawaa.mail.staff.Roles
 import com.etsawaa.mail.staff.bool
 import com.etsawaa.mail.staff.error
+import com.etsawaa.mail.staff.num
 import com.etsawaa.mail.staff.str
 import com.etsawaa.mail.staff.strOrNull
 import com.etsawaa.mail.staff.tr
@@ -65,6 +69,7 @@ import com.etsawaa.mail.ui.kit.InitialsAvatar
 import com.etsawaa.mail.ui.kit.ListRow
 import com.etsawaa.mail.ui.kit.Loading
 import com.etsawaa.mail.ui.kit.Notice
+import com.etsawaa.mail.ui.kit.Pill
 import com.etsawaa.mail.ui.kit.RoundIcon
 import com.etsawaa.mail.ui.kit.SectionTitle
 import com.etsawaa.mail.ui.kit.StatusPill
@@ -88,7 +93,7 @@ val GOVERNORATES = listOf("Cairo", "Giza", "Alexandria", "Dakahlia", "Red Sea", 
 private fun pageTitle(kind: String) = when (kind) { "shipping" -> "Shipping"; "packaging" -> "Packaging"; else -> "Merchants" }
 
 @Composable
-fun BusinessListScreen(kind: String) {
+fun BusinessListScreen(kind: String, initialFilter: String? = null) {
     val t = tr()
     val ar = t.arabic
     val repo = LocalStaff.current
@@ -97,33 +102,75 @@ fun BusinessListScreen(kind: String) {
     val admin = Roles.isAdmin(me?.str("role"))
     val state = rows("business_records")
     directory()
-    val statuses = if (kind == "merchant") MERCHANT_STATUSES else SUPPLIER_STATUSES
+    val date = today().toString()
+    val statusRules = rows("status_filter_visibility")
+    val overrides = rows("employee_filter_visibility")
+    val employee = me?.str("id")
+    val visibility = BusinessVisibility(kind, employee, statusRules.rows, overrides.rows)
+    val visibilityReady = admin || (statusRules.loaded && overrides.loaded)
+    val statuses = visibility.statuses().filter { admin || visibilityReady && visibility.statusVisible(it) }
+    val filterRows = rows("admin_filters").rows
+    val filters = filterRows.filter { it.str("kind") == kind && it.str("active") != "false" && (admin || visibilityReady && visibility.filterVisible(it)) }
+        .sortedBy { it.num("position") }
+    val filterMembers = rows("admin_filter_members").rows.groupBy { it.str("filter_id") }
+    val comments = rows("business_comments").rows.groupBy { it.str("business_id") }
+    val voice = rows("business_voice_notes").rows.mapTo(hashSetOf()) { it.str("business_id") }
+    val photos = rows("business_photo_posts").rows.mapTo(hashSetOf()) { it.str("business_id") }
+    val threads = if (kind == "merchant") rows("business_threads").rows.mapTo(hashSetOf()) { it.str("business_id") } else emptySet()
+    val daily = if (kind == "merchant") rows("daily_list_items").rows.filter { it.str("day") == date && it.str("employee_id") == employee }
+        .mapTo(hashSetOf()) { it.str("business_id") } else emptySet()
     var q by rememberSaveable(kind) { mutableStateOf("") }
     var status by rememberSaveable(kind) { mutableStateOf("all") }
+    var custom by rememberSaveable(kind) { mutableStateOf("") }
+    var todayOnly by rememberSaveable(kind, initialFilter) { mutableStateOf(initialFilter == "today") }
+    var category by rememberSaveable(kind) { mutableStateOf("") }
     var archived by rememberSaveable(kind) { mutableStateOf(false) }
     var transferring by rememberSaveable(kind) { mutableStateOf(false) }
     var selectedJson by rememberSaveable(kind) { mutableStateOf("[]") }
     val selected = (kotlinx.serialization.json.Json.parseToJsonElement(selectedJson) as JsonArray).map { it.toString().trim('"') }.toSet()
     fun select(id: String) { selectedJson = JsonArray((if(id in selected) selected-id else selected+id).map { JsonPrimitive(it) }).toString() }
-    val base = state.rows.filter { it.str("kind") == kind && it.bool("archived") == archived }
+    val base = state.rows.filter { it.str("kind") == kind && it.bool("archived") == archived &&
+        (admin || visibilityReady && !it.bool("hidden") && visibility.statusVisible(it.str("status"))) }
+    val selectedFilter = filters.firstOrNull { it.str("id") == custom }
+    fun inFilter(row: JsonObject, filter: JsonObject): Boolean =
+        matchesBusinessFilter(row, filter, filterMembers[filter.str("id")].orEmpty().mapTo(hashSetOf()) { it.str("business_id") },
+            comments[row.str("id")]?.maxOfOrNull { it.str("created_at") })
     val shown = base.filter { r ->
-        (status == "all" || r.str("status") == status) &&
-            (q.isBlank() || listOf("name", "contact_name", "category", "governorate", "address").any { k -> r.str(k).contains(q.trim(), true) } || repo.name(r.str("owner_id")).contains(q.trim(), true))
+        (status !in statuses || r.str("status") == status) &&
+            (selectedFilter == null || inFilter(r, selectedFilter)) &&
+            (!todayOnly || r.str("id") in daily) && (category.isEmpty() || r.str("category") == category) &&
+            (q.isBlank() || listOf("name", "contact_name", "category", "governorate", "address").any { k -> r.str(k).contains(q.trim(), true) } ||
+                (admin && repo.name(r.str("owner_id")).contains(q.trim(), true)))
     }.sortedByDescending { it.str("updated_at") }
     PageFrame(
         t(pageTitle(kind)),
         t.pick("${number(shown.size, ar)} من ${number(base.size, ar)}", "${shown.size} of ${base.size}"),
-        onRefresh = { repo.load("business_records") },
+        onRefresh = { repo.refreshAll() },
         actions = { if (kind != "merchant") RoundIcon(AppIcons.Chart, t("Compare"), { nav.open(Page.COMPARE, kind) }) },
         floating = { m -> Btn(t(if (kind == "merchant") "Add merchant" else if (kind == "shipping") "Add company" else "Add supplier"), { nav.open(Page.MERCHANT, "new:$kind") }, m, icon = AppIcons.Plus) },
     ) {
+        item { Field(q, { q = it }, t("Search")) }
+        if (kind == "merchant" && !admin && visibilityReady) item {
+            DailyListCard(base, employee, date, openList = { todayOnly = !todayOnly })
+        }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                statuses.take(3).forEach { s ->
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                statuses.forEach { s ->
                     val n = base.count { it.str("status") == s }
-                    AppCard(Modifier.weight(1f), padding = PaddingValues(10.dp), onClick = { status = if (status == s) "all" else s }) {
+                    AppCard(Modifier.widthIn(min = 84.dp, max = 132.dp), color = if (status == s) pal.brandSoft else pal.surfaceCard,
+                        padding = PaddingValues(8.dp), onClick = { status = if (status == s) "all" else s; custom = "" }) {
                         T(number(n, ar), size = 18.sp, weight = FontWeight.Bold)
                         T(t.label(s), size = 11.sp, color = pal.textMuted, maxLines = 1)
+                    }
+                }
+                val teal = if (pal.isDark) androidx.compose.ui.graphics.Color(0xFF8BDCD2) else androidx.compose.ui.graphics.Color(0xFF0F766E)
+                val tealSoft = if (pal.isDark) androidx.compose.ui.graphics.Color(0xFF213C39) else androidx.compose.ui.graphics.Color(0xFFE4F4F0)
+                filters.forEach { filter ->
+                    val id = filter.str("id")
+                    AppCard(Modifier.widthIn(min = 84.dp, max = 132.dp), padding = PaddingValues(8.dp), color = tealSoft,
+                        onClick = { custom = if (custom == id) "" else id; status = "all" }) {
+                        T(number(base.count { inFilter(it, filter) }, ar), size = 18.sp, weight = FontWeight.Bold, color = teal)
+                        T(filter.str("name"), size = 11.sp, color = teal, maxLines = 1)
                     }
                 }
             }
@@ -134,17 +181,28 @@ fun BusinessListScreen(kind: String) {
                 repo.command("admin_transfer",JsonObject(p+("business_ids" to JsonArray(selected.map{JsonPrimitive(it)}))))
             }
         }
-        item { Field(q, { q = it }, t("Search")) }
-        item { ChipRow(listOf("all" to t("All")) + statuses.map { it to t.label(it) }, status, { status = it }) }
         item {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { archived = !archived }) {
-                Checkbox(archived, { archived = it }, colors = CheckboxDefaults.colors(checkedColor = pal.brandAction))
-                T(t("Archived"), size = 13.sp)
-            }
+            val categories = base.mapNotNull { it.strOrNull("category") }.distinct().sorted()
+            val active = if (todayOnly) "today" else if (archived) "archived" else category.ifBlank { "all" }
+            ChipRow(listOf("all" to t("All"), "archived" to t("Archived")) +
+                (if (kind == "merchant" && !admin) listOf("today" to t.pick("قائمة اليوم", "Today's list")) else emptyList()) +
+                categories.map { "category:$it" to t(it) }, active.takeIf { category.isEmpty() } ?: "category:$category", { choice ->
+                archived = choice == "archived"
+                todayOnly = choice == "today"
+                category = choice.takeIf { it.startsWith("category:") }?.removePrefix("category:").orEmpty()
+                if (choice == "all") { status = "all"; custom = "" }
+            })
+        }
+        if (!visibilityReady) item {
+            val issue = statusRules.error ?: overrides.error
+            if (issue == null) Loading() else ErrorBanner(t.error(issue), onRetry = {
+                repo.ensure("status_filter_visibility", true)
+                repo.ensure("employee_filter_visibility", true)
+            }, retryLabel = t("Retry"))
         }
         state.error?.let { item { ErrorBanner(t.error(it), onRetry = { repo.ensure("business_records", true) }, retryLabel = t("Retry")) } }
         if (state.loading && state.rows.isEmpty()) item { Loading() }
-        else if (shown.isEmpty()) item { EmptyState(t("No records yet"), t("Add the first record to get started."), AppIcons.Store) }
+        else if (shown.isEmpty() && visibilityReady) item { EmptyState(t("No records yet"), icon = AppIcons.Store) }
         items(shown.size, key = { shown[it].str("id") }) { i ->
             val b = shown[i]
             AppCard(padding = PaddingValues(0.dp), onClick = { if(transferring) select(b.str("id")) else nav.open(Page.MERCHANT, b.str("id")) }) {
@@ -154,8 +212,19 @@ fun BusinessListScreen(kind: String) {
                         b.strOrNull("category")?.let { t(it) }, b.strOrNull("governorate")?.let { t(it) },
                         if (admin || b.str("owner_id") != me?.str("id")) repo.name(b.str("owner_id")) else null,
                     ).joinToString(" · "),
-                    leading = { if(transferring) Checkbox(b.str("id") in selected,{select(b.str("id"))}) else InitialsAvatar(b.str("name"), 42.dp, bg = pal.hero, square = true) },
-                    trailing = { StatusPill(b.str("status"), t.label(b.str("status"))) },
+                    leading = { if(transferring) Checkbox(b.str("id") in selected,{select(b.str("id"))}) else InitialsAvatar(b.str("name"), 32.dp, bg = pal.hero, square = true) },
+                    trailing = {
+                        val id = b.str("id")
+                        Column(horizontalAlignment = Alignment.End) {
+                            StatusPill(b.str("status"), t.label(b.str("status")))
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                if (localDay(b.str("created_at"))?.toString() == date) Pill(t.pick("جديد", "New"), pal.statusSuccessSoft, pal.statusSuccess)
+                                if (id in voice) Icon(AppIcons.Mic, t("Voice notes"), Modifier.size(12.dp), tint = pal.textMuted)
+                                if (id in photos) Icon(AppIcons.Image, t("Photos"), Modifier.size(12.dp), tint = pal.textMuted)
+                                if (id in threads) Icon(AppIcons.Message, t("Messages"), Modifier.size(12.dp), tint = pal.statusInfo)
+                            }
+                        }
+                    },
                 )
             }
         }
@@ -320,6 +389,7 @@ private fun BusinessForm(record: JsonObject?, kind: String) {
     val toast = LocalToast.current
     val me = profile()
     val admin = Roles.isAdmin(me?.str("role"))
+    val allowedStatuses = selectableStatuses(kind, admin, record?.strOrNull("status"))
     val people = directory()
     val lookups = rows("lookup_values").rows
     val dependencies = listOf("contact_numbers", "business_links", "shipping_companies", "packaging_suppliers", "merchant_platforms", "shipping_coverage").map { rows(it) }
@@ -421,7 +491,7 @@ private fun BusinessForm(record: JsonObject?, kind: String) {
         }
         item {
             AppCard {
-                Select(t("Status") + " *", v["status"]!!, (if (kind == "merchant") MERCHANT_STATUSES else SUPPLIER_STATUSES).map { it to t.label(it) }) { v["status"] = it }
+                Select(t("Status") + " *", v["status"]!!, allowedStatuses.map { it to t.label(it) }) { v["status"] = it }
                 Field(v["added_on"]!!, { v["added_on"] = it }, t("Added on") + " *", ltr = true, help = "YYYY-MM-DD")
                 if (kind == "merchant" && v["status"] == "onboarded") {
                     Field(v["store_url"]!!, { v["store_url"] = it }, t("Store page URL") + " *", keyboard = KeyboardType.Uri, ltr = true)
@@ -484,6 +554,7 @@ private fun BusinessForm(record: JsonObject?, kind: String) {
                 val name = v["name"]!!.trim()
                 val store = url(v["store_url"])
                 local = when {
+                    v["status"] !in allowedStatuses -> t.pick("اختر حالة متاحة", "Choose an available status")
                     platformRows.any { it.jsonObject.str("commission").toDoubleOrNull()?.let { n -> n.isFinite() && n >= 0 } != true } -> t("Invalid number")
                     name.length < 2 -> t("{{field}} is required.", "field" to t("Merchant name"))
                     v["phone"]!!.isBlank() -> t("{{field}} is required.", "field" to t("Phone"))

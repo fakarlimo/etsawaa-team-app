@@ -16,7 +16,7 @@ fun PageHost(route: Route, notifUnread: Int) {
         Page.HOME, Page.DASHBOARD -> HomeScreen(notifUnread)
         Page.MY_PROFILE -> StaffProfileScreen(route.arg)
         Page.NOTIFICATIONS -> NotificationsScreen()
-        Page.MERCHANTS -> BusinessListScreen("merchant")
+        Page.MERCHANTS -> BusinessListScreen("merchant", route.arg)
         Page.SHIPPING -> BusinessListScreen("shipping")
         Page.PACKAGING -> BusinessListScreen("packaging")
         Page.MERCHANT -> BusinessScreen(route.arg)

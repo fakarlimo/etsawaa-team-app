@@ -115,7 +115,11 @@ fun HomeScreen(notifUnread: Int) {
     val admin = viewer.admin
     val cycle = cycleFor(rows("work_cycles").rows)
     val business = rows("business_records").rows
-    val merchants = business.filter { it.str("kind") == "merchant" && !it.bool("archived") }
+    val merchantRules = if (admin) null else rows("status_filter_visibility")
+    val merchantOverrides = if (admin) null else rows("employee_filter_visibility")
+    val visibility = BusinessVisibility("merchant", myId, merchantRules?.rows.orEmpty(), merchantOverrides?.rows.orEmpty())
+    val merchants = business.filter { it.str("kind") == "merchant" && !it.bool("archived") &&
+        (admin || (merchantRules?.loaded == true && merchantOverrides?.loaded == true && !it.bool("hidden") && visibility.statusVisible(it.str("status")))) }
     val appointments = rows("appointments").rows
     val outcomes = rows("appointment_outcomes").rows.map { it.str("appointment_id") }.toSet()
     val now = produceState(java.time.Instant.now()) {
@@ -168,7 +172,7 @@ fun HomeScreen(notifUnread: Int) {
             item {
                 Readable {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (!admin) DailyListCard(merchants, myId, date.toString())
+                        if (!admin) DailyListCard(merchants, myId, date.toString()) { nav.open(Page.MERCHANTS, "today") }
                         if (overdue != null) {
                             val a = overdue.first
                             HomeAppointmentAlert(a, merchants, t("Appointment outcome required"), critical = true) {

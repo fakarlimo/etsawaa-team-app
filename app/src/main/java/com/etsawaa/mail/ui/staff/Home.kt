@@ -499,6 +499,7 @@ fun notificationRoute(href: String?): com.etsawaa.mail.ui.app.Route? {
     return when {
         page in listOf(Page.MERCHANTS,Page.SHIPPING,Page.PACKAGING) && id!=null->com.etsawaa.mail.ui.app.Route(Page.MERCHANT,id + query["thread"]?.let { ":thread:$it" }.orEmpty())
         page==Page.EMPLOYEES && id!=null->com.etsawaa.mail.ui.app.Route(Page.EMPLOYEE,id)
+        page==Page.CALENDAR && id!=null->com.etsawaa.mail.ui.app.Route(page,id)
         page in setOf(Page.MY_PROFILE, Page.TEAM_SPACE, Page.ANNOUNCEMENT, Page.TEAM_PHOTO)->
             com.etsawaa.mail.ui.app.Route(page,path.substringAfter('/', "").ifBlank { null })
         else->com.etsawaa.mail.ui.app.Route(page)

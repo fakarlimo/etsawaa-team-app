@@ -1,11 +1,13 @@
 package com.etsawaa.mail.ui.staff
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -49,6 +51,8 @@ import com.etsawaa.mail.ui.kit.ErrorBanner
 import com.etsawaa.mail.ui.kit.Field
 import com.etsawaa.mail.ui.kit.Loading
 import com.etsawaa.mail.ui.kit.Notice
+import com.etsawaa.mail.ui.kit.RoundIcon
+import com.etsawaa.mail.ui.kit.SectionTitle
 import com.etsawaa.mail.ui.kit.StatusPill
 import com.etsawaa.mail.ui.kit.T
 import com.etsawaa.mail.ui.kit.pal
@@ -68,6 +72,8 @@ fun CalendarScreen(arg: String?) {
     when {
         arg == "new" -> BookForm(null)
         arg?.startsWith("new:") == true -> BookForm(arg.removePrefix("new:"))
+        arg?.startsWith("book:") == true -> BookForm(null, runCatching { LocalDate.parse(arg.removePrefix("book:")) }.getOrNull())
+        arg?.startsWith("day:") == true -> CalendarList(runCatching { LocalDate.parse(arg.removePrefix("day:")) }.getOrElse { today() })
         arg?.startsWith("outcome:") == true -> OutcomeForm(arg.removePrefix("outcome:"))
         arg != null -> AppointmentDetail(arg)
         else -> CalendarList()
@@ -75,7 +81,7 @@ fun CalendarScreen(arg: String?) {
 }
 
 @Composable
-private fun CalendarList() {
+private fun CalendarList(initialDay: LocalDate = today()) {
     val t = tr()
     val ar = t.arabic
     val repo = LocalStaff.current
@@ -85,28 +91,69 @@ private fun CalendarList() {
     val state = rows("appointments")
     val business = rows("business_records").rows
     directory()
-    var filter by rememberSaveable { mutableStateOf("upcoming") }
+    var selected by rememberSaveable(initialDay) { mutableStateOf(initialDay.toString()) }
+    val chosen = LocalDate.parse(selected)
+    val weekStart = chosen.minusDays((chosen.dayOfWeek.value + 1L) % 7)
     var kind by rememberSaveable { mutableStateOf("all") }
-    val now = java.time.Instant.now().toString()
-    val list = state.rows.filter { a ->
-        (admin || a.str("employee_id") == me?.str("id")) && (kind == "all" || a.str("kind") == kind) && when (filter) {
-            "upcoming" -> a.str("status") == "scheduled" && a.str("starts_at") >= now
-            "past" -> a.str("starts_at") < now
-            else -> true
-        }
-    }.let { l -> if (filter == "upcoming") l.sortedBy { it.str("starts_at") } else l.sortedByDescending { it.str("starts_at") } }
-    val groups = list.groupBy { localDay(it.str("starts_at")) }
+    val resolved = rows("appointment_outcomes").rows.mapTo(hashSetOf()) { it.str("appointment_id") }
+    val now = androidx.compose.runtime.produceState(java.time.Instant.now()) {
+        while (true) { kotlinx.coroutines.delay(30_000); value = java.time.Instant.now() }
+    }.value
+    val visible = state.rows.filter { it.str("employee_id") == me?.str("id") || admin }.mapNotNull { appointment ->
+        runCatching { java.time.OffsetDateTime.parse(appointment.str("starts_at")).toInstant() }.getOrNull()?.let { appointment to it }
+    }.sortedBy { it.second }
+    val byDay = visible.groupBy { (_, instant) -> instant.atZone(CAIRO).toLocalDate() }
+    val list = byDay[chosen].orEmpty().filter { (a, _) -> kind == "all" || a.str("kind") == kind }
+    val overdue = visible.filter { (a, start) -> start < now && a.str("status") == "scheduled" && a.str("id") !in resolved }
     PageFrame(
-        t.pick("المواعيد", "Appointments"), t("Appointments are shown in Cairo time."), onRefresh = { repo.load("appointments") },
-        floating = { m -> Btn(t("Book appointment"), { nav.open(Page.CALENDAR, "new") }, m, icon = AppIcons.Plus) },
+        t.pick("المواعيد", "Appointments"), onRefresh = { repo.refreshAll() },
+        floating = { m -> Btn(t("Book appointment"), { nav.open(Page.CALENDAR, "book:$chosen") }, m, icon = AppIcons.Plus) },
     ) {
-        item { ChipRow(listOf("upcoming" to t.pick("القادمة", "Upcoming"), "past" to t.pick("السابقة", "Past"), "all" to t("All")), filter, { filter = it }) }
+        item {
+            AppCard {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    RoundIcon(AppIcons.Back, t.pick("الأسبوع السابق", "Previous week"), { selected = chosen.minusWeeks(1).toString() })
+                    T(chosen.format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy", java.util.Locale.forLanguageTag(if (ar) "ar-EG" else "en"))),
+                        Modifier.weight(1f), size = 15.sp, weight = FontWeight.Bold)
+                    Btn(t.pick("اليوم", "Today"), { selected = today().toString() }, kind = BtnKind.Ghost, height = 44.dp)
+                    RoundIcon(AppIcons.Chevron, t.pick("الأسبوع التالي", "Next week"), { selected = chosen.plusWeeks(1).toString() })
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    repeat(7) { index ->
+                        val date = weekStart.plusDays(index.toLong())
+                        val active = date == chosen
+                        Column(
+                            Modifier.weight(1f).heightIn(min = 52.dp).clip(RoundedCornerShape(10.dp))
+                                .background(if (active) pal.brandAction else pal.surfaceElevated).clickable { selected = date.toString() }.padding(vertical = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            val style = if (ar) java.time.format.TextStyle.NARROW else java.time.format.TextStyle.SHORT
+                            val weekday = date.dayOfWeek.getDisplayName(style, java.util.Locale.forLanguageTag(if (ar) "ar-EG" else "en"))
+                            T(weekday, size = 10.sp, color = if (active) androidx.compose.ui.graphics.Color.White else pal.textMuted, maxLines = 1)
+                            T(date.dayOfMonth.toString(), size = 15.sp, weight = FontWeight.Bold, color = if (active) androidx.compose.ui.graphics.Color.White else pal.textPrimary)
+                            if (date in byDay) Box(Modifier.size(4.dp).clip(RoundedCornerShape(99.dp)).background(if (active) androidx.compose.ui.graphics.Color.White else pal.brandAction))
+                        }
+                    }
+                }
+            }
+        }
+        overdue.firstOrNull()?.let { (a, _) ->
+            item {
+                val b = business.firstOrNull { it.str("id") == a.str("business_id") }
+                AppCard(color = pal.statusDangerSoft, onClick = { nav.open(Page.CALENDAR, "outcome:${a.str("id")}") }) {
+                    T(t.pick("${overdue.size} موعد بانتظار تسجيل النتيجة", "${overdue.size} appointments need an outcome"),
+                        color = pal.statusDanger, weight = FontWeight.Bold)
+                    T(listOfNotNull(b?.str("name"), dateTime(a.str("starts_at"), ar)).joinToString(" · "), size = 12.sp)
+                }
+            }
+        }
         item { ChipRow(listOf("all" to t("All"), "call" to t("Call"), "meeting" to t("Meeting")), kind, { kind = it }) }
+        item { SectionTitle(day(chosen.toString(), ar)) }
+        state.error?.let { item { ErrorBanner(t.error(it), onRetry = { repo.ensure("appointments", true) }, retryLabel = t("Retry")) } }
         if (state.loading && state.rows.isEmpty()) item { Loading() }
-        else if (list.isEmpty()) item { EmptyState(t.pick("لا توجد مواعيد", "No appointments"), icon = AppIcons.Calendar) }
-        groups.forEach { (d, items) ->
-            item { T(if (d == today()) t.pick("اليوم", "Today") else day(d?.toString(), ar), size = 13.sp, weight = FontWeight.Bold, color = pal.textMuted, modifier = Modifier.padding(top = 4.dp)) }
-            items(items.size) { i -> AppointmentCard(items[i], business.firstOrNull { it.str("id") == items[i].str("business_id") }) }
+        else if (list.isEmpty()) item { EmptyState(t.pick("لا توجد مواعيد في هذا اليوم", "No appointments on this day"), icon = AppIcons.Calendar) }
+        list.forEach { (a, _) ->
+            item(key = a.str("id")) { AppointmentCard(a, business.firstOrNull { it.str("id") == a.str("business_id") }) }
         }
     }
 }
@@ -170,7 +217,7 @@ private fun AppointmentDetail(id: String) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BookForm(businessId: String?) {
+private fun BookForm(businessId: String?, requestedDay: LocalDate? = null) {
     val t = tr()
     val ar = t.arabic
     val repo = LocalStaff.current
@@ -182,7 +229,7 @@ private fun BookForm(businessId: String?) {
     var business by rememberSaveable { mutableStateOf(businessId.orEmpty()) }
     var kind by rememberSaveable { mutableStateOf("call") }
     val initialTime = remember { LocalDateTime.now(CAIRO).plusHours(1).withMinute(0) }
-    var date by rememberSaveable { mutableStateOf(initialTime.toLocalDate().toString()) }
+    var date by rememberSaveable { mutableStateOf((requestedDay?.takeUnless { it < today() } ?: initialTime.toLocalDate()).toString()) }
     var timeText by rememberSaveable { mutableStateOf(initialTime.toLocalTime().toString().take(5)) }
     var duration by rememberSaveable { mutableStateOf("30") }
     var url by rememberSaveable { mutableStateOf("") }
@@ -253,11 +300,16 @@ private fun OutcomeForm(id: String) {
     var notes by rememberSaveable { mutableStateOf("") }
     var status by rememberSaveable { mutableStateOf("") }
     var comment by rememberSaveable { mutableStateOf("") }
-    var store by rememberSaveable { mutableStateOf(b?.str("store_url").orEmpty()) }
+    var store by remember(id) { mutableStateOf<StoreChoice>(StoreChoice.Unchanged) }
     var reason by rememberSaveable { mutableStateOf("") }
     val (act, run) = rememberAction()
     val contacted = outcome == "contacted"
     val changed = contacted && status.isNotBlank() && status != b?.str("status")
+    val possible = selectableStatuses(b?.str("kind") ?: "merchant", repo.isAdmin, b?.strOrNull("status"))
+    val requiresStore = contacted && status == "onboarded" && b?.str("kind") == "merchant"
+    com.etsawaa.mail.ui.app.ProtectUnsavedChanges(outcome.isNotBlank() || notes.isNotBlank(), act.busy) {
+        outcome = ""; notes = ""; status = ""; comment = ""; store = StoreChoice.Unchanged; reason = ""
+    }
     PageFrame(t("Appointment outcome required"), b?.str("name")) {
         if (a == null) { item { Loading() }; return@PageFrame }
         item { Notice(t.pick("سجّل نتيجة الموعد لتتمكن من المتابعة.", "Record the appointment outcome to continue."), warning = true, icon = AppIcons.Clock) }
@@ -266,9 +318,9 @@ private fun OutcomeForm(id: String) {
                 Select(t("Outcome") + " *", outcome, listOf("not_contacted" to t("I did not contact the merchant"), "no_answer" to t("Contacted — no answer"), "contacted" to t("Successfully contacted"))) { outcome = it }
                 Field(notes, { notes = it }, t("Notes"), singleLine = false, minLines = 2)
                 if (contacted && b != null) {
-                    Select(t("Change status"), status, listOf("" to "—") + MERCHANT_STATUSES.map { it to t.label(it) }) { status = it }
+                    Select(t("Change status"), status, listOf("" to t.pick("دون تغيير", "Keep status")) + possible.map { it to t.label(it) }) { status = it }
                     if (changed) Field(comment, { comment = it }, t("Comment") + " *", singleLine = false, minLines = 2)
-                    if (status == "onboarded") Field(store, { store = it }, t("Store page URL") + " *", keyboard = KeyboardType.Uri, ltr = true)
+                    if (requiresStore) SiteStorePicker(b, store, { store = it }, editable = repo.isAdmin || !StoreChoice.Unchanged.hasStore(b))
                     if (status == "rejected") Field(reason, { reason = it }, t("Rejection reason") + " *", singleLine = false, minLines = 2)
                 }
             }
@@ -280,11 +332,16 @@ private fun OutcomeForm(id: String) {
                     put("id", id); put("outcome", outcome); put("notes", notes.trim())
                     if (contacted && status.isNotBlank()) put("status", status) else put("status", JsonNull)
                     if (changed) put("comment", comment.trim())
-                    if (status == "onboarded") put("store_url", store.trim())
-                    if (status == "rejected") put("rejection_reason", reason.trim())
+                    if (requiresStore) putStoreChoice(store)
+                    if (contacted && status == "rejected") put("rejection_reason", reason.trim())
                 }
-                run({ repo.command("resolve_appointment", payload) }) { toast(t("Saved successfully")); nav.back() }
-            }, Modifier.fillMaxWidth(), busy = act.busy, enabled = outcome.isNotBlank() && (!changed || comment.isNotBlank()))
+                run({ repo.command("resolve_appointment", payload) }) {
+                    outcome = ""; notes = ""
+                    toast(t("Saved successfully")); nav.back()
+                }
+            }, Modifier.fillMaxWidth(), busy = act.busy,
+                enabled = outcome.isNotBlank() && (!changed || comment.isNotBlank()) &&
+                    (!requiresStore || store.hasStore(b)) && (!contacted || status != "rejected" || reason.isNotBlank()))
         }
     }
 }

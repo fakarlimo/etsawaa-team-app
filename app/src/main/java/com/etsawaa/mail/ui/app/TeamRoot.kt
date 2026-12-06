@@ -150,7 +150,12 @@ fun TeamRoot(
                                 val bottom = if (isWide()) 0.dp else BottomBarSpace - 24.dp
                                 Box(Modifier.fillMaxSize().background(pal.surfaceCard).padding(bottom = bottom)) { mailContent() }
                             }
-                            else pageState.SaveableStateProvider(route.page.name + route.arg.orEmpty()) { PageHost(route, notifUnread) }
+                            else pageState.SaveableStateProvider(route.page.name + route.arg.orEmpty()) {
+                                val requiresSiteLink = com.etsawaa.mail.ui.staff.needsSiteLink(profile)
+                                if (requiresSiteLink && route.page !in setOf(Page.ACCOUNT, Page.PROFILE_SETTINGS)) {
+                                    com.etsawaa.mail.ui.staff.SiteLinkRequired()
+                                } else PageHost(route, notifUnread)
+                            }
                         }
                     }
                 }

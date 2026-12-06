@@ -146,21 +146,41 @@ fun AccountScreen() {
     val repo = LocalStaff.current
     val nav = LocalNav.current
     val extras = LocalAccountExtras.current
+    val me = profile()
+    val growth = staffGrowth(me?.str("id"))
     var section by rememberSaveable { mutableStateOf("menu") }
     when (section) {
         "personal" -> { PersonalDetails { section = "menu" }; return }
         "security" -> { SecurityPage { section = "menu" }; return }
         "preferences" -> { PreferencesPage { section = "menu" }; return }
+        "payout" -> { MyPayoutMethods { section = "menu" }; return }
     }
     PageFrame(t.pick("حسابي والإعدادات", "Account & settings"), onRefresh = { repo.refreshAll() }) {
         item {
+            AppCard(color = pal.hero) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Avatar(me?.str("id"), me?.str("full_name").orEmpty(), 46.dp, path = me?.strOrNull("avatar_path"))
+                    Column(Modifier.weight(1f)) {
+                        T(me?.str("full_name").orEmpty(), color = pal.heroText, size = 17.sp, weight = FontWeight.Bold)
+                        T(me?.str("email").orEmpty(), color = pal.heroMuted, size = 12.sp)
+                    }
+                }
+                growth?.let { GrowthBadges(it, onHero = true) }
+            }
+        }
+        item { SiteAccountCard(me) }
+        item {
             AppCard(padding = PaddingValues(vertical = 6.dp)) {
-                T(t.pick("حسابي", "My account"), Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), size = 12.sp, weight = FontWeight.Bold, color = pal.textMuted)
+                T(t.pick("حساب الموظفين (Hug)", "Hug account"), Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), size = 12.sp, weight = FontWeight.Bold, color = pal.textMuted)
                 ListRow(t("Personal details"), onClick = { section = "personal" }, leading = { Icon(AppIcons.User, null, Modifier.size(22.dp), tint = pal.brandActionText) })
                 Divider()
                 ListRow(t("Security"), subtitle = t.pick("كلمات المرور والتحقق بخطوتين", "Passwords and two-factor"), onClick = { section = "security" }, leading = { Icon(AppIcons.Shield, null, Modifier.size(22.dp), tint = pal.brandActionText) })
                 Divider()
                 ListRow(t("Preferences"), subtitle = t.pick("اللغة والمظهر والإشعارات", "Language, appearance and notifications"), onClick = { section = "preferences" }, leading = { Icon(AppIcons.Settings, null, Modifier.size(22.dp), tint = pal.brandActionText) })
+                if (LocalViewer.current.hasPay) {
+                    Divider()
+                    ListRow(t.pick("طرق استلام المال", "Payout methods"), onClick = { section = "payout" }, leading = { Icon(AppIcons.Wallet, null, Modifier.size(22.dp), tint = pal.brandActionText) })
+                }
                 Divider()
                 ListRow(t.pick("إعدادات البريد", "Mail settings"), subtitle = t.pick("الاسم الظاهر والتوقيع والرد التلقائي", "Display name, signature and auto-reply"), onClick = { extras.openMailSettings(); nav.tab(Page.MAIL) },
                     leading = { Icon(AppIcons.Mail, null, Modifier.size(22.dp), tint = pal.brandActionText) })
@@ -394,7 +414,7 @@ private fun PreferencesPage(onBack: () -> Unit) {
 
 /** Inner page with a back button that returns to the More menu (not the shell stack). */
 @Composable
-private fun BackScreen(title: String, onBack: () -> Unit, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+internal fun BackScreen(title: String, onBack: () -> Unit, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
     val nav = LocalNav.current
     val safeBack = { nav.request(onBack) }
     androidx.activity.compose.BackHandler(onBack = safeBack)

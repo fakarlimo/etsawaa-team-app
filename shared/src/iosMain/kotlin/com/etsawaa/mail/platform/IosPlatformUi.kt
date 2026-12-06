@@ -74,7 +74,7 @@ internal class IosPlatformUi(private val services: IosServices) : PlatformUi {
     override fun openUrl(url: String) { check(services.openUrl(url)) { "Unable to open link" } }
     override fun openSettings() = services.openSettings()
     override fun finish() = Unit
-    override fun copy(title: String, text: String, sensitive: Boolean) = services.copyText(text, sensitive)
+    override fun copy(title: String, text: String, sensitive: Boolean) = services.setClipboard(text, sensitive)
     override fun printHtml(html: String, jobName: String) = services.printHtml(html, jobName)
 
     override suspend fun readFile(handle: String, maxBytes: Int): PickedFile = withContext(Dispatchers.IO) {

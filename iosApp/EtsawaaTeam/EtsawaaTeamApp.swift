@@ -289,7 +289,7 @@ private final class NativeServices: NSObject, IosServices,
         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
     }
 
-    func copyText(text: String, sensitive: Bool) {
+    func setClipboard(text: String, sensitive: Bool) {
         if sensitive {
             UIPasteboard.general.setItems([[UTType.plainText.identifier: text]], options: [.localOnly: true, .expirationDate: Date(timeIntervalSinceNow: 120)])
         } else {

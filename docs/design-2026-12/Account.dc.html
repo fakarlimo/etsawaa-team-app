@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>حسابي والإعدادات — تطبيق فريق اتسوء</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&amp;family=Manrope:wght@500;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#b51d36;text-decoration:none}
+.num{font-family:Manrope,Cairo,sans-serif}
+.li{display:flex;align-items:center;gap:10px;padding:10px 14px;color:#20232c;font-size:14px;font-weight:700;border-top:1px solid #f0f1f4}
+.li small{color:#626875;font-weight:600;font-size:12px}
+.grp{font-size:12px;font-weight:800;color:#626875;margin:4px 4px 6px}
+</style>
+</helmet>
+<div dir="rtl" style="width: 390px; min-height: 1180px; box-sizing: border-box; background: #f5f6f8; font-family: Cairo, Manrope, sans-serif; color: #20232c; padding-bottom: 24px">
+
+<header style="padding: 10px 14px; display: flex; align-items: center; gap: 8px">
+<a href="More.dc.html" aria-label="رجوع" style="width: 36px; height: 36px; border-radius: 10px; background: #fff; border: 1px solid #e4e6eb; display: flex; align-items: center; justify-content: center; color: #20232c"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+<h1 style="margin: 0; font-size: 20px; font-weight: 800">حسابي والإعدادات</h1>
+</header>
+
+<main style="padding: 0 14px; display: flex; flex-direction: column; gap: 12px">
+<section style="background: #20232c; color: #fff; border-radius: 18px; padding: 14px; display: flex; align-items: center; gap: 12px">
+<span style="width: 56px; height: 56px; border-radius: 50%; background: #b51d36; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 18px">م م</span>
+<span style="flex: 1; min-width: 0"><b style="display: block; font-size: 17px">ميرنا ماجد</b><small style="color: #c9ccd6; font-size: 12px">أخصائية تجار · merna.maged@etsawaa.com</small>
+<span style="display: flex; align-items: center; gap: 6px; margin-top: 6px"><span style="background: linear-gradient(180deg,#f5c451,#d99a1e); color: #3a2a05; border-radius: 8px; padding: 1px 8px; font-size: 12px; font-weight: 800">المستوى <span class="num">3</span></span><span style="color:#f5c451;font-size:13px;font-weight:800">★★★★★ <span class="num">+2</span></span></span></span>
+</section>
+
+<section>
+<p class="grp">حساب إتسوق المرتبط</p>
+<div style="background: #fff; border: 1px solid #e4e6eb; border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 10px">
+<span style="width: 40px; height: 40px; border-radius: 12px; background: #eaf5ee; color: #216d50; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></span>
+<span style="flex: 1"><b style="display: block; font-size: 14px">جورج ماجد</b><small style="color: #626875; font-size: 12px">مرتبط منذ <span class="num">5 ديسمبر 2026</span></small></span>
+<span style="background: #eaf5ee; color: #216d50; border-radius: 8px; padding: 1px 8px; font-size: 11px; font-weight: 800">مرتبط</span>
+</div>
+<p style="margin: 0; font-size: 12px; color: #626875; line-height: 1.6">بهذا الربط تظهر المتاجر التي تضيفينها على إتسوق باسمك.</p>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<a href="#relink" style="height: 40px; border-radius: 12px; background: #20232c; color: #fff; font-size: 13px; font-weight: 800; display: flex; align-items: center; justify-content: center">ربط حساب آخر</a>
+<a href="#unlink" style="height: 40px; border-radius: 12px; border: 1px solid #f2b8c2; background: #fbeef0; color: #b32940; font-size: 13px; font-weight: 800; display: flex; align-items: center; justify-content: center">إلغاء الربط</a>
+</div>
+</div>
+</section>
+
+<section>
+<p class="grp">حساب الموظفين (Hug)</p>
+<div style="background: #fff; border: 1px solid #e4e6eb; border-radius: 16px; overflow: hidden">
+<a href="#personal" class="li" style="border-top: 0"><span style="flex:1">بياناتي الشخصية</span><small>الاسم، الصورة، الهاتف</small></a>
+<a href="#payout" class="li"><span style="flex:1">طرق استلام المال</span><small>محفظة · إنستاباي</small></a>
+<a href="#docs" class="li"><span style="flex:1">مستندات الهوية</span><small>مكتملة</small></a>
+<a href="#security" class="li"><span style="flex:1">الأمان والتحقق بخطوتين</span><small>مفعّل</small></a>
+<a href="#notif" class="li"><span style="flex:1">الإشعارات</span><small>العمل، البريد، المواعيد</small></a>
+</div>
+</section>
+
+<section>
+<p class="grp">حساب البريد</p>
+<div style="background: #fff; border: 1px solid #e4e6eb; border-radius: 16px; overflow: hidden">
+<a href="#sig" class="li" style="border-top: 0"><span style="flex:1">الاسم والتوقيع</span><small>ميرنا ماجد</small></a>
+<a href="#auto" class="li"><span style="flex:1">الرد التلقائي</span><small>متوقف</small></a>
+<a href="#mpass" class="li"><span style="flex:1">كلمة مرور البريد</span></a>
+</div>
+</section>
+
+<section>
+<p class="grp">التطبيق</p>
+<div style="background: #fff; border: 1px solid #e4e6eb; border-radius: 16px; overflow: hidden">
+<a href="#battery" class="li" style="border-top: 0"><span style="flex:1">وصول الإشعارات دائمًا</span><small style="color:#216d50;font-weight:800">يعمل</small></a>
+<a href="#upd" class="li"><span style="flex:1">تحديث التطبيق</span><small>أحدث إصدار</small></a>
+<a href="#out" class="li" style="color: #b32940"><span style="flex:1">تسجيل الخروج</span></a>
+</div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

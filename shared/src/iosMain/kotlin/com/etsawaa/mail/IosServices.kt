@@ -24,6 +24,10 @@ interface IosServices {
     fun removeNotifications(ids: List<String>)
     fun removeNotificationsWithPrefix(prefix: String)
     fun updateStatusBar(dark: Boolean, hero: Boolean)
+    /** True when the system tab bar should be used (iOS 26+: Liquid Glass). */
+    val nativeTabBar: Boolean
+    fun showTabs(keys: List<String>, labels: List<String>, active: String, mailBadge: Int)
+    fun hideTabs()
 }
 
 interface IosFilesReceiver {

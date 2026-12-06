@@ -64,6 +64,7 @@ import com.etsawaa.mail.ui.kit.SectionTitle
 import com.etsawaa.mail.ui.kit.StatTile
 import com.etsawaa.mail.ui.kit.StatusPill
 import com.etsawaa.mail.ui.kit.T
+import com.etsawaa.mail.ui.kit.SearchField
 import com.etsawaa.mail.ui.kit.pal
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonNull
@@ -273,7 +274,7 @@ fun PeopleScreen() {
     PageFrame(t("Employees"), t.pick("${list.size} موظف", "${list.size} people"), onRefresh = { repo.load("profiles"); repo.load("employees") }) {
         item { Btn(t("Create account"), { create=!create },kind=BtnKind.Outline) }
         if(create)item { CreateUserForm(false) { create=false } }
-        item { Field(q, { q = it }, t("Search")) }
+        item { SearchField(q, { q = it }, t("Search")) }
         item { ChipRow(listOf("active" to t("Active"), "inactive" to t("Inactive"), "all" to t("All")), show, { show = it }) }
         items(list.size) { i ->
             val p = list[i]

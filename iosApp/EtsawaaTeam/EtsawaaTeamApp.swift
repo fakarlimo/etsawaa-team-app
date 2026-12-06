@@ -25,7 +25,8 @@ private struct ComposeHost: UIViewControllerRepresentable {
     let services: NativeServices
 
     func makeUIViewController(context: Context) -> UIViewController {
-        let host = StatusController(content: runtime.mainViewController(), onBack: runtime.swipeBack)
+        let host = StatusController(content: runtime.mainViewController(), onBack: runtime.swipeBack,
+                                    onSelectTab: { key in runtime.selectTab(key: key) })
         services.host = host
         return host
     }
@@ -33,15 +34,75 @@ private struct ComposeHost: UIViewControllerRepresentable {
     func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
 }
 
-private final class StatusController: UIViewController {
+private final class StatusController: UIViewController, UITabBarDelegate {
     private let content: UIViewController
     private let onBack: () -> Void
+    private let onSelectTab: (String) -> Void
     var lightStatusBar = true
+    /// iOS 26+ only: Apple's tab bar (Liquid Glass). Older iPhones keep the app's own bar.
+    private var tabBar: UITabBar?
+    private var tabKeys: [String] = []
 
-    init(content: UIViewController, onBack: @escaping () -> Void) {
+    init(content: UIViewController, onBack: @escaping () -> Void, onSelectTab: @escaping (String) -> Void) {
         self.content = content
         self.onBack = onBack
+        self.onSelectTab = onSelectTab
         super.init(nibName: nil, bundle: nil)
+    }
+
+    private static func symbol(_ key: String, selected: Bool) -> UIImage? {
+        let name: String
+        switch key {
+        case "HOME": name = selected ? "house.fill" : "house"
+        case "MERCHANTS": name = selected ? "storefront.fill" : "storefront"
+        case "WORKSPACE": name = selected ? "person.3.fill" : "person.3"
+        case "CALENDAR": name = selected ? "calendar.circle.fill" : "calendar"
+        case "MAIL": name = selected ? "envelope.fill" : "envelope"
+        default: name = "line.3.horizontal"
+        }
+        return UIImage(systemName: name)
+    }
+
+    func showTabs(keys: [String], labels: [String], active: String, mailBadge: Int) {
+        let bar: UITabBar
+        if let existing = tabBar {
+            bar = existing
+        } else {
+            bar = UITabBar()
+            bar.delegate = self
+            bar.translatesAutoresizingMaskIntoConstraints = false
+            bar.tintColor = UIColor(red: 0.71, green: 0.11, blue: 0.21, alpha: 1)
+            view.addSubview(bar)
+            NSLayoutConstraint.activate([
+                bar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+                bar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+                bar.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+            ])
+            tabBar = bar
+        }
+        if keys != tabKeys || bar.items?.map({ $0.title ?? "" }) != labels {
+            tabKeys = keys
+            bar.items = zip(keys, labels).enumerated().map { index, pair in
+                let item = UITabBarItem(title: pair.1, image: Self.symbol(pair.0, selected: false), selectedImage: Self.symbol(pair.0, selected: true))
+                item.tag = index
+                return item
+            }
+        }
+        if let index = keys.firstIndex(of: active), let items = bar.items, index < items.count {
+            if bar.selectedItem !== items[index] { bar.selectedItem = items[index] }
+        }
+        if let mail = keys.firstIndex(of: "MAIL"), let items = bar.items, mail < items.count {
+            items[mail].badgeValue = mailBadge > 0 ? (mailBadge > 99 ? "99+" : String(mailBadge)) : nil
+        }
+        bar.isHidden = false
+        view.bringSubviewToFront(bar)
+    }
+
+    func hideTabs() { tabBar?.isHidden = true }
+
+    func tabBar(_ tabBar: UITabBar, didSelect item: UITabBarItem) {
+        guard item.tag >= 0, item.tag < tabKeys.count else { return }
+        onSelectTab(tabKeys[item.tag])
     }
 
     @available(*, unavailable)
@@ -171,6 +232,20 @@ private final class NativeServices: NSObject, IosServices,
         var viewController: UIViewController? = host
         while let next = viewController?.presentedViewController, !next.isBeingDismissed { viewController = next }
         return viewController
+    }
+
+    /// The system (Liquid Glass) tab bar is used on iOS 26 and later only; older iPhones keep the app's own bar.
+    var nativeTabBar: Bool {
+        if #available(iOS 26.0, *) { return true }
+        return false
+    }
+
+    func showTabs(keys: [String], labels: [String], active: String, mailBadge: Int32) {
+        DispatchQueue.main.async { self.host?.showTabs(keys: keys, labels: labels, active: active, mailBadge: Int(mailBadge)) }
+    }
+
+    func hideTabs() {
+        DispatchQueue.main.async { self.host?.hideTabs() }
     }
 
     func updateStatusBar(dark: Bool, hero: Bool) {

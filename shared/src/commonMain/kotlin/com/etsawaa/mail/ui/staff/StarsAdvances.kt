@@ -56,6 +56,7 @@ import com.etsawaa.mail.ui.kit.Notice
 import com.etsawaa.mail.ui.kit.Pill
 import com.etsawaa.mail.ui.kit.StatTile
 import com.etsawaa.mail.ui.kit.T
+import com.etsawaa.mail.ui.kit.SearchField
 import com.etsawaa.mail.ui.kit.pal
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -103,7 +104,7 @@ fun StarsAdminScreen() {
             }
         }
         item { Notice(t.pick("اختر أي خانة لإضافة نجوم أو خصمها، بما في ذلك الأيام السابقة من الدورة.", "Select any cell to add or deduct stars, including earlier days of the cycle.")) }
-        item { Field(search, { search = it }, t.pick("ابحث بالاسم", "Search by name")) }
+        item { SearchField(search, { search = it }, t.pick("ابحث بالاسم", "Search by name")) }
         action.error?.let { item { ErrorBanner(t.error(it)) } }
         when {
             failed != null -> item { ErrorBanner(t.error(failed), onRetry = { reload++ }, retryLabel = t("Retry")) }

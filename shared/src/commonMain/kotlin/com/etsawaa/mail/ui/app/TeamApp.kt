@@ -1,5 +1,7 @@
 package com.etsawaa.mail.ui.app
 
+import androidx.compose.foundation.layout.fillMaxSize
+
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -46,6 +48,7 @@ fun TeamApp(
             val inbox = uiState.mailboxes.firstOrNull { it.role == "inbox" }
             val updateNotes = uiState.availableUpdate?.let { if (uiState.prefs.language == AppLang.AR) it.changelogAr else it.changelogEn }
             LaunchedEffect(uiState.prefs.isSignedIn) { viewModel.checkUpdatesSilently() }
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
             com.etsawaa.mail.ui.app.TeamRoot(
                 staffVm = staffViewModel,
                 arabic = uiState.prefs.language == AppLang.AR,
@@ -81,6 +84,8 @@ fun TeamApp(
                     onStaffSignOut = staffViewModel::signOut,
                 ),
             )
+            KeyboardDoneBar(uiState.prefs.language == AppLang.AR, androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
+            }
         }
     }
 }

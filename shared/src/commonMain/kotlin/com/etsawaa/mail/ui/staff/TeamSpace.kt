@@ -51,6 +51,7 @@ import com.etsawaa.mail.ui.kit.ListRow
 import com.etsawaa.mail.ui.kit.Loading
 import com.etsawaa.mail.ui.kit.SectionTitle
 import com.etsawaa.mail.ui.kit.T
+import com.etsawaa.mail.ui.kit.SearchField
 import com.etsawaa.mail.ui.kit.pal
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -123,7 +124,7 @@ internal fun TeamSpace() {
             T(t.pick("لديك $unseen صورة جديدة", "$unseen new photos"), size = 12.sp, color = pal.statusInfo)
         }
         item {
-            Field(q, { q = it; limit = 12 }, t.pick("ابحث عن مناسبة", "Find an event"))
+            SearchField(q, { q = it; limit = 12 }, t.pick("ابحث عن مناسبة", "Find an event"))
         }
         item {
             ChipRow(listOf("all" to t("All"), "mine" to t.pick("صوري", "My photos")), if (mine) "mine" else "all", { mine = it == "mine"; limit = 12 })
@@ -161,7 +162,7 @@ internal fun TeamPeople() {
     val people = staffDocument("team_directory", buildJsonObject { put("p_search", query.trim()) }, reload)
     val shown = people?.getOrNull().objects()
     PageFrame(t.pick("الزملاء", "Colleagues"), onRefresh = { reload++ }) {
-        item { Field(query, { query = it }, t("Search")) }
+        item { SearchField(query, { query = it }, t("Search")) }
         loadFeedback(people) { reload++ }
         if (people?.isSuccess == true && shown.isEmpty()) item { EmptyState(t.pick("لا يوجد زملاء مطابقون", "No matching colleagues"), icon = AppIcons.Users) }
         shown.forEach { person -> item(key = person.str("id")) {

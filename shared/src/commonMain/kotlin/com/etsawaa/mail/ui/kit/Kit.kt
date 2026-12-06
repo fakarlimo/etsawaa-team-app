@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -118,9 +120,11 @@ fun AppCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(16.dp)
+    val lifted = !pal.isDark && color != pal.hero
     Column(
         modifier
             .fillMaxWidth()
+            .then(if (lifted) Modifier.shadow(2.dp, shape, ambientColor = Color(0x14000000), spotColor = Color(0x1A000000)) else Modifier)
             .clip(shape)
             .background(color)
             .then(if (color == pal.hero) Modifier else Modifier.border(1.dp, pal.borderSubtle, shape))
@@ -152,7 +156,7 @@ fun Btn(
     icon: ImageVector? = null,
     enabled: Boolean = true,
     busy: Boolean = false,
-    height: Dp = 52.dp,
+    height: Dp = 48.dp,
 ) {
     val (bg, fg, border) = when (kind) {
         BtnKind.Primary -> Triple(pal.brandAction, Color.White, null)
@@ -216,18 +220,63 @@ fun Pill(text: String, bg: Color, fg: Color, modifier: Modifier = Modifier) {
     T(text, modifier.clip(RoundedCornerShape(999.dp)).background(bg).padding(horizontal = 10.dp, vertical = 2.dp), size = 11.sp, weight = FontWeight.Bold, color = fg, maxLines = 1)
 }
 
-/** Status chip coloured by the portal status code. */
+/** The website's status colours (portal styles.css `.badge-*` / `.summary-stat.stat-*`): solid fill, white text (dark text on yellow). */
+object StatusColors {
+    val green = Color(0xFF15803D); val amber = Color(0xFFF5B301); val amberText = Color(0xFF3B2A00)
+    val red = Color(0xFFC81E1E); val blue = Color(0xFF1D4ED8); val purple = Color(0xFF6D28D9); val orange = Color(0xFFEA580C)
+}
+
+/** Background and text colour for a status, or null for statuses the website shows neutral. */
+fun statusTone(status: String): Pair<Color, Color>? = when (status) {
+    "lead" -> StatusColors.purple to Color.White
+    "on_hold" -> StatusColors.orange to Color.White
+    "onboarded", "approved", "paid", "present", "paid_leave", "accepted", "best_offer", "resolved", "bonus", "active" -> StatusColors.green to Color.White
+    "awaiting_response", "pending", "under_review" -> StatusColors.amber to StatusColors.amberText
+    "rejected", "absent", "unpaid_leave", "cancelled", "penalty", "unpaid", "overdue" -> StatusColors.red to Color.White
+    "initial_approval", "scheduled" -> StatusColors.blue to Color.White
+    else -> null
+}
+
+/** Status chip coloured exactly like the website. */
 @Composable
 fun StatusPill(status: String, text: String, modifier: Modifier = Modifier) {
-    val p = pal
-    val (bg, fg) = when (status) {
-        "onboarded", "approved", "paid", "present", "active", "accepted", "resolved", "best_offer" -> p.statusSuccessSoft to p.statusSuccess
-        "rejected", "absent", "overdue", "cancelled", "inactive" -> p.statusDangerSoft to p.statusDanger
-        "awaiting_response", "pending", "under_review", "draft", "unpaid", "on_hold", "scheduled" -> p.statusWarningSoft to p.statusWarning
-        "initial_approval", "paid_leave", "unpaid_leave" -> p.statusInfoSoft to p.statusInfo
-        else -> p.surfaceElevated to p.textMuted
-    }
+    val (bg, fg) = statusTone(status) ?: (pal.surfaceElevated to pal.textMuted)
     Pill(text, bg, fg, modifier)
+}
+
+/** Search box: rounded, magnifier, clear button; the keyboard's search key closes the keyboard. */
+@Composable
+fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 46.dp).clip(shape).background(pal.surfaceCard)
+            .border(if (focused) 1.5.dp else 1.dp, if (focused) pal.brandAction else pal.borderSubtle, shape)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(AppIcons.Search, null, Modifier.size(18.dp), tint = pal.textMuted)
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            if (value.isEmpty()) T(placeholder, size = 14.sp, color = pal.textMuted, maxLines = 1)
+            androidx.compose.foundation.text.BasicTextField(
+                value = value,
+                onValueChange = onChange,
+                singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(fontFamily = CairoFontFamily, fontSize = 14.sp, color = pal.textPrimary, textDirection = androidx.compose.ui.text.style.TextDirection.Content),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(pal.brandAction),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp).semantics { contentDescription = placeholder }
+                    .onFocusChanged { focused = it.isFocused },
+            )
+        }
+        if (value.isNotEmpty()) Box(
+            Modifier.size(28.dp).clip(CircleShape).background(pal.surfaceElevated).clickable { onChange("") },
+            contentAlignment = Alignment.Center,
+        ) { Icon(AppIcons.Close, null, Modifier.size(14.dp), tint = pal.textMuted) }
+    }
 }
 
 @Composable
@@ -249,8 +298,9 @@ fun Field(
     eyeLabels: Pair<String, String> = "Show password" to "Hide password",
 ) {
     var visible by remember { mutableStateOf(false) }
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        T(label, size = 13.sp, weight = FontWeight.Bold, color = pal.textBody)
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        T(label, size = 12.5.sp, weight = FontWeight.SemiBold, color = pal.textBody)
         OutlinedTextField(
             value = value,
             onValueChange = onChange,
@@ -259,7 +309,7 @@ fun Field(
             singleLine = singleLine,
             minLines = minLines,
             isError = error != null,
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(14.dp),
             textStyle = androidx.compose.ui.text.TextStyle(
                 fontFamily = CairoFontFamily,
                 fontSize = 15.sp,
@@ -268,7 +318,10 @@ fun Field(
             ),
             visualTransformation = if (password && !visible) PasswordVisualTransformation() else VisualTransformation.None,
             keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else keyboard, imeAction = imeAction),
-            keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }, onGo = { onDone?.invoke() }),
+            keyboardActions = KeyboardActions(
+                onDone = { if (onDone != null) onDone() else focus.clearFocus() },
+                onGo = { if (onDone != null) onDone() else focus.clearFocus() },
+            ),
             trailingIcon = if (password) {
                 {
                     IconButton(onClick = { visible = !visible }) {
@@ -278,7 +331,7 @@ fun Field(
             } else null,
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = pal.brandAction,
-                unfocusedBorderColor = pal.borderStrong,
+                unfocusedBorderColor = pal.borderSubtle,
                 focusedContainerColor = pal.surfaceCard,
                 unfocusedContainerColor = pal.surfaceCard,
                 disabledContainerColor = pal.surfaceElevated,
@@ -404,9 +457,9 @@ fun ChipRow(options: List<Pair<String, String>>, selected: String, onSelect: (St
                 color = if (on) (if (pal.isDark) pal.textPrimary else pal.hero) else pal.surfaceCard,
                 contentColor = if (on) (if (pal.isDark) pal.surfaceBackground else Color.White) else pal.textPrimary,
                 border = if (on) null else BorderStroke(1.dp, pal.borderSubtle),
-                modifier = Modifier.heightIn(min = 48.dp).semantics { this.selected = on },
+                modifier = Modifier.heightIn(min = 40.dp).semantics { this.selected = on },
             ) {
-                Box(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.padding(horizontal = 14.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {
                     Text(text, fontFamily = CairoFontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
                 }
             }
@@ -468,5 +521,24 @@ fun FullScreenMessage(title: String, body: String, icon: ImageVector = AppIcons.
     Box(Modifier.fillMaxSize().background(pal.surfaceBackground), contentAlignment = Alignment.Center) {
         Box(Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.statusBars).padding(16.dp)) { com.etsawaa.mail.ui.app.ThemeLangButtons() }
         EmptyState(title, body, icon, action, onAction)
+    }
+}
+
+/** Status count card coloured like the website's summary cards; the selected one gets a ring. */
+@Composable
+fun StatusCountCard(status: String, count: String, label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) {
+    val (bg, fg) = statusTone(status) ?: (pal.surfaceCard to pal.textPrimary)
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        modifier.widthIn(min = 84.dp, max = 140.dp).clip(shape).background(bg)
+            .border(if (selected) 2.5.dp else if (statusTone(status) == null) 1.dp else 0.dp, if (selected) pal.textPrimary else pal.borderSubtle, shape)
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(1.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            T(count, size = 18.sp, weight = FontWeight.Bold, color = fg, maxLines = 1)
+            trailing?.invoke()
+        }
+        T(label, size = 11.sp, weight = FontWeight.SemiBold, color = fg.copy(alpha = 0.92f), maxLines = 1)
     }
 }

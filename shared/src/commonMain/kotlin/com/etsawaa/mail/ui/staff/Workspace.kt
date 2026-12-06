@@ -64,6 +64,7 @@ import com.etsawaa.mail.ui.kit.Pill
 import com.etsawaa.mail.ui.kit.SectionTitle
 import com.etsawaa.mail.ui.kit.StatusPill
 import com.etsawaa.mail.ui.kit.T
+import com.etsawaa.mail.ui.kit.SearchField
 import com.etsawaa.mail.ui.kit.pal
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -350,13 +351,9 @@ private fun WorkspaceMain(initialKind: String) {
                 statuses.forEach { s ->
                     val rule = rules.firstOrNull { it.str("kind") == kind && it.str("status") == s }
                     val visible = rule?.str("visible") != "false" || rule.strings("employee_ids").isNotEmpty()
-                    AppCard(Modifier.widthIn(min = 84.dp, max = 140.dp), color = if (status == s) pal.brandSoft else pal.surfaceCard,
-                        padding = PaddingValues(8.dp), onClick = { status = if (status == s) "" else s; filterId = "" }) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            T(number(base.count { it.str("status") == s }, ar), size = 18.sp, weight = FontWeight.Bold)
-                            Icon(if (visible) AppIcons.Eye else AppIcons.EyeOff, null, Modifier.size(13.dp), tint = pal.textMuted)
-                        }
-                        T(t.label(s), size = 11.sp, color = pal.textMuted, maxLines = 1)
+                    com.etsawaa.mail.ui.kit.StatusCountCard(s, number(base.count { it.str("status") == s }, ar), t.label(s), status == s,
+                        { status = if (status == s) "" else s; filterId = "" }) {
+                        Icon(if (visible) AppIcons.Eye else AppIcons.EyeOff, null, Modifier.size(13.dp), tint = (com.etsawaa.mail.ui.kit.statusTone(s)?.second ?: pal.textMuted))
                     }
                 }
                 filters.filter { it.str("kind") == kind && it.str("active") != "false" }.sortedBy { it.num("position") }.forEach { f ->
@@ -375,7 +372,7 @@ private fun WorkspaceMain(initialKind: String) {
                 }
             }
         }
-        item { Field(q, { q = it }, t("Search")) }
+        item { SearchField(q, { q = it }, t("Search")) }
         item {
             ChipRow(listOf("active" to t.pick("النشطة", "Active"), "archived" to t("Archived"), "all" to t.pick("كل السجلات", "All records")), archive, { archive = it; selection.clear() })
         }
@@ -554,7 +551,7 @@ private fun EmployeeBoard(employeeId: String) {
             "add" -> {
                 val all = allMerchants.filter { it.str("kind") == "merchant" && !it.bool("archived") && merchantEmployee(it) != employeeId &&
                     (q.isBlank() || it.str("name").contains(q.trim(), true)) }.sortedBy { it.str("name") }
-                item { Field(q, { q = it }, t("Search")) }
+                item { SearchField(q, { q = it }, t("Search")) }
                 item {
                     Btn(t.pick("عرض ${number(picked.size, ar)} لـ $name", "Show ${picked.size} to $name"), {
                         val statuses = rowsSnapshot(repo, picked).map { it.str("status") }.distinct().filter { !visibility.statusVisible(it) }
@@ -901,7 +898,7 @@ private fun FilterEditor(arg: String) {
                 val pendingHidden = records.count { it.str("id") in picked && !it.bool("hidden") }
                 if (pendingHidden > 0) item { Notice(t.pick("سيُخفى ${number(pendingHidden, ar)} تاجرًا عن الموظفين. تبقى الملكية كما هي.", "$pendingHidden merchants will be hidden from employees. Ownership stays the same."), warning = true, icon = AppIcons.EyeOff) }
                 if (picking) {
-                    item { Field(q, { q = it }, t("Search")) }
+                    item { SearchField(q, { q = it }, t("Search")) }
                     val list = records.filter { q.isBlank() || it.str("name").contains(q.trim(), true) }.sortedBy { it.str("name") }
                     items(list.size, key = { "p-" + list[it].str("id") }) { i ->
                         val b = list[i]; val id = b.str("id")

@@ -60,6 +60,7 @@ import com.etsawaa.mail.ui.kit.Notice
 import com.etsawaa.mail.ui.kit.Pill
 import com.etsawaa.mail.ui.kit.SectionTitle
 import com.etsawaa.mail.ui.kit.T
+import com.etsawaa.mail.ui.kit.SearchField
 import com.etsawaa.mail.ui.kit.pal
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -93,7 +94,7 @@ fun MoreScreen() {
                 }
             }
         }
-        item { Field(query, { query = it }, t.pick("ابحث عن صفحة", "Find a page")) }
+        item { SearchField(query, { query = it }, t.pick("ابحث عن صفحة", "Find a page")) }
         if (destinations.isEmpty()) item {
             com.etsawaa.mail.ui.kit.EmptyState(t.pick("لا توجد صفحات مطابقة", "No matching pages"), icon = AppIcons.Search)
         }

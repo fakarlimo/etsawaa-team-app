@@ -27,6 +27,7 @@ kotlin {
             implementation(compose.runtime)
             implementation(compose.foundation)
             implementation(libs.ksoup)
+            implementation(libs.haze)
             implementation(compose.material3)
             implementation(compose.components.resources)
             implementation(libs.jetbrains.lifecycle.runtime.compose)

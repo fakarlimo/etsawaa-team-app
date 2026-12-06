@@ -64,6 +64,12 @@ jobs:
               raise SystemExit("ETSAWAA_STAFF_KEY is required to package staff sign-in")
           with path.open("wb") as stream:
               plistlib.dump(metadata, stream, fmt=plistlib.FMT_BINARY)
+          # App name follows the phone language: Arabic phones show «إتسوء», others "Etsawaa".
+          for lang, name in (("ar", "إتسوء"), ("en", "Etsawaa")):
+              folder = path.parent / f"{lang}.lproj"
+              folder.mkdir(exist_ok=True)
+              with (folder / "InfoPlist.strings").open("wb") as stream:
+                  plistlib.dump({"CFBundleDisplayName": name, "CFBundleName": name}, stream, fmt=plistlib.FMT_BINARY)
           PY
           cd build/ipa
           zip -qry "../etsawaa-team-$version.ipa" Payload

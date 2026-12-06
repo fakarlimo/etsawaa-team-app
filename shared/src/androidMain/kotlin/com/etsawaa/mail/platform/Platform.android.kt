@@ -22,3 +22,5 @@ internal actual fun formatMegabytes(value: Double): String = String.format(Local
 internal actual fun formatNumber(value: Number, arabic: Boolean, fractionDigits: Int): String =
     java.text.NumberFormat.getNumberInstance(if (arabic) Locale.forLanguageTag("ar-EG-u-nu-latn") else Locale.ENGLISH)
         .apply { maximumFractionDigits = fractionDigits; minimumFractionDigits = 0 }.format(value)
+
+internal actual val isIosPlatform: Boolean = false

@@ -79,6 +79,14 @@ class IosApp(
     private val staffClient = StaffClient(staffSession, staffUrl, staffKey)
     private val staffCheck = Mutex()
     private val platformUi = IosPlatformUi(services)
+    private val nativeTabs: com.etsawaa.mail.ui.app.NativeTabs? = if (!services.nativeTabBar) null else object : com.etsawaa.mail.ui.app.NativeTabs {
+        override var onSelect: ((String) -> Unit)? = null
+        override fun show(keys: List<String>, labels: List<String>, active: String, mailBadge: Int) = services.showTabs(keys, labels, active, mailBadge)
+        override fun hide() = services.hideTabs()
+    }
+
+    /** Called by the native tab bar when the user taps a tab. */
+    fun selectTab(key: String) { nativeTabs?.onSelect?.invoke(key) }
     private val models = MutableStateFlow<Models?>(null)
     private var pending: Triple<String, String, String>? = null
 
@@ -144,7 +152,7 @@ class IosApp(
                     }
                 }
             }
-            CompositionLocalProvider(LocalIosServices provides services, LocalIosBack provides back) {
+            CompositionLocalProvider(LocalIosServices provides services, LocalIosBack provides back, com.etsawaa.mail.ui.app.LocalNativeTabs provides nativeTabs) {
                 TeamApp(app.mailVm, app.staffVm, staffDevice, info, onStatusBarHero = { services.updateStatusBar(dark, it) })
             }
         }

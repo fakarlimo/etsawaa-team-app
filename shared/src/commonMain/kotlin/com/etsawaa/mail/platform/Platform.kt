@@ -25,3 +25,6 @@ internal fun LocalDate.withDayOfMonth(day: Int) = LocalDate(year, monthNumber, d
 
 internal fun clockText(hour: Int, minute: Int): String =
     "${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}"
+
+/** True on iPhone/iPad: glass bars and the keyboard Done bar are iOS-only. */
+internal expect val isIosPlatform: Boolean

@@ -74,6 +74,7 @@ import com.etsawaa.mail.ui.kit.RoundIcon
 import com.etsawaa.mail.ui.kit.SectionTitle
 import com.etsawaa.mail.ui.kit.StatusPill
 import com.etsawaa.mail.ui.kit.T
+import com.etsawaa.mail.ui.kit.SearchField
 import com.etsawaa.mail.ui.kit.pal
 import com.etsawaa.mail.ui.theme.CairoFontFamily
 import kotlinx.serialization.json.JsonArray
@@ -149,7 +150,7 @@ fun BusinessListScreen(kind: String, initialFilter: String? = null) {
         actions = { if (kind != "merchant") RoundIcon(AppIcons.Chart, t("Compare"), { nav.open(Page.COMPARE, kind) }) },
         floating = { m -> Btn(t(if (kind == "merchant") "Add merchant" else if (kind == "shipping") "Add company" else "Add supplier"), { nav.open(Page.MERCHANT, "new:$kind") }, m, icon = AppIcons.Plus) },
     ) {
-        item { Field(q, { q = it }, t("Search")) }
+        item { SearchField(q, { q = it }, t("Search")) }
         if (kind == "merchant" && !admin && visibilityReady) item {
             DailyListCard(base, employee, date, openList = { todayOnly = !todayOnly })
         }
@@ -157,11 +158,7 @@ fun BusinessListScreen(kind: String, initialFilter: String? = null) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 statuses.forEach { s ->
                     val n = base.count { it.str("status") == s }
-                    AppCard(Modifier.widthIn(min = 84.dp, max = 132.dp), color = if (status == s) pal.brandSoft else pal.surfaceCard,
-                        padding = PaddingValues(8.dp), onClick = { status = if (status == s) "all" else s; custom = "" }) {
-                        T(number(n, ar), size = 18.sp, weight = FontWeight.Bold)
-                        T(t.label(s), size = 11.sp, color = pal.textMuted, maxLines = 1)
-                    }
+                    com.etsawaa.mail.ui.kit.StatusCountCard(s, number(n, ar), t.label(s), status == s, { status = if (status == s) "all" else s; custom = "" })
                 }
                 val teal = if (pal.isDark) androidx.compose.ui.graphics.Color(0xFF8BDCD2) else androidx.compose.ui.graphics.Color(0xFF0F766E)
                 val tealSoft = if (pal.isDark) androidx.compose.ui.graphics.Color(0xFF213C39) else androidx.compose.ui.graphics.Color(0xFFE4F4F0)

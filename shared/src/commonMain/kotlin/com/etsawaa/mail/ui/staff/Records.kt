@@ -31,6 +31,7 @@ import com.etsawaa.mail.ui.kit.ListRow
 import com.etsawaa.mail.ui.kit.Loading
 import com.etsawaa.mail.ui.kit.StatusPill
 import com.etsawaa.mail.ui.kit.T
+import com.etsawaa.mail.ui.kit.SearchField
 import com.etsawaa.mail.ui.kit.pal
 import com.etsawaa.mail.staff.error
 import kotlinx.serialization.json.JsonObject
@@ -86,7 +87,7 @@ fun RecordsScreen(spec: RecordSpec, actions: @Composable () -> Unit = {}, header
     }
     PageFrame(spec.title, t.pick("${shown.size} سجل", "${shown.size} records"), onRefresh = { repo.load(spec.table) }, actions = actions) {
         header?.invoke(this)
-        item { Field(q, { q = it }, t("Search")) }
+        item { SearchField(q, { q = it }, t("Search")) }
         if (statuses.size > 1) item { ChipRow(listOf("all" to t("All")) + statuses.map { it to t.label(it) }, status, { status = it }) }
         state.error?.let { e -> item { ErrorBanner(t.error(e), onRetry = { repo.ensure(spec.table, force = true) }, retryLabel = t("Retry")) } }
         if (state.loading && state.rows.isEmpty()) item { Loading() }

@@ -3,6 +3,16 @@ param(
     [string]$SigningDirectory = 'H:\Android\signing\etsawaa-mail-firebase'
 )
 $ErrorActionPreference = 'Stop'
+# The Hug publishable key (public, ships in the website bundle) is read from the portal's local env file, never printed.
+if (-not $env:ETSAWAA_STAFF_KEY) {
+    $staffEnv = Join-Path $PSScriptRoot '..\..\etsawaa employ new\.env.local'
+    if (Test-Path -LiteralPath $staffEnv) {
+        $line = Get-Content -LiteralPath $staffEnv | Where-Object { $_ -match '^VITE_SUPABASE_PUBLISHABLE_KEY=' } | Select-Object -First 1
+        if ($line) { $env:ETSAWAA_STAFF_KEY = $line.Split('=', 2)[1].Trim().Trim('"') }
+    }
+}
+if (-not $env:ETSAWAA_STAFF_KEY) { throw 'ETSAWAA_STAFF_KEY is required (Hug sign-in)' }
+if (-not $env:ETSAWAA_STAFF_URL) { $env:ETSAWAA_STAFF_URL = 'https://hug-api.etsawaa.com' }
 $env:ANDROID_HOME = 'H:\Android\sdk'
 $env:GRADLE_USER_HOME = Join-Path $env:USERPROFILE '.gradle'
 $env:JAVA_HOME = @('C:\Program Files\Eclipse Adoptium\jdk-21.0.13.9-hotspot', 'H:\Android\jdk-21') | Where-Object { Test-Path (Join-Path $_ 'bin\java.exe') } | Select-Object -First 1

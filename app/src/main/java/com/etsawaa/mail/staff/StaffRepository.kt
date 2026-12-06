@@ -207,7 +207,7 @@ class StaffRepository(private val context: Context) {
         val epoch = generation
         val result = client.serverCommand(action, payload)
         if (epoch != generation) throw kotlinx.coroutines.CancellationException()
-        if (action !in setOf("mfa_status", "health", "messaging_status")) refreshAllAsync()
+        if (action !in setOf("mfa_status", "health", "messaging_status", "site_store_search")) refreshAllAsync()
         return result
     }
 

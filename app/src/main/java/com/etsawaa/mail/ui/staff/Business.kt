@@ -324,9 +324,9 @@ private fun BusinessDetail(id: String, openingThread: String?) {
                     RoundIcon(AppIcons.Image, t("Photos"), { nav.request { tab = "photos" } })
                     RoundIcon(AppIcons.Calendar, t("Book appointment"), { nav.open(Page.CALENDAR, "new:$id") })
                 }
-                b.strOrNull("store_url")?.let { url -> Btn(t("Store page"), { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }, Modifier.fillMaxWidth(), kind = BtnKind.Soft, icon = AppIcons.Link, height = 44.dp) }
             }
         }
+        if (StoreChoice.Unchanged.hasStore(b)) item { LinkedStoreCard(b) }
         item {
             ChipRow(listOf(
                 "overview" to t("Overview"), "numbers" to t.pick("الأرقام", "Numbers"), "comments" to "${t("Comments")} ${comments.size}", "appointments" to "${t("Appointments")} ${appts.size}",
@@ -422,7 +422,7 @@ private fun StatusChangeCard(business: JsonObject, admin: Boolean, discussion: @
     val choices = selectableStatuses(kind, admin, initial)
     var status by rememberSaveable(id, initial) { mutableStateOf(initial) }
     var comment by rememberSaveable(id) { mutableStateOf("") }
-    var store by rememberSaveable(id) { mutableStateOf(business.str("store_url")) }
+    var store by remember(id) { mutableStateOf<StoreChoice>(StoreChoice.Unchanged) }
     var reason by rememberSaveable(id) { mutableStateOf(business.str("rejection_reason")) }
     val (action, run) = rememberAction()
     val changed = status != initial
@@ -430,7 +430,7 @@ private fun StatusChangeCard(business: JsonObject, admin: Boolean, discussion: @
     com.etsawaa.mail.ui.app.ProtectUnsavedChanges(changed || comment.isNotBlank(), action.busy) {
         status = initial
         comment = ""
-        store = business.str("store_url")
+        store = StoreChoice.Unchanged
         reason = business.str("rejection_reason")
     }
     AppCard {
@@ -441,7 +441,7 @@ private fun StatusChangeCard(business: JsonObject, admin: Boolean, discussion: @
         Select(t("Status"), status, choices.map { it to t.label(it) }) { status = it }
         if (changed) {
             Field(comment, { comment = it }, t("Comment") + " *", singleLine = false, minLines = 2)
-            if (needsStore) Field(store, { store = it }, t("Store page URL") + " *", keyboard = KeyboardType.Uri, ltr = true)
+            if (needsStore) SiteStorePicker(business, store, { store = it }, editable = admin || !StoreChoice.Unchanged.hasStore(business))
             if (status == "rejected") Field(reason, { reason = it }, t("Rejection reason") + " *")
             action.error?.let { ErrorBanner(t.error(it)) }
             Btn(t("Save"), {
@@ -454,13 +454,13 @@ private fun StatusChangeCard(business: JsonObject, admin: Boolean, discussion: @
                         put("comment", comment.trim())
                         business["version"]?.let { put("version", it) }
                         put("added_on", business.str("added_on"))
-                        if (needsStore) put("store_url", store.trim())
+                        if (needsStore) putStoreChoice(store)
                         if (status == "rejected") put("rejection_reason", reason.trim())
                     })
                     repo.load("business_records")
                 }) { comment = ""; toast(t("Saved successfully")) }
             }, Modifier.fillMaxWidth(), busy = action.busy,
-                enabled = status in choices && comment.isNotBlank() && (!needsStore || store.isNotBlank()) && (status != "rejected" || reason.isNotBlank()))
+                enabled = status in choices && comment.isNotBlank() && (!needsStore || store.hasStore(business)) && (status != "rejected" || reason.isNotBlank()))
         }
     }
 }
@@ -571,7 +571,6 @@ private fun BusinessForm(record: JsonObject?, kind: String) {
             put("address", record?.str("address").orEmpty())
             put("status", record?.strOrNull("status") ?: if (kind == "merchant") "lead" else "on_hold")
             put("added_on", record?.strOrNull("added_on") ?: today().toString())
-            put("store_url", record?.str("store_url").orEmpty())
             put("onboarded_on", today().toString())
             put("rejection_reason", record?.str("rejection_reason").orEmpty())
             put("comment", "")
@@ -594,7 +593,7 @@ private fun BusinessForm(record: JsonObject?, kind: String) {
     val coverage = kotlinx.serialization.json.Json.parseToJsonElement(coverageJson) as JsonArray
     var platformJson by rememberSaveable(id) { mutableStateOf(JsonArray(existingPlatforms).toString()) }
     val platformRows = kotlinx.serialization.json.Json.parseToJsonElement(platformJson) as JsonArray
-    var candidateJson by rememberSaveable(id) { mutableStateOf("") }
+    var candidateJson by remember(id) { mutableStateOf("") }
     val initialValues = rememberSaveable(id) { JsonObject(v.mapValues { JsonPrimitive(it.value) }).toString() }
     var saved by rememberSaveable(id) { mutableStateOf(false) }
     val (act, run) = rememberAction()
@@ -602,10 +601,12 @@ private fun BusinessForm(record: JsonObject?, kind: String) {
     val initialPlatforms = rememberSaveable(id) { platformJson }
     val initialPhones = rememberSaveable(id) { JsonArray(extraPhones.map { buildJsonArray { add(JsonPrimitive(it.first));add(JsonPrimitive(it.second)) } }).toString() }
     val phoneJson = JsonArray(extraPhones.map { buildJsonArray { add(JsonPrimitive(it.first));add(JsonPrimitive(it.second)) } }).toString()
-    com.etsawaa.mail.ui.app.ProtectUnsavedChanges(!saved && (JsonObject(v.mapValues { JsonPrimitive(it.value) }).toString() != initialValues || coverageJson != initialCoverage || platformJson != initialPlatforms || phoneJson != initialPhones),act.busy) {
+    var storeChoice by remember(id) { mutableStateOf<StoreChoice>(StoreChoice.Unchanged) }
+    com.etsawaa.mail.ui.app.ProtectUnsavedChanges(!saved && (JsonObject(v.mapValues { JsonPrimitive(it.value) }).toString() != initialValues || coverageJson != initialCoverage || platformJson != initialPlatforms || phoneJson != initialPhones || storeChoice != StoreChoice.Unchanged),act.busy) {
         val initial=kotlinx.serialization.json.Json.parseToJsonElement(initialValues).jsonObject
         v.clear();initial.forEach{(k,value)->v[k]=(value as JsonPrimitive).content}
         coverageJson=initialCoverage;platformJson=initialPlatforms
+        storeChoice = StoreChoice.Unchanged
         extraPhones.clear();(kotlinx.serialization.json.Json.parseToJsonElement(initialPhones) as JsonArray).forEach { value -> val pair=value as JsonArray;extraPhones.add((pair[0] as JsonPrimitive).content to (pair[1] as JsonPrimitive).content) }
     }
     var local by remember { mutableStateOf<String?>(null) }
@@ -642,9 +643,12 @@ private fun BusinessForm(record: JsonObject?, kind: String) {
             AppCard {
                 Select(t("Status") + " *", v["status"]!!, allowedStatuses.map { it to t.label(it) }) { v["status"] = it }
                 Field(v["added_on"]!!, { v["added_on"] = it }, t("Added on") + " *", ltr = true, help = "YYYY-MM-DD")
-                if (kind == "merchant" && v["status"] == "onboarded") {
-                    Field(v["store_url"]!!, { v["store_url"] = it }, t("Store page URL") + " *", keyboard = KeyboardType.Uri, ltr = true)
-                    if (record?.strOrNull("first_onboarded_on") == null) Field(v["onboarded_on"]!!, { v["onboarded_on"] = it }, t("Onboarded on"), ltr = true)
+                if (kind == "merchant" && (v["status"] == "onboarded" || admin && StoreChoice.Unchanged.hasStore(record))) {
+                    SiteStorePicker(record, storeChoice, { storeChoice = it }, editable = admin || !StoreChoice.Unchanged.hasStore(record),
+                        canClear = admin && v["status"] != "onboarded")
+                    if (v["status"] == "onboarded" && record?.strOrNull("first_onboarded_on") == null) {
+                        Field(v["onboarded_on"]!!, { v["onboarded_on"] = it }, t("Onboarded on"), ltr = true)
+                    }
                 }
                 if (v["status"] == "rejected") Field(v["rejection_reason"]!!, { v["rejection_reason"] = it }, t("Rejection reason") + " *", singleLine = false, minLines = 2)
                 Field(v["comment"]!!, { v["comment"] = it }, t(if (record == null) "First comment" else "Comment") + if (statusChanged) " *" else "", singleLine = false, minLines = 2,
@@ -701,13 +705,12 @@ private fun BusinessForm(record: JsonObject?, kind: String) {
             (local ?: act.error?.let { t.error(it) })?.let { ErrorBanner(it) }
             Btn(t("Save"), {
                 val name = v["name"]!!.trim()
-                val store = url(v["store_url"])
                 local = when {
                     v["status"] !in allowedStatuses -> t.pick("اختر حالة متاحة", "Choose an available status")
                     platformRows.any { it.jsonObject.str("commission").toDoubleOrNull()?.let { n -> n.isFinite() && n >= 0 } != true } -> t("Invalid number")
                     name.length < 2 -> t("{{field}} is required.", "field" to t("Merchant name"))
                     v["phone"]!!.isBlank() -> t("{{field}} is required.", "field" to t("Phone"))
-                    v["status"] == "onboarded" && kind == "merchant" && !Regex("^https?://[^ /]+/.+").matches(store) -> t.error("STORE_URL_REQUIRED")
+                    v["status"] == "onboarded" && kind == "merchant" && !storeChoice.hasStore(record) -> t.pick("اختر متجرًا مرتبطًا", "Choose a linked store")
                     v["status"] == "rejected" && v["rejection_reason"]!!.isBlank() -> t.error("REJECTION_REASON_REQUIRED")
                     statusChanged && v["comment"]!!.isBlank() -> t.error("COMMENT_REQUIRED")
                     listOf("pickup_min_orders", "min_order").any { !v[it].isNullOrBlank() && (v[it]?.toIntOrNull() == null || v[it]!!.toInt() < 0) } -> t("Invalid number")
@@ -720,13 +723,13 @@ private fun BusinessForm(record: JsonObject?, kind: String) {
                         v.forEach { (k, value) ->
                             when (k) {
                                 "url", "social_url" -> put(k, url(value))
-                                "store_url" -> put(k, store)
                                 "custom_printing", "samples_available" -> put(k, value == "true")
                                 "pickup_min_orders", "min_order" -> if (value.isNotBlank()) put(k, value.toInt())
                                 "pickup_cost", "return_fee", "shipping_cost" -> if (value.isNotBlank()) put(k, value.toDouble())
                                 else -> put(k, value.trim())
                             }
                         }
+                        if (kind == "merchant") putStoreChoice(storeChoice)
                         put("kind", kind)
                         put("contacts", buildJsonArray { extraPhones.filter { it.first.isNotBlank() }.forEach { (n, l) -> add(buildJsonObject { put("number", n.trim()); put("label", l) }) } })
                         put("platforms", JsonArray(platformRows.map { item -> JsonObject(item.jsonObject + ("commission" to JsonPrimitive(item.jsonObject.str("commission").toDouble()))) }))

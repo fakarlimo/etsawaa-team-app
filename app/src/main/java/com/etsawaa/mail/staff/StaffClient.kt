@@ -213,12 +213,15 @@ class StaffClient(private val store: StaffSessionStore) {
         authed("DELETE", "$base/storage/v1/object/$bucket", body.toString())
     }
 
-    suspend fun download(url: String): ByteArray = withContext(Dispatchers.IO) {
-        http.newCall(Request.Builder().url(url).header("apikey", key).build()).execute().use {
+    suspend fun download(url: String, portalStorage: Boolean = true): ByteArray = withContext(Dispatchers.IO) {
+        val request = Request.Builder().url(url)
+        if (portalStorage) request.header("apikey", key)
+        val maxBytes = if (portalStorage) 20 * 1024 * 1024 else 1024 * 1024
+        http.newCall(request.build()).execute().use {
             if (!it.isSuccessful) throw StaffException("DOWNLOAD_FAILED", status = it.code)
             it.body?.byteStream()?.use { input ->
                 val output = java.io.ByteArrayOutputStream(); val buffer = ByteArray(8192)
-                while (true) { val count = input.read(buffer); if (count < 0) break; if (output.size() + count > 20 * 1024 * 1024) throw StaffException("DOWNLOAD_FAILED");output.write(buffer,0,count) };output.toByteArray()
+                while (true) { val count = input.read(buffer); if (count < 0) break; if (output.size() + count > maxBytes) throw StaffException("DOWNLOAD_FAILED");output.write(buffer,0,count) };output.toByteArray()
             } ?: ByteArray(0)
         }
     }

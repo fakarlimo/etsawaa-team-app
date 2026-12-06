@@ -7,16 +7,17 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.etsawaa.mail.staff.Roles
 import com.etsawaa.mail.ui.kit.AppIcons
 
-enum class Access { ALL, ADMIN, NOT_PRIMARY }
+enum class Access { ALL, ADMIN, ADMINISTRATOR, HAS_PAY, NOT_PRIMARY }
 
-enum class Group(val titleKey: String) { WORK("Workspace"), STAFF("Staff"), FINANCE("Finance"), GENERAL("General"), ACCOUNT("Account") }
+enum class Group(val titleKey: String) { TEAM("Team"), WORK("Workspace"), STAFF("Staff"), FINANCE("Finance"), GENERAL("General"), ACCOUNT("Account") }
 
 /**
  * Every page of the staff portal and the mail, with the same roles as the website menu (`src/app/App.tsx`).
  * [key] matches the website path so admin-controlled page permissions can name pages the same way on both.
  */
 enum class Page(val key: String, val titleKey: String, val icon: ImageVector, val access: Access, val group: Group, val inMenu: Boolean = true) {
-    HOME("dashboard", "Dashboard", AppIcons.Home, Access.ALL, Group.WORK),
+    HOME("", "Home", AppIcons.Home, Access.ALL, Group.TEAM, inMenu = false),
+    DASHBOARD("dashboard", "Dashboard", AppIcons.Chart, Access.ADMIN, Group.WORK),
     MERCHANTS("merchants", "Merchants", AppIcons.Store, Access.ALL, Group.WORK),
     SHIPPING("shipping", "Shipping", AppIcons.Truck, Access.ALL, Group.WORK),
     PACKAGING("packaging", "Packaging", AppIcons.Package, Access.ALL, Group.WORK),
@@ -29,8 +30,9 @@ enum class Page(val key: String, val titleKey: String, val icon: ImageVector, va
     RATINGS("ratings", "Daily rating", AppIcons.Star, Access.ADMIN, Group.STAFF),
     PAYROLL("payroll", "Salary management", AppIcons.Wallet, Access.ADMIN, Group.STAFF),
     PERFORMANCE("performance", "Performance", AppIcons.Target, Access.ALL, Group.STAFF),
-    APPROVALS("approvals", "Employee requests", AppIcons.Shield, Access.ALL, Group.STAFF),
-    MY_EARNINGS("my-earnings", "My earnings", AppIcons.Wallet, Access.NOT_PRIMARY, Group.STAFF),
+    APPROVALS("approvals", "Employee requests", AppIcons.Shield, Access.ADMIN, Group.STAFF),
+    MY_REQUESTS("my-requests", "My requests", AppIcons.Shield, Access.ALL, Group.STAFF),
+    MY_EARNINGS("my-earnings", "My earnings", AppIcons.Wallet, Access.HAS_PAY, Group.STAFF),
     MY_RATING("my-rating", "My rating", AppIcons.Star, Access.NOT_PRIMARY, Group.STAFF),
 
     PAY_RUN("pay-run", "Pay salaries", AppIcons.Banknote, Access.ADMIN, Group.FINANCE),
@@ -44,8 +46,9 @@ enum class Page(val key: String, val titleKey: String, val icon: ImageVector, va
     SETTINGS("settings", "Settings", AppIcons.Settings, Access.ADMIN, Group.GENERAL),
     AUDIT("audit", "Audit log", AppIcons.Activity, Access.ADMIN, Group.GENERAL),
 
-    ACCOUNT("profile", "Profile", AppIcons.User, Access.ALL, Group.ACCOUNT),
-    NOTIFICATIONS("notifications", "Notifications", AppIcons.Bell, Access.ALL, Group.ACCOUNT, inMenu = false),
+    ACCOUNT("more", "More", AppIcons.Menu, Access.ALL, Group.ACCOUNT, inMenu = false),
+    PROFILE_SETTINGS("profile", "Profile settings", AppIcons.Settings, Access.ALL, Group.ACCOUNT),
+    NOTIFICATIONS("notifications", "Notifications", AppIcons.Bell, Access.ALL, Group.TEAM),
 
     // Detail pages opened from lists (not in menus).
     MERCHANT("merchant", "Merchants", AppIcons.Store, Access.ALL, Group.WORK, inMenu = false),
@@ -58,13 +61,16 @@ enum class Page(val key: String, val titleKey: String, val icon: ImageVector, va
 data class Route(val page: Page, val arg: String? = null)
 
 /** Who is looking: role, primary admin, and pages hidden by the admin (future page permissions). */
-data class Viewer(val role: String? = null, val isPrimary: Boolean = false, val hidden: Set<String> = emptySet()) {
+data class Viewer(val role: String? = null, val isPrimary: Boolean = false, val hidden: Set<String> = emptySet(), val hasEmployeeRecord: Boolean = false) {
     val admin get() = Roles.isAdmin(role)
+    val hasPay get() = role != null && (!admin || (!isPrimary && hasEmployeeRecord))
     fun can(page: Page): Boolean {
         if (page.key in hidden) return false
         return when (page.access) {
             Access.ALL -> true
             Access.ADMIN -> admin
+            Access.ADMINISTRATOR -> role == Roles.ADMIN
+            Access.HAS_PAY -> hasPay
             Access.NOT_PRIMARY -> !isPrimary
         }
     }

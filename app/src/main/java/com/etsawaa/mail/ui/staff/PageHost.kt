@@ -13,7 +13,7 @@ fun PageHost(route: Route, notifUnread: Int) {
     val t = tr()
     val repo = LocalStaff.current
     when (route.page) {
-        Page.HOME -> HomeScreen(notifUnread)
+        Page.HOME, Page.DASHBOARD -> HomeScreen(notifUnread)
         Page.NOTIFICATIONS -> NotificationsScreen()
         Page.MERCHANTS -> BusinessListScreen("merchant")
         Page.SHIPPING -> BusinessListScreen("shipping")
@@ -25,8 +25,10 @@ fun PageHost(route: Route, notifUnread: Int) {
         Page.PERFORMANCE -> EarningsScreen("incentive")
         Page.MY_RATING -> MyRatingScreen()
         Page.ACCOUNT -> MoreScreen()
+        Page.PROFILE_SETTINGS -> AccountScreen()
         Page.RATINGS -> DailyRatingScreen()
         Page.APPROVALS -> ApprovalsScreen()
+        Page.MY_REQUESTS -> ApprovalsScreen(personal = true)
         Page.EMPLOYEES -> PeopleScreen()
         Page.EMPLOYEE -> PersonScreen(route.arg)
         Page.CREDIT_REVIEW -> CreditReviewScreen(route.arg)

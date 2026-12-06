@@ -112,7 +112,11 @@ fun TeamRoot(
                     val primary = settings.rows.firstOrNull { it.str("key") == "primary_admin" }?.strOrNull("value")?.trim('"')
                     val notifications = rows("notifications")
                     val notifUnread = notifications.rows.count { it.str("recipient_id") == me && it.strOrNull("read_at") == null }
-                    val viewer = Viewer(profile?.str("role"), me != null && me == primary, hidden)
+                    val role = profile?.str("role")
+                    val hasEmployeeRecord = if (com.etsawaa.mail.staff.Roles.isAdmin(role)) {
+                        rows("employees").rows.any { it.str("id") == me }
+                    } else false
+                    val viewer = Viewer(role, me != null && me == primary, hidden, hasEmployeeRecord)
                     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
                     androidx.compose.runtime.DisposableEffect(owner) {
                         val catchUp = {

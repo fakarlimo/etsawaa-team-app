@@ -44,7 +44,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -53,6 +52,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -65,11 +66,14 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.etsawaa.mail.ui.theme.CairoFontFamily
+import com.etsawaa.mail.ui.theme.ManropeFontFamily
 import com.etsawaa.mail.ui.theme.EtsawaaPalette
 import com.etsawaa.mail.ui.theme.LocalEtsawaaPalette
 
 /** Shortcut to the current palette. */
 val pal: EtsawaaPalette @Composable get() = LocalEtsawaaPalette.current
+
+private val NumberGlyphs = Regex("[0-9]+")
 
 @Composable
 fun T(
@@ -82,7 +86,14 @@ fun T(
     align: TextAlign? = null,
     lineHeight: TextUnit = TextUnit.Unspecified,
 ) = Text(
-    text = text,
+    text = remember(text) {
+        buildAnnotatedString {
+            append(text)
+            NumberGlyphs.findAll(text).forEach { match ->
+                addStyle(SpanStyle(fontFamily = ManropeFontFamily, fontFeatureSettings = "tnum"), match.range.first, match.range.last + 1)
+            }
+        }
+    },
     modifier = modifier,
     fontFamily = CairoFontFamily,
     fontSize = size,
@@ -99,18 +110,17 @@ fun T(
 fun AppCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    padding: PaddingValues = PaddingValues(14.dp),
+    padding: PaddingValues = PaddingValues(12.dp),
     color: Color = pal.surfaceCard,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(16.dp)
     Column(
         modifier
             .fillMaxWidth()
-            .shadow(if (pal.isDark) 0.dp else 3.dp, shape, ambientColor = Color(0x1417120F), spotColor = Color(0x1417120F))
             .clip(shape)
             .background(color)
-            .then(if (pal.isDark) Modifier.border(1.dp, pal.borderSubtle, shape) else Modifier)
+            .then(if (color == pal.hero) Modifier else Modifier.border(1.dp, pal.borderSubtle, shape))
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .padding(padding),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -423,8 +433,8 @@ fun ListRow(
     Row(
         modifier.fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .heightIn(min = 56.dp)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .heightIn(min = 46.dp)
+            .padding(horizontal = 12.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

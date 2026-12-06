@@ -13,6 +13,7 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
@@ -34,6 +36,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
@@ -81,51 +84,75 @@ import kotlinx.serialization.json.put
 import java.io.ByteArrayOutputStream
 import java.util.UUID
 
-/** The "More" tab: one account for both systems, every page the role may open, notifications health and updates. */
 @Composable
 fun MoreScreen() {
     val t = tr()
-    val ar = t.arabic
-    val repo = LocalStaff.current
     val nav = LocalNav.current
     val viewer = LocalViewer.current
-    val extras = LocalAccountExtras.current
     val me = profile()
+    var query by rememberSaveable { mutableStateOf("") }
+    val groups = listOf(Group.TEAM, Group.WORK, Group.STAFF, Group.FINANCE, Group.GENERAL, Group.ACCOUNT)
+    val pinned = setOf(Page.MERCHANTS, Page.CALENDAR, Page.MAIL)
+    val destinations = Page.entries.filter { page ->
+        page.inMenu && page !in pinned && viewer.can(page) && t(page.titleKey).contains(query.trim(), ignoreCase = true)
+    }
+    PageFrame(t.pick("المزيد", "More")) {
+        if (viewer.can(Page.PROFILE_SETTINGS) && query.isBlank()) item {
+            AppCard(onClick = { nav.open(Page.PROFILE_SETTINGS) }, color = pal.hero) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Avatar(me?.str("id"), me?.str("full_name").orEmpty(), 40.dp, path = me?.strOrNull("avatar_path"))
+                    Column(Modifier.weight(1f)) {
+                        T(me?.str("full_name").orEmpty(), size = 16.sp, weight = FontWeight.Bold, color = pal.heroText, maxLines = 1)
+                        T(me?.strOrNull("job_title") ?: t.label(me?.str("role").orEmpty()), size = 12.sp, color = pal.heroMuted)
+                    }
+                    Icon(AppIcons.Chevron, null, Modifier.size(16.dp), tint = pal.heroMuted)
+                }
+            }
+        }
+        item { Field(query, { query = it }, t.pick("ابحث عن صفحة", "Find a page")) }
+        if (destinations.isEmpty()) item {
+            com.etsawaa.mail.ui.kit.EmptyState(t.pick("لا توجد صفحات مطابقة", "No matching pages"), icon = AppIcons.Search)
+        }
+        groups.forEach { group ->
+            val pages = destinations.filter { it.group == group }
+            if (pages.isNotEmpty()) item(key = group.name) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    T(t(group.titleKey), Modifier.padding(horizontal = 4.dp), size = 12.sp, weight = FontWeight.Bold, color = pal.textMuted)
+                    AppCard(padding = PaddingValues(0.dp)) {
+                        Column {
+                            pages.forEachIndexed { index, page ->
+                                if (index > 0) Divider()
+                                val restricted = page.access in setOf(com.etsawaa.mail.ui.app.Access.ADMIN, com.etsawaa.mail.ui.app.Access.ADMINISTRATOR)
+                                ListRow(t(page.titleKey), onClick = { nav.open(page) }, leading = {
+                                    Box(
+                                        Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(if (restricted) pal.statusInfoSoft else pal.brandSoft),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(page.icon, null, Modifier.size(16.dp), tint = if (restricted) pal.statusInfo else pal.brandActionText)
+                                    }
+                                }, trailing = { Icon(AppIcons.Chevron, null, Modifier.size(16.dp), tint = pal.textMuted) })
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AccountScreen() {
+    val t = tr()
+    val repo = LocalStaff.current
+    val nav = LocalNav.current
+    val extras = LocalAccountExtras.current
     var section by rememberSaveable { mutableStateOf("menu") }
     when (section) {
         "personal" -> { PersonalDetails { section = "menu" }; return }
         "security" -> { SecurityPage { section = "menu" }; return }
         "preferences" -> { PreferencesPage { section = "menu" }; return }
     }
-    PageFrame(t.pick("المزيد", "More"), onRefresh = { repo.refreshAll() }) {
-        item {
-            AppCard(onClick = { section = "personal" }) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Avatar(me?.str("id"), me?.str("full_name").orEmpty(), 56.dp, path = me?.strOrNull("avatar_path"))
-                    Column(Modifier.weight(1f)) {
-                        T(me?.str("full_name").orEmpty(), size = 17.sp, weight = FontWeight.Bold)
-                        T(me?.strOrNull("job_title") ?: t.label(me?.str("role").orEmpty()), size = 12.sp, color = pal.textMuted)
-                    }
-                    Icon(AppIcons.Chevron, null, Modifier.size(18.dp), tint = pal.textMuted)
-                }
-            }
-        }
-        item { HealthCard() }
-        extras.updateVersion?.let { item { UpdateCard() } }
-        // Pages by group, exactly the website menu for this role (hidden pages are left out).
-        listOf(Group.STAFF, Group.WORK, Group.FINANCE, Group.GENERAL).forEach { g ->
-            val pages = Page.entries.filter { it.group == g && it.inMenu && it !in setOf(Page.HOME, Page.MERCHANTS, Page.CALENDAR, Page.MAIL, Page.ACCOUNT) && viewer.can(it) }
-            if (pages.isNotEmpty()) item {
-                AppCard(padding = PaddingValues(vertical = 6.dp)) {
-                    T(t(g.titleKey), Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), size = 12.sp, weight = FontWeight.Bold, color = pal.textMuted)
-                    pages.forEachIndexed { i, p ->
-                        if (i > 0) Divider()
-                        ListRow(t(p.titleKey), onClick = { nav.open(p) }, leading = { Icon(p.icon, null, Modifier.size(22.dp), tint = pal.brandActionText) },
-                            trailing = { Icon(AppIcons.Chevron, null, Modifier.size(16.dp), tint = pal.textMuted) })
-                    }
-                }
-            }
-        }
+    PageFrame(t.pick("حسابي والإعدادات", "Account & settings"), onRefresh = { repo.refreshAll() }) {
         item {
             AppCard(padding = PaddingValues(vertical = 6.dp)) {
                 T(t.pick("حسابي", "My account"), Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), size = 12.sp, weight = FontWeight.Bold, color = pal.textMuted)
@@ -140,6 +167,8 @@ fun MoreScreen() {
             }
         }
         item { LinkedAccounts() }
+        item { HealthCard() }
+        extras.updateVersion?.let { item { UpdateCard() } }
         item { T(t.pick("الإصدار ${BuildConfig.VERSION_NAME}", "Version ${BuildConfig.VERSION_NAME}"), Modifier.fillMaxWidth(), size = 12.sp, color = pal.textMuted, align = androidx.compose.ui.text.style.TextAlign.Center) }
     }
 }

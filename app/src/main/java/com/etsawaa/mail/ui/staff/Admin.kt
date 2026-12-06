@@ -196,21 +196,23 @@ private fun RatingReview(cycle: Cycle, summary: List<JsonObject>) {
 // ---------- employee requests ----------
 
 @Composable
-fun ApprovalsScreen() {
+fun ApprovalsScreen(personal: Boolean = false) {
     val t = tr()
     val ar = t.arabic
     val repo = LocalStaff.current
     val toast = LocalToast.current
-    val admin = Roles.isAdmin(profile()?.str("role"))
+    val me = profile()
+    val admin = !personal && Roles.isAdmin(me?.str("role"))
     val state = rows("approval_requests")
     directory()
     var filter by rememberSaveable { mutableStateOf("pending") }
     var open by remember { mutableStateOf<String?>(null) }
     var note by remember { mutableStateOf("") }
     val (act, run) = rememberAction()
-    val list = state.rows.filter { filter == "all" || it.str("status") == filter }.sortedByDescending { it.str("created_at") }
-    PageFrame(t("Employee requests"), onRefresh = { repo.load("approval_requests") }) {
-        item { DuplicateReviews() }
+    val list = state.rows.filter { (admin || it.str("employee_id") == me?.str("id")) && (filter == "all" || it.str("status") == filter) }
+        .sortedByDescending { it.str("created_at") }
+    PageFrame(t(if (personal) "My requests" else "Employee requests"), onRefresh = { repo.load("approval_requests") }) {
+        if (admin) item { DuplicateReviews() }
         item { ChipRow(listOf("pending" to t.label("pending"), "approved" to t.label("approved"), "rejected" to t.label("rejected"), "all" to t("All")), filter, { filter = it }) }
         if (state.loading && state.rows.isEmpty()) item { Loading() }
         else if (list.isEmpty()) item { EmptyState(t.pick("لا توجد طلبات", "No requests"), icon = AppIcons.Shield) }

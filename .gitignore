@@ -12,3 +12,4 @@ dist/*.apk
 dist/*.idsig
 .kotlin/
 dist/*.log
+androidApp/google-services.json

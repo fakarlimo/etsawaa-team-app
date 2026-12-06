@@ -18,6 +18,11 @@ enum class Group(val titleKey: String) { TEAM("Team"), WORK("Workspace"), STAFF(
 enum class Page(val key: String, val titleKey: String, val icon: ImageVector, val access: Access, val group: Group, val inMenu: Boolean = true) {
     HOME("", "Home", AppIcons.Home, Access.ALL, Group.TEAM, inMenu = false),
     MY_PROFILE("people", "My profile", AppIcons.User, Access.ALL, Group.TEAM),
+    TEAM_SPACE("events", "Events", AppIcons.Image, Access.ALL, Group.TEAM),
+    TEAM_PEOPLE("colleagues", "Colleagues", AppIcons.Users, Access.ALL, Group.TEAM),
+    ANNOUNCEMENT("announcements", "Announcements", AppIcons.Bell, Access.ALL, Group.TEAM),
+    TEAM_PHOTO("photos", "Photos", AppIcons.Image, Access.ALL, Group.TEAM, inMenu = false),
+    MY_STARS("my-stars", "Stars & level", AppIcons.Star, Access.ALL, Group.STAFF),
     DASHBOARD("dashboard", "Dashboard", AppIcons.Chart, Access.ADMIN, Group.WORK),
     MERCHANTS("merchants", "Merchants", AppIcons.Store, Access.ALL, Group.WORK),
     SHIPPING("shipping", "Shipping", AppIcons.Truck, Access.ALL, Group.WORK),

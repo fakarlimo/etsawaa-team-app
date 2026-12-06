@@ -15,6 +15,11 @@ fun PageHost(route: Route, notifUnread: Int) {
     when (route.page) {
         Page.HOME, Page.DASHBOARD -> HomeScreen(notifUnread)
         Page.MY_PROFILE -> StaffProfileScreen(route.arg)
+        Page.TEAM_SPACE -> if (route.arg == null) TeamSpace() else TeamEvent(route.arg)
+        Page.TEAM_PEOPLE -> TeamPeople()
+        Page.ANNOUNCEMENT -> if (route.arg == null) TeamAnnouncements() else TeamItem("announcement", route.arg)
+        Page.TEAM_PHOTO -> route.arg?.let { TeamItem("photo", it) } ?: Unit
+        Page.MY_STARS -> MyStarsScreen()
         Page.NOTIFICATIONS -> NotificationsScreen()
         Page.MERCHANTS -> BusinessListScreen("merchant", route.arg)
         Page.SHIPPING -> BusinessListScreen("shipping")

@@ -222,7 +222,7 @@ private fun LocalThumb(uri: Uri, modifier: Modifier) {
 }
 
 /** Shrinks to at most 2000 px on the long side and JPEG 85%, like the website. */
-private fun compress(context: Context, uri: Uri): Triple<ByteArray, Int, Int> {
+internal fun compress(context: Context, uri: Uri): Triple<ByteArray, Int, Int> {
     val raw = context.contentResolver.openInputStream(uri)?.use { it.readBytesLimited() } ?: error("Image unavailable")
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(raw, 0, raw.size, bounds)

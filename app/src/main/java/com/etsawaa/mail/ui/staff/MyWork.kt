@@ -131,6 +131,13 @@ fun EarningsScreen(kind: String) {
     val (cycle, picker) = cyclePicker()
     rows("attendance_records"); rows("target_credits")
     val s = statement(me?.str("id"), cycle.id, kind)
+    val employee = me?.str("id")
+    val advances = if (kind == "payroll") rows("advances").rows.filter { it.str("employee_id") == employee && it.str("repay_cycle_id") == cycle.id } else emptyList()
+    val statementRow = rows("statements").rows.firstOrNull { it.str("employee_id") == employee && it.str("cycle_id") == cycle.id && it.str("kind") == kind }
+    val obligation = statementRow?.strOrNull("id")
+    val obligations = rows("financial_obligations").rows.filter { obligation != null && (it.strOrNull("statement_id") == obligation || it.strOrNull("source_id") == obligation) }
+        .mapTo(hashSetOf()) { it.str("id") }
+    val receipts = rows("payments").rows.filter { it.str("obligation_id") in obligations }.mapNotNull { it.strOrNull("receipt_path") }
     val title = t(if (kind == "payroll") "My earnings" else "Performance")
     PageFrame(title, cycleText(cycle, ar), onRefresh = { repo.refreshAll() }) {
         item { picker() }
@@ -182,8 +189,35 @@ fun EarningsScreen(kind: String) {
             }
         }
         s.strOrNull("due_on")?.let { item { Notice(t.pick("يتم الصرف يوم ${day(it, ar)}", "Paid on ${day(it, ar)}"), icon = AppIcons.Calendar) } }
+        if (advances.isNotEmpty()) item {
+            AppCard {
+                SectionTitle(t.pick("السلف", "Advances"))
+                advances.forEach { advance ->
+                    Info(day(advance.str("given_on"), ar), money(advance.num("amount"), ar))
+                    advance.strOrNull("reason")?.let { T(it, size = 12.sp, color = pal.textMuted) }
+                    advance.strOrNull("receipt_path")?.let { ReceiptButton(it) }
+                }
+            }
+        }
+        receipts.forEach { receipt -> item { ReceiptButton(receipt) } }
         item { PrintPayslipButton(kind, me?.str("full_name").orEmpty(), cycle, s, me?.str("id")) }
     }
+}
+
+@Composable
+internal fun ReceiptButton(path: String) {
+    val t = tr()
+    val repo = LocalStaff.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val toast = LocalToast.current
+    val (action, run) = rememberAction()
+    Btn(t.pick("فتح إيصال الدفع", "Open payment receipt"), {
+        run({
+            val url = repo.client.signedUrl("payment-receipts", path, 120)
+            context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+        }, null)
+    }, kind = BtnKind.Outline, icon = AppIcons.File, busy = action.busy)
+    action.error?.let { com.etsawaa.mail.ui.kit.ErrorBanner(t.error(it)) }
 }
 
 /** Prints or saves the pay slip as PDF through Android's print dialog, like the website's «طباعة PDF». */

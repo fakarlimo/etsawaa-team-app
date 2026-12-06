@@ -1,6 +1,5 @@
 package com.etsawaa.mail.staff
 
-import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.serialization.json.Json
@@ -11,13 +10,13 @@ import kotlinx.serialization.json.jsonPrimitive
  * The staff portal's own wording, copied from the website (`src/lib/i18n.ts`) into assets, so the app says
  * exactly what the portal says. App-only text uses [Tr.pick] with an Arabic and an English string.
  */
-class StaffI18n(context: Context) {
-    private val ar: Map<String, String> = load(context, "staff_ar.json")
-    private val en: Map<String, String> = load(context, "staff_en.json")
-    private val labels: Map<String, String> = load(context, "staff_labels.json")
+class StaffI18n(read: (String) -> String) {
+    private val ar: Map<String, String> = load(read, "staff_ar.json")
+    private val en: Map<String, String> = load(read, "staff_en.json")
+    private val labels: Map<String, String> = load(read, "staff_labels.json")
 
-    private fun load(context: Context, name: String): Map<String, String> = runCatching {
-        val text = context.assets.open(name).bufferedReader().use { it.readText() }
+    private fun load(read: (String) -> String, name: String): Map<String, String> = runCatching {
+        val text = read(name)
         (Json.parseToJsonElement(text) as JsonObject).mapValues { it.value.jsonPrimitive.content }
     }.getOrDefault(emptyMap())
 

@@ -1,10 +1,11 @@
 package com.etsawaa.mail.domain
 
-import java.time.Instant
-import java.time.ZoneId
-import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import com.etsawaa.mail.platform.cairoTimeZone
+import com.etsawaa.mail.platform.formatLocalDateTime
+import com.etsawaa.mail.platform.formatMegabytes
+import kotlinx.datetime.Clock
+import kotlinx.datetime.Instant
+import kotlinx.datetime.toLocalDateTime
 import kotlin.math.roundToInt
 
 object EmailUtils {
@@ -12,14 +13,13 @@ object EmailUtils {
     const val MAX_ATTACHMENT_BYTES = 25L * 1024L * 1024L
     private val EMAIL_REGEX = Regex("^[^\\s@<>(),;:\"]+@[^\\s@<>(),;:\"]+\\.[^\\s@<>(),;:\"]+$")
     private val ANGLE_ADDR_REGEX = Regex("^(.*)<([^>]+)>$")
-    private val CAIRO_ZONE: ZoneId = ZoneId.of("Africa/Cairo")
 
     private val DANGEROUS_EXTENSIONS = setOf(
         "apk", "exe", "bat", "cmd", "com", "scr", "pif", "vbs", "vbe", "js", "jse", "wsf", "msi", "msp", "sh", "jar"
     )
 
     fun normalizeLoginEmail(raw: String, domain: String = DEFAULT_DOMAIN): String {
-        val trimmed = raw.trim().lowercase(Locale.ROOT)
+        val trimmed = raw.trim().lowercase()
         if (trimmed.isEmpty()) return ""
         return if ("@" in trimmed) trimmed else "$trimmed@$domain"
     }
@@ -56,17 +56,17 @@ object EmailUtils {
         } else {
             src.take(1)
         }
-        return rawInitials.uppercase(Locale.ROOT)
+        return rawInitials.uppercase()
     }
 
     fun formatFileSize(bytes: Long): String {
         if (bytes < 1024L) return "$bytes B"
         if (bytes < 1048576L) return "${(bytes / 1024.0).roundToInt().coerceAtLeast(1)} KB"
-        return String.format(Locale.US, "%.1f MB", bytes / 1048576.0)
+        return formatMegabytes(bytes / 1048576.0)
     }
 
     fun isDangerousAttachmentName(fileName: String): Boolean {
-        val clean = fileName.trim().lowercase(Locale.ROOT)
+        val clean = fileName.trim().lowercase()
         val ext = clean.substringAfterLast('.', "")
         return ext in DANGEROUS_EXTENSIONS
     }
@@ -76,29 +76,20 @@ object EmailUtils {
         return stripped.ifEmpty { "attachment" }.take(180)
     }
 
-    fun formatShortDate(iso: String, lang: AppLang, nowInstant: Instant = Instant.now()): String {
+    fun formatShortDate(iso: String, lang: AppLang, nowInstant: Instant = Clock.System.now()): String {
         val parsed = runCatching { Instant.parse(iso) }.getOrNull() ?: return iso.take(10)
-        val msgTime = ZonedDateTime.ofInstant(parsed, CAIRO_ZONE)
-        val nowTime = ZonedDateTime.ofInstant(nowInstant, CAIRO_ZONE)
-        val locale = if (lang == AppLang.AR) Locale.forLanguageTag("ar-EG-u-nu-latn") else Locale.UK
-
-        return when {
-            msgTime.toLocalDate() == nowTime.toLocalDate() -> {
-                DateTimeFormatter.ofPattern("HH:mm", locale).format(msgTime)
-            }
-            msgTime.year == nowTime.year -> {
-                DateTimeFormatter.ofPattern("d MMM", locale).format(msgTime)
-            }
-            else -> {
-                DateTimeFormatter.ofPattern("d MMM yyyy", locale).format(msgTime)
-            }
+        val message = parsed.toLocalDateTime(cairoTimeZone)
+        val now = nowInstant.toLocalDateTime(cairoTimeZone)
+        val pattern = when {
+            message.date == now.date -> "HH:mm"
+            message.year == now.year -> "d MMM"
+            else -> "d MMM yyyy"
         }
+        return formatLocalDateTime(message, pattern, lang == AppLang.AR)
     }
 
     fun formatLongDate(iso: String, lang: AppLang): String {
         val parsed = runCatching { Instant.parse(iso) }.getOrNull() ?: return iso
-        val msgTime = ZonedDateTime.ofInstant(parsed, CAIRO_ZONE)
-        val locale = if (lang == AppLang.AR) Locale.forLanguageTag("ar-EG-u-nu-latn") else Locale.UK
-        return DateTimeFormatter.ofPattern("EEE, d MMMM yyyy · HH:mm", locale).format(msgTime)
+        return formatLocalDateTime(parsed.toLocalDateTime(cairoTimeZone), "EEE, d MMMM yyyy · HH:mm", lang == AppLang.AR)
     }
 }

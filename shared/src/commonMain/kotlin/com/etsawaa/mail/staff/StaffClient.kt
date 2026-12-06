@@ -1,7 +1,21 @@
 package com.etsawaa.mail.staff
 
-import android.util.Base64
-import com.etsawaa.mail.BuildConfig
+import com.etsawaa.mail.data.createHttpClient
+import com.etsawaa.mail.data.requestData
+import com.etsawaa.mail.platform.newId
+import io.ktor.client.request.header
+import io.ktor.client.request.request
+import io.ktor.client.request.prepareGet
+import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.bodyAsChannel
+import io.ktor.http.URLBuilder
+import io.ktor.http.isSuccess
+import io.ktor.utils.io.readAvailable
+import io.ktor.utils.io.errors.IOException
+import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
+import kotlinx.datetime.Clock
+import okio.Buffer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -16,13 +30,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
-import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import java.util.UUID
-import java.util.concurrent.TimeUnit
 
 /** An error from the staff portal; [code] is the server's code (e.g. CODE_INVALID, NOT_ALLOWED). */
 class StaffException(val code: String, message: String = code, val status: Int = 0) : Exception(message)
@@ -36,17 +43,15 @@ data class TotpEnrollment(val factorId: String, val secret: String, val uri: Str
  * Business rules stay on the server (RLS, app_command, operations function) so the iPhone version can reuse
  * the same calls.
  */
-class StaffClient(private val store: StaffSessionStore) {
-    private val base = BuildConfig.STAFF_SUPABASE_URL.trimEnd('/')
-    private val key = BuildConfig.STAFF_SUPABASE_KEY
+class StaffClient(
+    private val store: StaffSession,
+    url: String,
+    private val key: String,
+) {
+    private val base = url.trimEnd('/')
     private val json = Json { ignoreUnknownKeys = true; isLenient = true; explicitNulls = false }
-    private val jsonType = "application/json; charset=utf-8".toMediaType()
     private val refreshLock = Mutex()
-    private val http = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
-        .writeTimeout(120, TimeUnit.SECONDS)
-        .build()
+    private val http = createHttpClient(20, 60, 120)
 
     /** Called when the refresh token is no longer valid; the app returns to the linking screen. */
     var onSessionLost: () -> Unit = {}
@@ -88,7 +93,7 @@ class StaffClient(private val store: StaffSessionStore) {
         for (f in factors()) if (f.str("status") == "unverified") unenroll(f.str("id"))
         val body = buildJsonObject {
             put("factor_type", "totp")
-            put("friendly_name", "Etsawaa app ${System.currentTimeMillis()}")
+            put("friendly_name", "Etsawaa app ${Clock.System.now().toEpochMilliseconds()}")
         }
         val res = authed("POST", "$base/auth/v1/factors", body.toString()).jsonObject
         val totp = res["totp"]?.jsonObject ?: throw StaffException("ENROLL_FAILED")
@@ -123,12 +128,12 @@ class StaffClient(private val store: StaffSessionStore) {
         val out = ArrayList<JsonObject>()
         var cursor: String? = null
         while (true) {
-            val url = "$base/rest/v1/$table".toHttpUrl().newBuilder()
-                .addQueryParameter("select", "*")
-                .addQueryParameter("order", pk)
-                .addQueryParameter("limit", "1000")
-                .apply { if (cursor != null) addQueryParameter(pk, "gt.$cursor") }
-                .build().toString()
+            val url = URLBuilder("$base/rest/v1/$table").apply {
+                parameters.append("select", "*")
+                parameters.append("order", pk)
+                parameters.append("limit", "1000")
+                if (cursor != null) parameters.append(pk, "gt.$cursor")
+            }.buildString()
             val page = authed("GET", url, null).jsonArray.map { it.jsonObject }
             out.addAll(page)
             if (page.size < 1000) break
@@ -163,7 +168,7 @@ class StaffClient(private val store: StaffSessionStore) {
     }
 
     /** The website's generic write path: app_command(action, payload, idempotency key). */
-    suspend fun command(action: String, payload: JsonObject, key: String = UUID.randomUUID().toString()): JsonObject {
+    suspend fun command(action: String, payload: JsonObject, key: String = newId()): JsonObject {
         val args = buildJsonObject {
             put("p_action", action)
             put("p_payload", payload)
@@ -192,17 +197,14 @@ class StaffClient(private val store: StaffSessionStore) {
 
     suspend fun upload(bucket: String, path: String, bytes: ByteArray, mime: String, upsert: Boolean = true) {
         withContext(Dispatchers.IO) {
-            suspend fun send(token: String): okhttp3.Response = http.newCall(
-                Request.Builder().url("$base/storage/v1/object/$bucket/${path.trimStart('/')}")
-                    .header("apikey", key)
-                    .header("Authorization", "Bearer $token")
-                    .header("x-upsert", upsert.toString())
-                    .post(bytes.toRequestBody(mime.toMediaType()))
-                    .build(),
-            ).execute()
+            suspend fun send(token: String) = http.request("$base/storage/v1/object/$bucket/${path.trimStart('/')}") {
+                requestData("POST", token, bytes, mime)
+                header("apikey", key)
+                header("x-upsert", upsert.toString())
+            }
             var res = send(validAccess())
-            if (res.code == 401) { res.close(); res = send(forceRefresh()) }
-            res.use { if (!it.isSuccessful) throw StaffException("UPLOAD_FAILED", it.body?.string().orEmpty(), it.code) }
+            if (res.status.value == 401) res = send(forceRefresh())
+            if (!res.status.isSuccess()) throw StaffException("UPLOAD_FAILED", res.bodyAsText(), res.status.value)
         }
     }
 
@@ -214,15 +216,21 @@ class StaffClient(private val store: StaffSessionStore) {
     }
 
     suspend fun download(url: String, portalStorage: Boolean = true): ByteArray = withContext(Dispatchers.IO) {
-        val request = Request.Builder().url(url)
-        if (portalStorage) request.header("apikey", key)
         val maxBytes = if (portalStorage) 20 * 1024 * 1024 else 1024 * 1024
-        http.newCall(request.build()).execute().use {
-            if (!it.isSuccessful) throw StaffException("DOWNLOAD_FAILED", status = it.code)
-            it.body?.byteStream()?.use { input ->
-                val output = java.io.ByteArrayOutputStream(); val buffer = ByteArray(8192)
-                while (true) { val count = input.read(buffer); if (count < 0) break; if (output.size() + count > maxBytes) throw StaffException("DOWNLOAD_FAILED");output.write(buffer,0,count) };output.toByteArray()
-            } ?: ByteArray(0)
+        http.prepareGet(url) {
+            if (portalStorage) header("apikey", key)
+        }.execute { res ->
+            if (!res.status.isSuccess()) throw StaffException("DOWNLOAD_FAILED", status = res.status.value)
+            val output = Buffer()
+            val channel = res.bodyAsChannel()
+            val buffer = ByteArray(8192)
+            while (true) {
+                val count = channel.readAvailable(buffer, 0, buffer.size)
+                if (count < 0) break
+                if (output.size + count > maxBytes) throw StaffException("DOWNLOAD_FAILED")
+                output.write(buffer, 0, count)
+            }
+            output.readByteArray()
         }
     }
 
@@ -239,7 +247,7 @@ class StaffClient(private val store: StaffSessionStore) {
 
     private suspend fun validAccess(): String {
         val access = store.access() ?: throw StaffException("NOT_SIGNED_IN", status = 401)
-        if (store.expiresAt() - 60_000 > System.currentTimeMillis()) return access
+        if (store.expiresAt() - 60_000 > Clock.System.now().toEpochMilliseconds()) return access
         return forceRefresh(access)
     }
 
@@ -263,7 +271,7 @@ class StaffClient(private val store: StaffSessionStore) {
         val tokens = StaffTokens(
             access = access,
             refresh = o.str("refresh_token"),
-            expiresAt = System.currentTimeMillis() + (o["expires_in"]?.toString()?.toLongOrNull() ?: 3600L) * 1000,
+            expiresAt = Clock.System.now().toEpochMilliseconds() + (o["expires_in"]?.toString()?.toLongOrNull() ?: 3600L) * 1000,
             userId = o["user"]?.jsonObject?.str("id") ?: claim(access, "sub").orEmpty(),
         )
         if (tokens.access.isBlank() || tokens.refresh.isBlank()) throw StaffException("SIGN_IN_FAILED")
@@ -278,27 +286,21 @@ class StaffClient(private val store: StaffSessionStore) {
         token: String?,
         extra: Map<String, String> = emptyMap(),
     ): JsonElement = withContext(Dispatchers.IO) {
-        val builder = Request.Builder().url(url)
-            .header("apikey", key)
-            .header("Accept", "application/json")
-            .header("Authorization", "Bearer ${token ?: key}")
-        extra.forEach { (k, v) -> builder.header(k, v) }
-        val reqBody = body?.toRequestBody(jsonType)
-        when (method) {
-            "GET" -> builder.get()
-            "DELETE" -> if (reqBody != null) builder.delete(reqBody) else builder.delete()
-            else -> builder.method(method, reqBody ?: "{}".toRequestBody(jsonType))
-        }
         val res = try {
-            http.newCall(builder.build()).execute()
-        } catch (e: java.io.IOException) {
+            http.request(url) {
+                val content = body ?: if (method in setOf("GET", "DELETE")) null else "{}"
+                requestData(method, token ?: key, content?.encodeToByteArray())
+                header("apikey", key)
+                header("Accept", "application/json")
+                extra.forEach { (name, value) -> header(name, value) }
+            }
+        } catch (e: IOException) {
             throw StaffException("OFFLINE", e.message ?: "OFFLINE")
         }
-        res.use {
-            val text = it.body?.string().orEmpty()
-            if (!it.isSuccessful) throw StaffException(errorCode(text, it.code), errorMessage(text), it.code)
-            if (text.isBlank()) JsonNull else runCatching { json.parseToJsonElement(text) }.getOrDefault(JsonNull)
-        }
+        val text = res.bodyAsText()
+        val status = res.status.value
+        if (!res.status.isSuccess()) throw StaffException(errorCode(text, status), errorMessage(text), status)
+        if (text.isBlank()) JsonNull else runCatching { json.parseToJsonElement(text) }.getOrDefault(JsonNull)
     }
 
     private fun errorCode(text: String, status: Int): String {
@@ -316,9 +318,10 @@ class StaffClient(private val store: StaffSessionStore) {
     private fun errorMessage(text: String): String =
         runCatching { json.parseToJsonElement(text).jsonObject.strOrNull("message") }.getOrNull() ?: text.take(300)
 
+    @OptIn(ExperimentalEncodingApi::class)
     private fun claim(jwt: String, name: String): String? = runCatching {
         val part = jwt.split(".")[1]
-        val decoded = String(Base64.decode(part, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING))
+        val decoded = Base64.UrlSafe.decode(part.padEnd((part.length + 3) / 4 * 4, '=')).decodeToString()
         json.parseToJsonElement(decoded).jsonObject.strOrNull(name)
     }.getOrNull()
 

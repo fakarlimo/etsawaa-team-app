@@ -1,5 +1,20 @@
 package com.etsawaa.mail.data
 
+import com.etsawaa.mail.platform.newId
+import io.ktor.client.HttpClient
+import io.ktor.client.request.request
+import io.ktor.client.request.prepareGet
+import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.bodyAsChannel
+import io.ktor.http.URLBuilder
+import io.ktor.http.contentLength
+import io.ktor.http.isSuccess
+import io.ktor.http.encodeURLParameter
+import io.ktor.utils.io.readAvailable
+import io.ktor.utils.io.errors.IOException
+import okio.FileSystem
+import okio.Path
+import okio.buffer
 import com.etsawaa.mail.domain.AccountProfile
 import com.etsawaa.mail.domain.AppReleaseInfo
 import com.etsawaa.mail.domain.AttachmentItem
@@ -17,14 +32,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonPrimitive
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import java.io.File
-import java.io.FileOutputStream
-import java.util.concurrent.TimeUnit
 
 class ApiHttpException(
     val statusCode: Int,
@@ -225,7 +232,7 @@ interface MailCredentials {
 class MobileApiClient(
     private val sessionStore: MailCredentials,
     private val onSessionRevoked: suspend () -> Unit,
-    private val httpClient: OkHttpClient = defaultHttpClient(),
+    private val httpClient: HttpClient = createHttpClient(20, 45, 60),
 ) {
     val json = Json {
         ignoreUnknownKeys = true
@@ -233,17 +240,7 @@ class MobileApiClient(
         explicitNulls = false
     }
 
-    companion object {
-        private fun defaultHttpClient(): OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(45, TimeUnit.SECONDS)
-        .writeTimeout(60, TimeUnit.SECONDS)
-        .build()
-
-    }
-
     private val refreshMutex = Mutex()
-    private val jsonMedia = "application/json; charset=utf-8".toMediaType()
 
     private suspend fun apiBase(): String =
         "${sessionStore.getServerUrl().trimEnd('/')}/api/mobile/v1"
@@ -251,27 +248,21 @@ class MobileApiClient(
     suspend fun login(email: String, password: String, deviceName: String): LoginResponse =
         withContext(Dispatchers.IO) {
             val payload = """{"email":${json.encodeToString(kotlinx.serialization.serializer(), email)},"password":${json.encodeToString(kotlinx.serialization.serializer(), password)},"deviceName":${json.encodeToString(kotlinx.serialization.serializer(), deviceName)}}"""
-            val req = Request.Builder()
-                .url("${apiBase()}/auth/login")
-                .post(payload.toRequestBody(jsonMedia))
-                .build()
-            httpClient.newCall(req).execute().use { res ->
-                val raw = res.body?.string().orEmpty()
-                if (!res.isSuccessful) {
-                    throw parseApiError(res.code, raw)
-                }
-                json.decodeFromString(LoginResponse.serializer(), raw)
+            val res = httpClient.request("${apiBase()}/auth/login") {
+                requestData("POST", bytes = payload.encodeToByteArray())
             }
+            val raw = res.bodyAsText()
+            if (!res.status.isSuccess()) throw parseApiError(res.status.value, raw)
+            json.decodeFromString(LoginResponse.serializer(), raw)
         }
 
-    suspend fun logoutRemote() = withContext(Dispatchers.IO) {
-        val token = sessionStore.getAccessToken() ?: return@withContext
-        val req = Request.Builder()
-            .url("${apiBase()}/auth/logout")
-            .header("Authorization", "Bearer $token")
-            .post("{}".toRequestBody(jsonMedia))
-            .build()
-        runCatching { httpClient.newCall(req).execute().close() }
+    suspend fun logoutRemote() {
+        val token = sessionStore.getAccessToken() ?: return
+        runCatching {
+            httpClient.request("${apiBase()}/auth/logout") {
+                requestData("POST", token, "{}".encodeToByteArray())
+            }
+        }
     }
 
     suspend fun registerFcmToken(fcmToken: String) {
@@ -296,21 +287,20 @@ class MobileApiClient(
         position: Int = 0,
         limit: Int = 50,
     ): MessagesListResponse {
-        val baseUrl = "${apiBase()}/messages".toHttpUrlOrNull()!!
-        val url = baseUrl.newBuilder().apply {
-            if (!mailboxId.isNullOrBlank()) addQueryParameter("mailboxId", mailboxId)
-            if (query.isNotBlank()) addQueryParameter("q", query)
-            if (filter.isNotBlank()) addQueryParameter("filter", filter)
-            if (allMail) addQueryParameter("allMail", "1")
-            addQueryParameter("position", position.toString())
-            addQueryParameter("limit", limit.toString())
+        val url = URLBuilder("${apiBase()}/messages").apply {
+            if (!mailboxId.isNullOrBlank()) parameters.append("mailboxId", mailboxId)
+            if (query.isNotBlank()) parameters.append("q", query)
+            if (filter.isNotBlank()) parameters.append("filter", filter)
+            if (allMail) parameters.append("allMail", "1")
+            parameters.append("position", position.toString())
+            parameters.append("limit", limit.toString())
         }.build()
         val raw = executeAuthenticatedUrl("GET", url.toString(), null)
         return json.decodeFromString(MessagesListResponse.serializer(), raw)
     }
 
     suspend fun fetchMessageDetail(messageId: String, showImages: Boolean): MessageDetail {
-        val encoded = java.net.URLEncoder.encode(messageId, "UTF-8")
+        val encoded = messageId.encodeURLParameter(spaceToPlus = true)
         val flag = if (showImages) "1" else "0"
         val raw = executeAuthenticatedJson("GET", "/messages/$encoded?showImages=$flag", null)
         return json.decodeFromString(MessageDetailResponse.serializer(), raw).message
@@ -343,8 +333,8 @@ class MobileApiClient(
 
     suspend fun uploadAttachment(name: String, mimeType: String, bytes: ByteArray): AttachmentItem =
         withContext(Dispatchers.IO) {
-            val encodedName = java.net.URLEncoder.encode(name, "UTF-8")
-            val media = (mimeType.ifBlank { "application/octet-stream" }).toMediaType()
+            val encodedName = name.encodeURLParameter(spaceToPlus = true)
+            val media = mimeType.ifBlank { "application/octet-stream" }
             val raw = executeAuthenticatedRaw(
                 method = "POST",
                 url = "${apiBase()}/attachments/upload?name=$encodedName",
@@ -354,11 +344,11 @@ class MobileApiClient(
             json.decodeFromString(UploadAttachmentResponse.serializer(), raw).attachment
         }
 
-    suspend fun downloadAttachmentToFile(blobId: String, name: String, mimeType: String, destFile: File): File =
+    suspend fun downloadAttachmentToFile(blobId: String, name: String, mimeType: String, destFile: Path): Path =
         withContext(Dispatchers.IO) {
-            val encBlob = java.net.URLEncoder.encode(blobId, "UTF-8")
-            val encName = java.net.URLEncoder.encode(name, "UTF-8")
-            val encType = java.net.URLEncoder.encode(mimeType, "UTF-8")
+            val encBlob = blobId.encodeURLParameter(spaceToPlus = true)
+            val encName = name.encodeURLParameter(spaceToPlus = true)
+            val encType = mimeType.encodeURLParameter(spaceToPlus = true)
             downloadAuthenticatedStream("${apiBase()}/attachments/$encBlob?name=$encName&type=$encType", destFile)
             destFile
         }
@@ -370,7 +360,7 @@ class MobileApiClient(
     }
 
     suspend fun deleteServerDraft(serverDraftId: String) {
-        val enc = java.net.URLEncoder.encode(serverDraftId, "UTF-8")
+        val enc = serverDraftId.encodeURLParameter(spaceToPlus = true)
         executeAuthenticatedJson("DELETE", "/drafts/$enc", null)
     }
 
@@ -411,7 +401,7 @@ class MobileApiClient(
         return if (parsed.available) parsed.release else null
     }
 
-    suspend fun downloadUpdateApk(destFile: File, onProgress: (Float) -> Unit = {}): File =
+    suspend fun downloadUpdateApk(destFile: Path, onProgress: (Float) -> Unit = {}): Path =
         withContext(Dispatchers.IO) {
             downloadAuthenticatedStream("${apiBase()}/app/download", destFile, onProgress = onProgress)
             destFile
@@ -424,7 +414,7 @@ class MobileApiClient(
         executeAuthenticatedRaw(
             method = method,
             url = fullUrl,
-            bodyBytes = jsonBody?.toByteArray(Charsets.UTF_8),
+            bodyBytes = jsonBody?.encodeToByteArray(),
             mediaTypeStr = "application/json; charset=utf-8",
         )
 
@@ -438,114 +428,99 @@ class MobileApiClient(
         val access = sessionStore.getAccessToken()
             ?: throw ApiHttpException(401, "UNAUTHORIZED", "Not signed in")
 
-        val reqBuilder = Request.Builder()
-            .url(url)
-            .header("Authorization", "Bearer $access")
-
-        when (method) {
-            "GET" -> reqBuilder.get()
-            "DELETE" -> reqBuilder.delete(bodyBytes?.toRequestBody(mediaTypeStr.toMediaType()))
-            else -> reqBuilder.method(method, (bodyBytes ?: ByteArray(0)).toRequestBody(mediaTypeStr.toMediaType()))
+        val res = httpClient.request(url) {
+            val content = if (method == "GET" || method == "DELETE") bodyBytes else bodyBytes ?: ByteArray(0)
+            requestData(method, access, content, mediaTypeStr)
         }
-
-        httpClient.newCall(reqBuilder.build()).execute().use { res ->
-            val raw = res.body?.string().orEmpty()
-            if (res.code == 401) {
-                val err = parseApiError(401, raw)
-                if (!allowRetry) {
-                    throw err
-                }
-                val refreshed = tryRefreshAccessToken(previousAccess = access)
-                if (!refreshed) {
-                    if (sessionStore.getAccessToken() == access) onSessionRevoked()
-                    throw err
-                }
-                return@withContext executeAuthenticatedRaw(method, url, bodyBytes, mediaTypeStr, allowRetry = false)
+        val raw = res.bodyAsText()
+        if (res.status.value == 401) {
+            val error = parseApiError(401, raw)
+            if (!allowRetry) throw error
+            if (!tryRefreshAccessToken(access)) {
+                if (sessionStore.getAccessToken() == access) onSessionRevoked()
+                throw error
             }
-            if (!res.isSuccessful) {
-                throw parseApiError(res.code, raw)
-            }
-            raw
+            return@withContext executeAuthenticatedRaw(method, url, bodyBytes, mediaTypeStr, allowRetry = false)
         }
+        if (!res.status.isSuccess()) throw parseApiError(res.status.value, raw)
+        raw
     }
 
     private suspend fun downloadAuthenticatedStream(
         url: String,
-        destFile: File,
+        destFile: Path,
         allowRetry: Boolean = true,
         onProgress: (Float) -> Unit = {},
     ) {
         val access = sessionStore.getAccessToken()
             ?: throw ApiHttpException(401, "UNAUTHORIZED", "Not signed in")
-        val req = Request.Builder()
-            .url(url)
-            .header("Authorization", "Bearer $access")
-            .get()
-            .build()
-
-        httpClient.newCall(req).execute().use { res ->
-            if (res.code == 401) {
-                if (!allowRetry) throw ApiHttpException(401, "UNAUTHORIZED", "Unauthorized")
-                if (!tryRefreshAccessToken(access)) {
-                    if (sessionStore.getAccessToken() == access) onSessionRevoked()
-                    throw ApiHttpException(401, "ACCOUNT_REVOKED", "Unauthorized")
-                }
-                downloadAuthenticatedStream(url, destFile, allowRetry = false, onProgress = onProgress)
-                return
+        val downloaded = httpClient.prepareGet(url) {
+            requestData("GET", access)
+        }.execute { res ->
+            if (res.status.value == 401) return@execute false
+            if (!res.status.isSuccess()) {
+                val code = res.status.value
+                throw ApiHttpException(code, "DOWNLOAD_FAILED", "Download failed ($code)")
             }
-            if (!res.isSuccessful || res.body == null) {
-                throw ApiHttpException(res.code, "DOWNLOAD_FAILED", "Download failed (${res.code})")
-            }
-            destFile.parentFile?.mkdirs()
-            val tmpFile = File(destFile.parentFile, "${destFile.name}.part")
-            val total = res.body!!.contentLength()
-            res.body!!.byteStream().use { input ->
-                FileOutputStream(tmpFile).use { output ->
+            val fs = FileSystem.SYSTEM
+            val parent = requireNotNull(destFile.parent)
+            fs.createDirectories(parent)
+            val temp = parent / "${destFile.name}.${newId()}.part"
+            try {
+                val total = res.contentLength()
+                val channel = res.bodyAsChannel()
+                fs.sink(temp).buffer().use { output ->
                     val buffer = ByteArray(64 * 1024)
                     var done = 0L
                     var lastReported = -1
                     while (true) {
-                        val read = input.read(buffer)
-                        if (read < 0) break
-                        output.write(buffer, 0, read)
-                        done += read
-                        if (total > 0) {
-                            val pct = ((done * 100) / total).toInt()
-                            if (pct != lastReported) {
-                                lastReported = pct
-                                onProgress(pct / 100f)
+                        val count = channel.readAvailable(buffer, 0, buffer.size)
+                        if (count < 0) break
+                        output.write(buffer, 0, count)
+                        done += count
+                        if (total != null && total > 0) {
+                            val percent = ((done * 100) / total).toInt().coerceAtMost(100)
+                            if (percent != lastReported) {
+                                lastReported = percent
+                                onProgress(percent / 100f)
                             }
                         }
                     }
+                    if (total != null && done != total) throw IOException("Incomplete download")
                 }
+                fs.atomicMove(temp, destFile)
+            } finally {
+                fs.delete(temp)
             }
-            if (destFile.exists()) destFile.delete()
-            tmpFile.renameTo(destFile)
+            true
         }
+        if (downloaded) return
+        if (!allowRetry) throw ApiHttpException(401, "UNAUTHORIZED", "Unauthorized")
+        if (!tryRefreshAccessToken(access)) {
+            if (sessionStore.getAccessToken() == access) onSessionRevoked()
+            throw ApiHttpException(401, "ACCOUNT_REVOKED", "Unauthorized")
+        }
+        downloadAuthenticatedStream(url, destFile, allowRetry = false, onProgress = onProgress)
     }
 
     private suspend fun tryRefreshAccessToken(previousAccess: String): Boolean = refreshMutex.withLock {
         val currentAccess = sessionStore.getAccessToken()
-        if (!currentAccess.isNullOrBlank() && currentAccess != previousAccess) {
-            return@withLock true
-        }
-        val refresh = sessionStore.getRefreshToken() ?: throw ApiHttpException(401, "REFRESH_UNAVAILABLE", "Refresh unavailable")
+        if (!currentAccess.isNullOrBlank() && currentAccess != previousAccess) return@withLock true
+        val refresh = sessionStore.getRefreshToken()
+            ?: throw ApiHttpException(401, "REFRESH_UNAVAILABLE", "Refresh unavailable")
         val body = """{"refreshToken":${json.encodeToString(kotlinx.serialization.serializer(), refresh)}}"""
-        val req = Request.Builder()
-            .url("${apiBase()}/auth/refresh")
-            .post(body.toRequestBody(jsonMedia))
-            .build()
-        return@withLock run {
-            httpClient.newCall(req).execute().use { res ->
-                if (res.code == 401) return@use false
-                if (!res.isSuccessful) throw parseApiError(res.code, res.body?.string().orEmpty())
-                val parsed = json.decodeFromString(RefreshResponse.serializer(), res.body?.string().orEmpty())
-                if (parsed.ok && parsed.accessToken.isNotBlank() && parsed.refreshToken.isNotBlank()) {
-                    sessionStore.updateTokens(parsed.accessToken, parsed.refreshToken)
-                    true
-                } else throw java.io.IOException("Invalid refresh response")
-            }
+        val res = httpClient.request("${apiBase()}/auth/refresh") {
+            requestData("POST", bytes = body.encodeToByteArray())
         }
+        if (res.status.value == 401) return@withLock false
+        val raw = res.bodyAsText()
+        if (!res.status.isSuccess()) throw parseApiError(res.status.value, raw)
+        val parsed = json.decodeFromString(RefreshResponse.serializer(), raw)
+        if (!parsed.ok || parsed.accessToken.isBlank() || parsed.refreshToken.isBlank()) {
+            throw IOException("Invalid refresh response")
+        }
+        sessionStore.updateTokens(parsed.accessToken, parsed.refreshToken)
+        true
     }
 
     private fun parseApiError(statusCode: Int, rawBody: String): ApiHttpException {

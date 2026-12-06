@@ -1,5 +1,6 @@
 package com.etsawaa.mail.updater
 
+import okio.Path.Companion.toOkioPath
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -39,7 +40,7 @@ class ApkUpdateManager(
             cleanupCachedApks()
             val targetFile = File(updatesDir, "etsawaa-mail-v${release.versionCode}.apk")
             runCatching {
-                apiClient.downloadUpdateApk(targetFile, onProgress)
+                apiClient.downloadUpdateApk(targetFile.toOkioPath(), onProgress)
             }.onFailure { err ->
                 targetFile.delete()
                 return@withContext UpdateInstallStep.Failed(err.message ?: "Download failed")

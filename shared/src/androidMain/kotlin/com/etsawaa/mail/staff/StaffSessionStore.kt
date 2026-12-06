@@ -19,8 +19,8 @@ import kotlinx.coroutines.flow.map
 private val Context.staffDataStore: DataStore<Preferences> by preferencesDataStore(name = "etsawaa_staff_prefs")
 
 /** Staff portal session, encrypted with a key held in the Android Keystore (separate from the mail session). */
-class StaffSessionStore(private val context: Context) {
-    @Volatile var generation: Long = 0; private set
+class StaffSessionStore(private val context: Context) : StaffSession {
+    @Volatile override var generation: Long = 0; private set
     private val keyAccess = stringPreferencesKey("enc_access")
     private val keyRefresh = stringPreferencesKey("enc_refresh")
     private val keyExpires = longPreferencesKey("expires_at")
@@ -45,34 +45,34 @@ class StaffSessionStore(private val context: Context) {
     private fun dec(v: String?) = v?.let { runCatching { String(aead.decrypt(Base64.decode(it, Base64.NO_WRAP), ad)) }.getOrNull() }
 
     /** True while a refresh token is stored (the portal is linked). */
-    val linked: Flow<Boolean> = context.staffDataStore.data.map { !it[keyRefresh].isNullOrBlank() }
-    val email: Flow<String?> = context.staffDataStore.data.map { it[keyEmail] }
+    override val linked: Flow<Boolean> = context.staffDataStore.data.map { !it[keyRefresh].isNullOrBlank() }
+    override val email: Flow<String?> = context.staffDataStore.data.map { it[keyEmail] }
 
-    suspend fun save(t: StaffTokens, expected: Long = generation) {
+    override suspend fun save(tokens: StaffTokens, expected: Long) {
         context.staffDataStore.edit {
             if (expected != generation) throw kotlinx.coroutines.CancellationException()
-            it[keyAccess] = enc(t.access)
-            it[keyRefresh] = enc(t.refresh)
-            it[keyExpires] = t.expiresAt
-            if (t.userId.isNotBlank()) it[keyUser] = t.userId
+            it[keyAccess] = enc(tokens.access)
+            it[keyRefresh] = enc(tokens.refresh)
+            it[keyExpires] = tokens.expiresAt
+            if (tokens.userId.isNotBlank()) it[keyUser] = tokens.userId
         }
     }
 
-    suspend fun setEmail(email: String) { context.staffDataStore.edit { it[keyEmail] = email } }
-    suspend fun access(): String? = dec(context.staffDataStore.data.first()[keyAccess])
-    suspend fun refresh(): String? = dec(context.staffDataStore.data.first()[keyRefresh])
-    suspend fun expiresAt(): Long = context.staffDataStore.data.first()[keyExpires] ?: 0L
-    suspend fun userId(): String? = context.staffDataStore.data.first()[keyUser]
-    suspend fun pushToken(): String? = context.staffDataStore.data.first()[keyPushToken]
-    suspend fun setPushToken(token: String?) {
+    override suspend fun setEmail(email: String) { context.staffDataStore.edit { it[keyEmail] = email } }
+    override suspend fun access(): String? = dec(context.staffDataStore.data.first()[keyAccess])
+    override suspend fun refresh(): String? = dec(context.staffDataStore.data.first()[keyRefresh])
+    override suspend fun expiresAt(): Long = context.staffDataStore.data.first()[keyExpires] ?: 0L
+    override suspend fun userId(): String? = context.staffDataStore.data.first()[keyUser]
+    override suspend fun pushToken(): String? = context.staffDataStore.data.first()[keyPushToken]
+    override suspend fun setPushToken(token: String?) {
         context.staffDataStore.edit { if (token == null) it.remove(keyPushToken) else it[keyPushToken] = token }
     }
 
     /** Last known profile JSON, so the shell can draw instantly while the network loads. */
-    suspend fun cachedProfile(): String? = context.staffDataStore.data.first()[keyCache]
-    suspend fun cacheProfile(json: String, userId: String) { context.staffDataStore.edit { if (it[keyUser] == userId) it[keyCache] = json } }
+    override suspend fun cachedProfile(): String? = context.staffDataStore.data.first()[keyCache]
+    override suspend fun cacheProfile(json: String, userId: String) { context.staffDataStore.edit { if (it[keyUser] == userId) it[keyCache] = json } }
 
-    suspend fun clear() {
+    override suspend fun clear() {
         generation++
         context.staffDataStore.edit { it.clear() }
     }

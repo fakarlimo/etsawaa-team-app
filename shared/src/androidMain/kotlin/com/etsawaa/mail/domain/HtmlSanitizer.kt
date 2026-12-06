@@ -6,12 +6,7 @@ import org.jsoup.nodes.Element
 import org.jsoup.nodes.TextNode
 import org.jsoup.safety.Safelist
 
-data class SanitizedEmailResult(
-    val html: String,
-    val blockedRemoteImages: Boolean,
-)
-
-object HtmlSanitizer {
+actual object HtmlSanitizer {
     private val URL_IN_CSS_REGEX = Regex("url\\(\\s*['\"]?https?:[^)]*\\)", RegexOption.IGNORE_CASE)
     private val CSS_IMPORT_REGEX = Regex("@import[^;]+;", RegexOption.IGNORE_CASE)
     private val CSS_EXPRESSION_REGEX = Regex("expression\\s*\\([^)]*\\)", RegexOption.IGNORE_CASE)
@@ -22,7 +17,7 @@ object HtmlSanitizer {
      * Strips scripts, iframes, forms, event handlers, and blocks remote http/https images & CSS URLs
      * unless `showImages == true`. Preserves safe inline `data:image/(png|jpeg|gif|webp);base64,...` images.
      */
-    fun sanitizeIncomingEmailHtml(rawHtml: String, showImages: Boolean): SanitizedEmailResult {
+    actual fun sanitizeIncomingEmailHtml(rawHtml: String, showImages: Boolean): SanitizedEmailResult {
         var blocked = false
         val doc = Jsoup.parseBodyFragment(rawHtml)
         doc.outputSettings().prettyPrint(false)
@@ -104,7 +99,7 @@ object HtmlSanitizer {
     /**
      * Strict whitelist sanitizer for rich-text HTML composed inside the app before draft save or send.
      */
-    fun sanitizeComposedHtml(rawHtml: String): String {
+    actual fun sanitizeComposedHtml(rawHtml: String): String {
         val safelist = Safelist.none()
             .addTags(
                 "p", "div", "br", "strong", "b", "em", "i", "u", "s", "del", "strike",
@@ -118,7 +113,7 @@ object HtmlSanitizer {
         return Jsoup.clean(rawHtml, "", safelist, Document.OutputSettings().prettyPrint(false))
     }
 
-    fun plainTextToHtml(text: String): String {
+    actual fun plainTextToHtml(text: String): String {
         val escaped = text
             .replace("&", "&amp;")
             .replace("<", "&lt;")
@@ -134,7 +129,7 @@ object HtmlSanitizer {
      * Converts sanitised rich-text HTML into a clean, readable `text/plain` alternative
      * preserving paragraphs, bullet/numbered lists, blockquotes, and link URLs.
      */
-    fun htmlToPlainText(html: String): String {
+    actual fun htmlToPlainText(html: String): String {
         val doc = Jsoup.parseBodyFragment(html)
         val sb = StringBuilder()
 

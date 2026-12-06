@@ -1,5 +1,7 @@
 package com.etsawaa.mail
 
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.okhttp.OkHttp
 import com.etsawaa.mail.data.*
 import kotlinx.coroutines.runBlocking
 import okhttp3.*
@@ -28,7 +30,7 @@ class MailRefreshFailureTest {
             if(isRefresh && refreshCode==null)throw IOException("offline fixture")
             Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(if(isRefresh)refreshCode!! else 401).message("fixture").body((if(isRefresh)refreshBody else "{\"ok\":false,\"code\":\"UNAUTHORIZED\"}").toResponseBody("application/json".toMediaType())).build()
         }.build()
-        val client=MobileApiClient(credentials,{revoked++},http)
+        val client=MobileApiClient(credentials,{revoked++}, HttpClient(OkHttp) { engine { preconfigured = http } })
         assertTrue(runCatching{client.bootstrap()}.isFailure)
         assertEquals(expectedRevocations,revoked)
         if(expectedRevocations==0 && refreshCode!=200)assertEquals("saved-refresh",credentials.refresh)

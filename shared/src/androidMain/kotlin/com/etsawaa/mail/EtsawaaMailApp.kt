@@ -1,7 +1,9 @@
 package com.etsawaa.mail
 
+import com.etsawaa.mail.data.AndroidMailPlatform
 import android.app.Application
 import com.etsawaa.mail.data.MailDatabase
+import com.etsawaa.mail.data.openMailDatabase
 import com.etsawaa.mail.data.MailRepository
 import com.etsawaa.mail.data.MobileApiClient
 import com.etsawaa.mail.data.SecureSessionStore
@@ -37,18 +39,18 @@ class EtsawaaMailApp : Application() {
         AppNotificationHelper.ensureChannels(this)
 
         sessionStore = SecureSessionStore(this)
-        database = MailDatabase.getInstance(this)
+        database = openMailDatabase(this)
         apiClient = MobileApiClient(
             sessionStore = sessionStore,
             onSessionRevoked = { repository.handleSessionRevoked() },
         )
         repository = MailRepository(
-            appContext = this,
+            platform = AndroidMailPlatform(this, sessionStore, apiClient),
             sessionStore = sessionStore,
             db = database,
             apiClient = apiClient,
         )
-        staff = com.etsawaa.mail.staff.StaffRepository(this)
+        staff = com.etsawaa.mail.staff.createStaffRepository(this)
         updateManager = ApkUpdateManager(
             context = this,
             apiClient = apiClient,

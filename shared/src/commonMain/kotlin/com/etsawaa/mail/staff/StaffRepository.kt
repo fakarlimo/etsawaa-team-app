@@ -1,7 +1,8 @@
 package com.etsawaa.mail.staff
 
-import android.content.Context
-import com.etsawaa.mail.BuildConfig
+import com.etsawaa.mail.platform.PlatformLock
+import com.etsawaa.mail.platform.newId
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -33,10 +34,14 @@ data class TableState(val rows: List<JsonObject> = emptyList(), val loading: Boo
  * Shared cache of portal tables for the whole app. Screens ask for a table, the repository loads it once and
  * refreshes everything that is loaded after any write (the website does the same with React Query).
  */
-class StaffRepository(private val context: Context) {
-    val store = StaffSessionStore(context)
-    val client = StaffClient(store)
-    val i18n = StaffI18n(context)
+class StaffRepository(
+    val store: StaffSession,
+    val client: StaffClient,
+    val i18n: StaffI18n,
+    private val platformId: String,
+    private val appVersion: String,
+    private val onClearAccount: () -> Unit,
+) {
     @Volatile var generation: Long = 0; private set
     private var accountJob = SupervisorJob()
     private var scope = CoroutineScope(accountJob + Dispatchers.IO)
@@ -60,6 +65,8 @@ class StaffRepository(private val context: Context) {
     private var refreshJob: kotlinx.coroutines.Job? = null
     @Volatile private var refreshQueued = false
     private val loadLocks = HashMap<String, Mutex>()
+    private val loadLock = PlatformLock()
+    private val queueLock = PlatformLock()
 
     /** Link from a tapped notification, opened once the shell is showing. */
     val pendingHref = MutableStateFlow<String?>(null)
@@ -86,9 +93,7 @@ class StaffRepository(private val context: Context) {
         _hiddenPages.value = emptySet()
         if (notifyAuth || pendingHrefOwner.value == null) pendingHref.value = null
         if (notifyAuth) { pendingMailOpen.value=false; pendingHrefOwner.value=null }
-        com.etsawaa.mail.ui.staff.PortalImages.clear()
-        com.etsawaa.mail.notifications.StaffNotifications.cancelAll(context)
-        androidx.work.WorkManager.getInstance(context).cancelAllWorkByTag("staff")
+        onClearAccount()
         if (notifyAuth) onInvalidated()
     }
 
@@ -138,7 +143,7 @@ class StaffRepository(private val context: Context) {
     suspend fun load(table: String, publishRevision: Boolean = true) {
         if (_profile.value == null) return
         val epoch = generation
-        val lock = synchronized(loadLocks) { loadLocks.getOrPut(table) { Mutex() } }
+        val lock = loadLock.locked { loadLocks.getOrPut(table) { Mutex() } }
         lock.withLock {
             if (epoch != generation) return
             _tables.update { it + (table to (it[table] ?: TableState()).copy(loading = true, error = null)) }
@@ -179,23 +184,31 @@ class StaffRepository(private val context: Context) {
       }
     }
 
-    @Synchronized fun refreshAllAsync() {
-        refreshQueued=true
-        if(refreshJob?.isActive==true)return
-        refreshJob=scope.launch {
-            while (true) {
-                synchronized(this@StaffRepository) {
-                    if (!refreshQueued) { refreshJob=null; return@launch }
-                    refreshQueued=false
+    fun refreshAllAsync() {
+        queueLock.locked {
+            refreshQueued = true
+            if (refreshJob?.isActive == true) return@locked
+            refreshJob = scope.launch {
+                while (true) {
+                    val refresh = queueLock.locked {
+                        if (!refreshQueued) {
+                            refreshJob = null
+                            false
+                        } else {
+                            refreshQueued = false
+                            true
+                        }
+                    }
+                    if (!refresh) return@launch
+                    kotlinx.coroutines.delay(150)
+                    refreshAll()
                 }
-                kotlinx.coroutines.delay(150)
-                refreshAll()
             }
         }
     }
 
     /** app_command write; refreshes loaded data on success. */
-    suspend fun command(action: String, payload: JsonObject, key: String = java.util.UUID.randomUUID().toString()): JsonObject {
+    suspend fun command(action: String, payload: JsonObject, key: String = newId()): JsonObject {
         val epoch = generation
         val res = client.command(action, payload, key)
         if (epoch != generation) throw kotlinx.coroutines.CancellationException()
@@ -243,7 +256,7 @@ class StaffRepository(private val context: Context) {
         if (client.userId() == null || store.pushToken() == token) return
         val epoch = generation
         client.rpc("register_push_device", buildJsonObject {
-            put("p_token", token); put("p_platform", "android"); put("p_app_version", BuildConfig.VERSION_NAME)
+            put("p_token", token); put("p_platform", platformId); put("p_app_version", appVersion)
         })
         if (epoch == generation) store.setPushToken(token)
     }

@@ -1,6 +1,12 @@
 package com.etsawaa.mail.data
 
-import android.content.Context
+import androidx.room.ConstructedBy
+import androidx.room.RoomDatabaseConstructor
+import androidx.room.migration.Migration
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.execSQL
+import kotlinx.coroutines.Dispatchers
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -8,7 +14,6 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
-import androidx.room.Room
 import androidx.room.RoomDatabase
 import kotlinx.coroutines.flow.Flow
 
@@ -208,6 +213,7 @@ interface MailDao {
     suspend fun clearNotified()
 }
 
+@ConstructedBy(MailDatabaseConstructor::class)
 @Database(
     entities = [
         MailboxEntity::class,
@@ -234,25 +240,21 @@ abstract class MailDatabase : RoomDatabase() {
         dao.clearPendingActions()
         dao.clearNotified()
     }
-
-    companion object {
-        @Volatile
-        private var instance: MailDatabase? = null
-
-        fun getInstance(context: Context): MailDatabase =
-            instance ?: synchronized(this) {
-                instance ?: Room.databaseBuilder(
-                    context.applicationContext,
-                    MailDatabase::class.java,
-                    "etsawaa_mail.db"
-                )
-                    .addMigrations(object : androidx.room.migration.Migration(1, 2) {
-                        override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
-                            db.execSQL("ALTER TABLE mailboxes ADD COLUMN color TEXT")
-                        }
-                    })
-                    .build()
-                    .also { instance = it }
-            }
-    }
 }
+
+@Suppress("NO_ACTUAL_FOR_EXPECT")
+expect object MailDatabaseConstructor : RoomDatabaseConstructor<MailDatabase> {
+    override fun initialize(): MailDatabase
+}
+
+const val MAIL_DATABASE_NAME = "etsawaa_mail.db"
+
+fun buildMailDatabase(builder: RoomDatabase.Builder<MailDatabase>): MailDatabase = builder
+    .setDriver(BundledSQLiteDriver())
+    .setQueryCoroutineContext(Dispatchers.IO)
+    .addMigrations(object : Migration(1, 2) {
+        override fun migrate(connection: SQLiteConnection) {
+            connection.execSQL("ALTER TABLE mailboxes ADD COLUMN color TEXT")
+        }
+    })
+    .build()

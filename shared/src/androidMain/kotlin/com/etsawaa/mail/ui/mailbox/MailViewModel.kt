@@ -1,5 +1,6 @@
 package com.etsawaa.mail.ui.mailbox
 
+import com.etsawaa.mail.data.uploadFromAndroidUri
 import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
@@ -604,7 +605,7 @@ class MailViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repo.downloadAttachmentToCache(item)
                 .onSuccess { file ->
-                    _effects.tryEmit(UiEffect.OpenAttachment(file, item.type))
+                    _effects.tryEmit(UiEffect.OpenAttachment(file.toFile(), item.type))
                 }
                 .onFailure {
                     _uiState.update { it.copy(snackbarMessage = str(R.string.error)) }
@@ -616,7 +617,7 @@ class MailViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repo.downloadAttachmentToCache(item)
                 .onSuccess { file ->
-                    _effects.tryEmit(UiEffect.SaveAttachment(file, item.name, item.type))
+                    _effects.tryEmit(UiEffect.SaveAttachment(file.toFile(), item.name, item.type))
                 }
                 .onFailure {
                     _uiState.update { it.copy(snackbarMessage = str(R.string.error)) }
@@ -817,7 +818,7 @@ class MailViewModel(application: Application) : AndroidViewModel(application) {
             val currentList = currentDraft.attachments.toMutableList()
             for (uri in uris) {
                 val curTotal = currentList.sumOf { it.size }
-                val uploaded = repo.uploadAttachmentFromUri(uri)
+                val uploaded = repo.uploadFromAndroidUri(app, uri)
                 uploaded.onSuccess { item ->
                     if (curTotal + item.size > EmailUtils.MAX_ATTACHMENT_BYTES) {
                         _uiState.update { it.copy(composeError = str(R.string.too_large)) }

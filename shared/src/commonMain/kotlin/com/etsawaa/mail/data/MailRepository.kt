@@ -1,9 +1,11 @@
 package com.etsawaa.mail.data
 
-import android.content.Context
-import android.net.Uri
-import android.os.Build
-import android.provider.OpenableColumns
+import com.etsawaa.mail.platform.newId
+import io.ktor.utils.io.errors.IOException
+import kotlinx.datetime.Clock
+import okio.FileSystem
+import okio.Path
+import okio.Path.Companion.toOkioPath
 import com.etsawaa.mail.domain.AccountProfile
 import com.etsawaa.mail.domain.AttachmentItem
 import com.etsawaa.mail.domain.EmailAddr
@@ -15,9 +17,6 @@ import com.etsawaa.mail.domain.MessageDetail
 import com.etsawaa.mail.domain.MessageFilter
 import com.etsawaa.mail.domain.MessageSummary
 import com.etsawaa.mail.domain.VacationConfig
-import com.etsawaa.mail.notifications.AppNotificationHelper
-import com.etsawaa.mail.notifications.MailWorkScheduler
-import com.etsawaa.mail.notifications.PushManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -27,9 +26,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
-import java.io.File
-import java.io.IOException
-import java.util.UUID
 
 sealed class SendOutcome {
     data class Sent(val messageId: String) : SendOutcome()
@@ -37,8 +33,8 @@ sealed class SendOutcome {
 }
 
 class MailRepository(
-    private val appContext: Context,
-    val sessionStore: SecureSessionStore,
+    private val platform: MailPlatform,
+    val sessionStore: MailSession,
     private val db: MailDatabase,
     val apiClient: MobileApiClient,
 ) {
@@ -102,7 +98,7 @@ class MailRepository(
 
     suspend fun signIn(rawEmail: String, password: String): Result<AccountProfile> = runCatching {
         val normalizedEmail = EmailUtils.normalizeLoginEmail(rawEmail)
-        val deviceName = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
+        val deviceName = platform.deviceName
         val res = apiClient.login(normalizedEmail, password, deviceName)
         val account = res.account ?: AccountProfile(email = normalizedEmail, name = normalizedEmail.substringBefore("@"))
 
@@ -122,8 +118,7 @@ class MailRepository(
                 val listRes = apiClient.fetchMessages(inbox.id, "", "", false, 0, 50)
                 upsertMessageSummaries(listRes.items)
                 sessionStore.setSyncStates("", listRes.emailState, res.pushConfigured)
-                AppNotificationHelper.processIncomingMessages(
-                    context = appContext,
+                platform.processIncomingMessages(
                     dao = dao,
                     inboxMailboxId = inbox.id,
                     newUnreadInboxMessages = listRes.items.filter { it.isUnread },
@@ -133,13 +128,13 @@ class MailRepository(
             }
         }
 
-        PushManager.syncFcmTokenIfAvailable(appContext, sessionStore, apiClient)
-        MailWorkScheduler.schedulePeriodicSync(appContext)
+        platform.syncPush()
+        platform.scheduleSync()
         account
     }
 
     suspend fun signOut() {
-        PushManager.unregisterAndDeleteFcmToken(appContext, sessionStore, apiClient)
+        platform.unregisterPush()
         apiClient.logoutRemote()
         wipeLocalSessionAndNotifications()
     }
@@ -149,13 +144,13 @@ class MailRepository(
     }
 
     private suspend fun wipeLocalSessionAndNotifications() {
-        MailWorkScheduler.cancelAllWork(appContext)
-        AppNotificationHelper.cancelAllNotifications(appContext)
+        platform.cancelWork()
+        platform.cancelNotifications()
         sessionStore.clearSessionPreservingAppearance()
         db.wipeAllTables()
         withContext(Dispatchers.IO) {
-            File(appContext.cacheDir, "attachments").deleteRecursively()
-            File(appContext.cacheDir, "updates").deleteRecursively()
+            FileSystem.SYSTEM.deleteRecursively(platform.cache / "attachments")
+            FileSystem.SYSTEM.deleteRecursively(platform.cache / "updates")
         }
     }
 
@@ -262,7 +257,7 @@ class MailRepository(
                 if (sync.destroyedIds.isNotEmpty()) {
                     dao.deleteMessagesByIds(sync.destroyedIds)
                     dao.deleteMessageDetails(sync.destroyedIds)
-                    AppNotificationHelper.clearNotificationsForMessages(appContext, dao, sync.destroyedIds)
+                    platform.clearNotifications(dao, sync.destroyedIds)
                 }
                 if (sync.upserted.isNotEmpty()) {
                     upsertMessageSummaries(sync.upserted)
@@ -287,7 +282,7 @@ class MailRepository(
                 row == null || !row.isUnread || !row.mailboxIdsJson.contains("\"${inbox.id}\":true")
             }
             if (toClear.isNotEmpty()) {
-                AppNotificationHelper.clearNotificationsForMessages(appContext, dao, toClear)
+                platform.clearNotifications(dao, toClear)
             }
         }
 
@@ -298,8 +293,7 @@ class MailRepository(
             allInInbox
         }
 
-        AppNotificationHelper.processIncomingMessages(
-            context = appContext,
+        platform.processIncomingMessages(
             dao = dao,
             inboxMailboxId = inbox.id,
             newUnreadInboxMessages = currentInboxUnread,
@@ -324,7 +318,7 @@ class MailRepository(
                     id = messageId,
                     detailJson = json.encodeToString(MessageDetail.serializer(), sanitizedDetail),
                     showImagesCached = showImages,
-                    cachedAt = System.currentTimeMillis(),
+                    cachedAt = Clock.System.now().toEpochMilliseconds(),
                 )
             )
             dao.trimDetailCache()
@@ -339,7 +333,7 @@ class MailRepository(
         if (detail.isUnread) {
             performAction(listOf(messageId), "seen", null)
         } else {
-            AppNotificationHelper.clearNotificationsForMessages(appContext, dao, listOf(messageId))
+            platform.clearNotifications(dao, listOf(messageId))
         }
         detail
     }
@@ -360,7 +354,7 @@ class MailRepository(
             if (ids.isEmpty()) return@runCatching
             applyOptimisticActionLocally(ids, action, targetMailboxId)
             if (action in setOf("seen", "trash", "spam", "move", "destroy")) {
-                AppNotificationHelper.clearNotificationsForMessages(appContext, dao, ids)
+                platform.clearNotifications(dao, ids)
             }
             try {
                 val updatedBoxes = apiClient.performMessageActions(ids, action, targetMailboxId)
@@ -371,10 +365,10 @@ class MailRepository(
                         idsJson = json.encodeToString(strListSer, ids),
                         action = action,
                         targetMailboxId = targetMailboxId,
-                        createdAt = System.currentTimeMillis(),
+                        createdAt = Clock.System.now().toEpochMilliseconds(),
                     )
                 )
-                MailWorkScheduler.enqueueImmediateFlush(appContext)
+                platform.enqueueFlush()
             }
         }
 
@@ -416,7 +410,7 @@ class MailRepository(
         val cleanDraft = draft.copy(
             htmlBody = sanitizedHtml,
             textBody = plainAlt,
-            updatedAt = System.currentTimeMillis(),
+            updatedAt = Clock.System.now().toEpochMilliseconds(),
         )
         val entity = cleanDraft.toEntity(dirtySync = true)
         dao.upsertDraft(entity)
@@ -427,7 +421,7 @@ class MailRepository(
             dao.upsertDraft(synced.toEntity(dirtySync = false))
             synced
         } catch (_: Exception) {
-            MailWorkScheduler.enqueueImmediateFlush(appContext)
+            platform.enqueueFlush()
             cleanDraft
         }
     }
@@ -447,7 +441,7 @@ class MailRepository(
             inReplyTo = detail.inReplyTo,
             references = detail.references,
             attachments = detail.attachments,
-            updatedAt = System.currentTimeMillis(),
+            updatedAt = Clock.System.now().toEpochMilliseconds(),
         )
         dao.upsertDraft(local.toEntity(dirtySync = false))
         return local
@@ -460,36 +454,16 @@ class MailRepository(
         runCatching { apiClient.deleteServerDraft(sId) }
     }
 
-    suspend fun uploadAttachmentFromUri(uri: Uri): Result<AttachmentItem> = runCatching {
-        val (name, size, mime, bytes) = withContext(Dispatchers.IO) {
-            val cr = appContext.contentResolver
-            var displayName = "attachment"
-            var length = 0L
-            cr.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
-                if (c.moveToFirst()) {
-                    val nameIdx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                    val sizeIdx = c.getColumnIndex(OpenableColumns.SIZE)
-                    if (nameIdx >= 0 && !c.isNull(nameIdx)) displayName = c.getString(nameIdx)
-                    if (sizeIdx >= 0 && !c.isNull(sizeIdx)) length = c.getLong(sizeIdx)
-                }
-            }
-            val mimeType = cr.getType(uri) ?: "application/octet-stream"
-            val rawBytes = cr.openInputStream(uri)?.use { it.readBytes() }
-                ?: throw IllegalStateException("Cannot read selected file")
-            if (length <= 0L) length = rawBytes.size.toLong()
-            Quadruple(EmailUtils.sanitizeFileName(displayName), length, mimeType, rawBytes)
-        }
-        if (size > EmailUtils.MAX_ATTACHMENT_BYTES || bytes.size > EmailUtils.MAX_ATTACHMENT_BYTES) {
-            throw IllegalArgumentException("TOO_LARGE")
-        }
-        apiClient.uploadAttachment(name, mime, bytes)
+    suspend fun uploadAttachment(name: String, mime: String, bytes: ByteArray): Result<AttachmentItem> = runCatching {
+        require(bytes.size <= EmailUtils.MAX_ATTACHMENT_BYTES) { "TOO_LARGE" }
+        apiClient.uploadAttachment(EmailUtils.sanitizeFileName(name), mime, bytes)
     }
 
-    suspend fun downloadAttachmentToCache(item: AttachmentItem): Result<File> = runCatching {
-        val dir = File(appContext.cacheDir, "attachments").apply { mkdirs() }
-        val safeName = "${item.blobId.take(10)}_${EmailUtils.sanitizeFileName(item.name)}"
-        val target = File(dir, safeName)
-        if (target.exists() && target.length() > 0L) return@runCatching target
+    suspend fun downloadAttachmentToCache(item: AttachmentItem): Result<Path> = runCatching {
+        val safeId = EmailUtils.sanitizeFileName(item.blobId.take(10))
+        val safeName = "${safeId}_${EmailUtils.sanitizeFileName(item.name)}"
+        val target = platform.cache / "attachments" / safeName
+        if ((FileSystem.SYSTEM.metadataOrNull(target)?.size ?: 0L) > 0L) return@runCatching target
         apiClient.downloadAttachmentToFile(item.blobId, item.name, item.type, target)
     }
 
@@ -538,15 +512,15 @@ class MailRepository(
             runCatching { syncNow() }
             SendOutcome.Sent(sentId)
         } catch (_: IOException) {
-            val outId = UUID.randomUUID().toString()
+            val outId = newId()
             dao.insertOutbox(
                 OutboxEntity(
                     id = outId,
                     payloadJson = json.encodeToString(SendMessageRequestPayload.serializer(), payload),
-                    createdAt = System.currentTimeMillis(),
+                    createdAt = Clock.System.now().toEpochMilliseconds(),
                 )
             )
-            MailWorkScheduler.enqueueImmediateFlush(appContext)
+            platform.enqueueFlush()
             SendOutcome.QueuedOffline
         }
     }
@@ -565,7 +539,7 @@ class MailRepository(
     suspend fun updatePassword(current: String, next: String, confirm: String): Result<PasswordChangeResponse> = runCatching {
         val res = apiClient.changePassword(current, next, confirm)
         if (!res.ok) throw ApiHttpException(400, res.code ?: "PASSWORD_FAILED", res.error ?: "Failed")
-        PushManager.syncFcmTokenIfAvailable(appContext, sessionStore, apiClient)
+        platform.syncPush()
         res
     }
 
@@ -686,5 +660,4 @@ class MailRepository(
         attachments = runCatching { json.decodeFromString(attListSer, attachmentsJson) }.getOrDefault(emptyList()),
     )
 
-    private data class Quadruple<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
 }

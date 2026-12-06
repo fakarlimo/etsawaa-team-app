@@ -22,17 +22,7 @@ import kotlinx.coroutines.flow.map
 
 private val Context.mailDataStore: DataStore<Preferences> by preferencesDataStore(name = "etsawaa_mail_prefs")
 
-data class StoredPrefsState(
-    val isSignedIn: Boolean = false,
-    val account: AccountProfile? = null,
-    val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val language: AppLang = AppLang.EN,
-    val serverUrl: String = BuildConfig.DEFAULT_SERVER_URL,
-    val askedNotificationPermission: Boolean = false,
-    val pushServerConfigured: Boolean = false,
-)
-
-class SecureSessionStore(private val context: Context) : MailCredentials {
+class SecureSessionStore(private val context: Context) : MailSession {
     companion object {
         private val KEY_ENC_ACCESS = stringPreferencesKey("enc_access_token")
         private val KEY_ENC_REFRESH = stringPreferencesKey("enc_refresh_token")
@@ -76,7 +66,7 @@ class SecureSessionStore(private val context: Context) : MailCredentials {
         }.getOrNull()
     }
 
-    val prefsFlow: Flow<StoredPrefsState> = context.mailDataStore.data.map { p ->
+    override val prefsFlow: Flow<StoredPrefsState> = context.mailDataStore.data.map { p ->
         val email = p[KEY_EMAIL]
         val hasAccess = !p[KEY_ENC_ACCESS].isNullOrBlank()
         StoredPrefsState(
@@ -100,7 +90,7 @@ class SecureSessionStore(private val context: Context) : MailCredentials {
         )
     }
 
-    suspend fun saveSession(
+    override suspend fun saveSession(
         accessToken: String,
         refreshToken: String,
         account: AccountProfile,
@@ -127,7 +117,7 @@ class SecureSessionStore(private val context: Context) : MailCredentials {
         }
     }
 
-    suspend fun updateProfile(name: String, signature: String) {
+    override suspend fun updateProfile(name: String, signature: String) {
         context.mailDataStore.edit { p ->
             p[KEY_NAME] = name
             p[KEY_SIGNATURE] = signature
@@ -149,30 +139,30 @@ class SecureSessionStore(private val context: Context) : MailCredentials {
         return p[KEY_SERVER_URL]?.takeIf { it.isNotBlank() } ?: BuildConfig.DEFAULT_SERVER_URL
     }
 
-    suspend fun setServerUrl(url: String) {
+    override suspend fun setServerUrl(url: String) {
         context.mailDataStore.edit { p ->
             p[KEY_SERVER_URL] = url.trim().trimEnd('/')
         }
     }
 
-    suspend fun setThemeMode(mode: ThemeMode) {
+    override suspend fun setThemeMode(mode: ThemeMode) {
         context.mailDataStore.edit { p -> p[KEY_THEME] = mode.name }
     }
 
-    suspend fun setLanguage(lang: AppLang) {
+    override suspend fun setLanguage(lang: AppLang) {
         context.mailDataStore.edit { p -> p[KEY_LANG] = lang.tag }
     }
 
-    suspend fun markNotificationPermissionAsked() {
+    override suspend fun markNotificationPermissionAsked() {
         context.mailDataStore.edit { p -> p[KEY_ASKED_NOTIF] = true }
     }
 
-    suspend fun getSyncStates(): Pair<String, String> {
+    override suspend fun getSyncStates(): Pair<String, String> {
         val p = context.mailDataStore.data.first()
         return (p[KEY_MAILBOX_STATE].orEmpty()) to (p[KEY_EMAIL_STATE].orEmpty())
     }
 
-    suspend fun setSyncStates(mailboxState: String, emailState: String, pushConfigured: Boolean? = null) {
+    override suspend fun setSyncStates(mailboxState: String, emailState: String, pushConfigured: Boolean?) {
         context.mailDataStore.edit { p ->
             p[KEY_MAILBOX_STATE] = mailboxState
             p[KEY_EMAIL_STATE] = emailState
@@ -180,24 +170,24 @@ class SecureSessionStore(private val context: Context) : MailCredentials {
         }
     }
 
-    suspend fun isInitialNotificationSeeded(): Boolean =
+    override suspend fun isInitialNotificationSeeded(): Boolean =
         context.mailDataStore.data.first()[KEY_INITIAL_SYNC_DONE] ?: false
 
-    suspend fun markInitialNotificationSeeded() {
+    override suspend fun markInitialNotificationSeeded() {
         context.mailDataStore.edit { p -> p[KEY_INITIAL_SYNC_DONE] = true }
     }
 
-    suspend fun setRegisteredFcmToken(token: String?) {
+    override suspend fun setRegisteredFcmToken(token: String?) {
         context.mailDataStore.edit { p ->
             if (token.isNullOrBlank()) p.remove(KEY_REGISTERED_FCM)
             else p[KEY_REGISTERED_FCM] = token
         }
     }
 
-    suspend fun getRegisteredFcmToken(): String? =
+    override suspend fun getRegisteredFcmToken(): String? =
         context.mailDataStore.data.first()[KEY_REGISTERED_FCM]
 
-    suspend fun clearSessionPreservingAppearance() {
+    override suspend fun clearSessionPreservingAppearance() {
         context.mailDataStore.edit { p ->
             p.remove(KEY_ENC_ACCESS)
             p.remove(KEY_ENC_REFRESH)

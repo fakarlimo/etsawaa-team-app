@@ -497,7 +497,7 @@ fun notificationRoute(href: String?): com.etsawaa.mail.ui.app.Route? {
     val page=Page.entries.firstOrNull{it.key==path.substringBefore('/')} ?: if(path.isBlank())Page.HOME else return null
     val id=query["id"] ?: query["business"] ?: query["record"]
     return when {
-        page in listOf(Page.MERCHANTS,Page.SHIPPING,Page.PACKAGING) && id!=null->com.etsawaa.mail.ui.app.Route(Page.MERCHANT,id)
+        page in listOf(Page.MERCHANTS,Page.SHIPPING,Page.PACKAGING) && id!=null->com.etsawaa.mail.ui.app.Route(Page.MERCHANT,id + query["thread"]?.let { ":thread:$it" }.orEmpty())
         page==Page.EMPLOYEES && id!=null->com.etsawaa.mail.ui.app.Route(Page.EMPLOYEE,id)
         page==Page.MY_PROFILE->com.etsawaa.mail.ui.app.Route(page,path.substringAfter('/', "").ifBlank { null })
         else->com.etsawaa.mail.ui.app.Route(page)

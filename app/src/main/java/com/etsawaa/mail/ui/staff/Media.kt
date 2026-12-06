@@ -83,7 +83,7 @@ import java.util.UUID
 private class Draft(val uri: Uri, val fileId: String = UUID.randomUUID().toString()) { var caption by mutableStateOf(""); var progress by androidx.compose.runtime.mutableFloatStateOf(0f); var uploaded: JsonObject? = null }
 
 @Composable
-fun PhotoPosts(businessId: String, admin: Boolean) {
+fun PhotoPosts(businessId: String, admin: Boolean, discussion: (@Composable (String) -> Unit)? = null) {
     val t = tr()
     val ar = t.arabic
     val repo = LocalStaff.current
@@ -181,6 +181,7 @@ fun PhotoPosts(businessId: String, admin: Boolean) {
                             T(repo.name(p.str("author_id")), size = 13.sp, weight = FontWeight.Bold)
                             T(dateTime(p.str("created_at"), ar), size = 11.sp, color = pal.textMuted)
                         }
+                        discussion?.invoke(p.str("id"))
                         if (admin) RoundIcon(AppIcons.Trash, t("Delete"), {
                             scope.launch {
                                 runCatching {
@@ -250,7 +251,7 @@ private fun compress(context: Context, uri: Uri): Triple<ByteArray, Int, Int> {
 // ---------- voice notes (record with the microphone, up to 10 minutes) ----------
 
 @Composable
-fun VoiceNotes(businessId: String, admin: Boolean) {
+fun VoiceNotes(businessId: String, admin: Boolean, discussion: (@Composable (String) -> Unit)? = null) {
     val t = tr()
     val ar = t.arabic
     val repo = LocalStaff.current
@@ -364,6 +365,7 @@ fun VoiceNotes(businessId: String, admin: Boolean) {
                             T("${repo.name(n.str("author_id"))} · ${"%d:%02d".format(n.num("duration_seconds").toInt() / 60, n.num("duration_seconds").toInt() % 60)}", size = 13.sp, weight = FontWeight.Bold)
                             T(dateTime(n.str("created_at"), ar), size = 11.sp, color = pal.textMuted)
                         }
+                        discussion?.invoke(id)
                         if (admin) RoundIcon(AppIcons.Trash, t("Delete"), {
                             scope.launch {
                                 runCatching {

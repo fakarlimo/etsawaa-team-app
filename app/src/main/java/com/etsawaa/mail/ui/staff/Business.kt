@@ -31,6 +31,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -241,12 +242,12 @@ fun BusinessScreen(arg: String?) {
             val r = rows("business_records").rows.firstOrNull { it.str("id") == arg.removePrefix("edit:") }
             if (r == null) Loading() else BusinessForm(r, r.str("kind"))
         }
-        else -> BusinessDetail(arg)
+        else -> BusinessDetail(arg.substringBefore(":thread:"), arg.substringAfter(":thread:", "").ifBlank { null })
     }
 }
 
 @Composable
-private fun BusinessDetail(id: String) {
+private fun BusinessDetail(id: String, openingThread: String?) {
     val t = tr()
     val ar = t.arabic
     val repo = LocalStaff.current
@@ -255,7 +256,8 @@ private fun BusinessDetail(id: String) {
     val toast = LocalToast.current
     val me = profile()
     val admin = Roles.isAdmin(me?.str("role"))
-    val b = rows("business_records").rows.firstOrNull { it.str("id") == id }
+    val businessState = rows("business_records")
+    val b = businessState.rows.firstOrNull { it.str("id") == id }
     val phones = rows("contact_numbers").rows.filter { it.str("business_id") == id }
     val links = rows("business_links").rows.filter { it.str("business_id") == id }
     val comments = rows("business_comments").rows.filter { it.str("business_id") == id }.sortedByDescending { it.str("created_at") }
@@ -265,7 +267,38 @@ private fun BusinessDetail(id: String) {
     directory()
     var tab by rememberSaveable { mutableStateOf("overview") }
     val (act, run) = rememberAction()
-    if (b == null) { PageFrame(t("Merchants")) { item { Loading() } }; return }
+    if (b == null) {
+        PageFrame(t("Merchants"), onRefresh = { repo.load("business_records") }) {
+            item { if (businessState.loading) Loading() else EmptyState(t.pick("التاجر غير متاح", "Merchant unavailable"), icon = AppIcons.Store) }
+        }
+        return
+    }
+    val merchant = b.str("kind") == "merchant"
+    val viewer = me?.str("id")
+    val employee = merchantEmployee(b)
+    val threads = if (merchant) rows("business_threads").rows.filter { it.str("business_id") == id } else emptyList()
+    val messages = if (threads.isNotEmpty()) rows("business_thread_messages").rows else emptyList()
+    var anchorType by rememberSaveable(id) { mutableStateOf<String?>(null) }
+    var anchorId by rememberSaveable(id) { mutableStateOf<String?>(null) }
+    var selectedThread by rememberSaveable(id, openingThread) { mutableStateOf(openingThread) }
+    val linked = threads.firstOrNull { it.str("id") == selectedThread }
+    val anchor = anchorType?.let { DiscussionAnchor(it, anchorId) } ?: linked?.let { DiscussionAnchor(it.str("anchor_type"), it.strOrNull("anchor_id")) }
+    val thread = linked ?: anchor?.let { selected ->
+        threads.firstOrNull { it.str("anchor_type") == selected.type && it.strOrNull("anchor_id") == selected.id &&
+            (it.str("employee_id") == employee || admin && employee == null) }
+    }
+    val discussion: @Composable (String, String?) -> Unit = { type, part ->
+        if (merchant) DiscussionButton(DiscussionAnchor(type, part), threads, messages, viewer) {
+            selectedThread = null
+            anchorType = type
+            anchorId = part
+        }
+    }
+    if (anchor != null) MerchantDiscussion(b, anchor, thread, viewer, admin) {
+        anchorType = null
+        anchorId = null
+        selectedThread = null
+    }
     PageFrame(
         b.str("name"),
         "${t.label(b.str("status"))} · ${repo.name(b.str("owner_id"))}",
@@ -282,23 +315,28 @@ private fun BusinessDetail(id: String) {
                     }
                     StatusPill(b.str("status"), t.label(b.str("status")))
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     phones.firstOrNull()?.let { p ->
-                        Btn(t("Call"), { runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${p.str("number")}"))) }.onFailure { toast(t("No app can open this link")) } }, Modifier.weight(1f), kind = BtnKind.Dark, icon = AppIcons.Phone, height = 44.dp)
-                        Btn("WhatsApp", { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/${p.str("normalized_number").ifBlank { p.str("number") }.filter { it.isDigit() }}"))) } }, Modifier.weight(1f), kind = BtnKind.Outline, icon = AppIcons.Message, height = 44.dp)
+                        RoundIcon(AppIcons.Phone, t("Call"), { runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${p.str("number")}"))) }.onFailure { toast(t("No app can open this link")) } })
+                        RoundIcon(AppIcons.Message, "WhatsApp", { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/${p.str("normalized_number").ifBlank { p.str("number") }.filter { it.isDigit() }}"))) } })
                     }
+                    RoundIcon(AppIcons.Mic, t("Voice notes"), { nav.request { tab = "voice" } })
+                    RoundIcon(AppIcons.Image, t("Photos"), { nav.request { tab = "photos" } })
+                    RoundIcon(AppIcons.Calendar, t("Book appointment"), { nav.open(Page.CALENDAR, "new:$id") })
                 }
                 b.strOrNull("store_url")?.let { url -> Btn(t("Store page"), { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }, Modifier.fillMaxWidth(), kind = BtnKind.Soft, icon = AppIcons.Link, height = 44.dp) }
             }
         }
         item {
             ChipRow(listOf(
-                "overview" to t("Overview"), "comments" to "${t("Comments")} ${comments.size}", "appointments" to "${t("Appointments")} ${appts.size}",
-                "photos" to t("Photos"), "voice" to t("Voice notes"), "actions" to t("Actions"), "history" to t("History"),
-            ), tab, { next -> nav.request { tab = next } })
+                "overview" to t("Overview"), "numbers" to t.pick("الأرقام", "Numbers"), "comments" to "${t("Comments")} ${comments.size}", "appointments" to "${t("Appointments")} ${appts.size}",
+                "photos" to t("Photos"), "voice" to t("Voice notes"), "history" to t("History"),
+            ) + (if (admin || !merchant) listOf("actions" to if (merchant) t.pick("الملكية والظهور", "Ownership & visibility") else t("Actions")) else emptyList()),
+                tab, { next -> nav.request { tab = next } })
         }
         when (tab) {
             "overview" -> item {
+                StatusChangeCard(b, admin) { discussion("status", null) }
                 AppCard {
                     Info(t("Business type"), t.label(b.str("business_type")))
                     if (b.str("kind") == "merchant") { Info(t("Source"), t(b.str("source"))); Info(t("Category"), t(b.str("category"))) }
@@ -306,7 +344,6 @@ private fun BusinessDetail(id: String) {
                     Info(t("Added on"), day(b.strOrNull("added_on"), ar))
                     b.strOrNull("first_onboarded_on")?.let { Info(t("Onboarded on"), day(it, ar)) }
                     b.strOrNull("rejection_reason")?.let { Info(t("Rejection reason"), it) }
-                    phones.forEach { p -> Info(p.strOrNull("label") ?: t("Phone"), p.str("number")) }
                     links.forEach { l -> Info(t.label(l.str("kind")), l.str("url")) }
                     platforms.forEach { p -> Info(p.str("platform"), "${p.str("commission")}%") }
                 }
@@ -317,7 +354,17 @@ private fun BusinessDetail(id: String) {
                 }
                 act.error?.let { ErrorBanner(t.error(it), Modifier.padding(top = 8.dp)) }
             }
+            "numbers" -> item {
+                AppCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        T(t.pick("أرقام الاتصال", "Contact numbers"), Modifier.weight(1f), weight = FontWeight.Bold)
+                        discussion("contacts", null)
+                    }
+                    phones.forEach { p -> Info(p.strOrNull("label") ?: t("Phone"), p.str("number")) }
+                }
+            }
             "comments" -> {
+                if (merchant) item { discussion("general", null) }
                 item { CommentBox(id) }
                 if (comments.isEmpty()) item { EmptyState(t.pick("لا توجد تعليقات", "No comments"), icon = AppIcons.Message) }
                 items(comments.size) { i ->
@@ -337,11 +384,19 @@ private fun BusinessDetail(id: String) {
             "appointments" -> {
                 item { Btn(t("Book appointment"), { nav.open(Page.CALENDAR, "new:$id") }, Modifier.fillMaxWidth(), icon = AppIcons.Calendar) }
                 if (appts.isEmpty()) item { EmptyState(t.pick("لا توجد مواعيد", "No appointments"), icon = AppIcons.Calendar) }
-                items(appts.size) { i -> AppointmentCard(appts[i], b) }
+                items(appts.size) { i ->
+                    AppointmentCard(appts[i], b)
+                    discussion("appointment", appts[i].str("id"))
+                }
             }
-            "photos" -> item { PhotoPosts(id, me?.str("role") == Roles.ADMIN) }
-            "voice" -> item { VoiceNotes(id, admin) }
-            "actions" -> item { androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { if (b != null) MerchantActions(b) } }
+            "photos" -> item { PhotoPosts(id, me?.str("role") == Roles.ADMIN) { discussion("photo", it) } }
+            "voice" -> item { VoiceNotes(id, admin) { discussion("voice", it) } }
+            "actions" -> item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (admin && merchant) MerchantVisibilityEditor(b)
+                    MerchantActions(b)
+                }
+            }
             "history" -> {
                 if (history.isEmpty()) item { EmptyState(t.pick("لا يوجد سجل", "No history"), icon = AppIcons.History) }
                 items(history.size) { i ->
@@ -353,6 +408,100 @@ private fun BusinessDetail(id: String) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun StatusChangeCard(business: JsonObject, admin: Boolean, discussion: @Composable () -> Unit) {
+    val t = tr()
+    val repo = LocalStaff.current
+    val toast = LocalToast.current
+    val id = business.str("id")
+    val kind = business.str("kind")
+    val initial = business.str("status")
+    val choices = selectableStatuses(kind, admin, initial)
+    var status by rememberSaveable(id, initial) { mutableStateOf(initial) }
+    var comment by rememberSaveable(id) { mutableStateOf("") }
+    var store by rememberSaveable(id) { mutableStateOf(business.str("store_url")) }
+    var reason by rememberSaveable(id) { mutableStateOf(business.str("rejection_reason")) }
+    val (action, run) = rememberAction()
+    val changed = status != initial
+    val needsStore = kind == "merchant" && status == "onboarded"
+    com.etsawaa.mail.ui.app.ProtectUnsavedChanges(changed || comment.isNotBlank(), action.busy) {
+        status = initial
+        comment = ""
+        store = business.str("store_url")
+        reason = business.str("rejection_reason")
+    }
+    AppCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            T(t("Change status"), Modifier.weight(1f), weight = FontWeight.Bold)
+            discussion()
+        }
+        Select(t("Status"), status, choices.map { it to t.label(it) }) { status = it }
+        if (changed) {
+            Field(comment, { comment = it }, t("Comment") + " *", singleLine = false, minLines = 2)
+            if (needsStore) Field(store, { store = it }, t("Store page URL") + " *", keyboard = KeyboardType.Uri, ltr = true)
+            if (status == "rejected") Field(reason, { reason = it }, t("Rejection reason") + " *")
+            action.error?.let { ErrorBanner(t.error(it)) }
+            Btn(t("Save"), {
+                run({
+                    repo.command("save_business", buildJsonObject {
+                        put("id", id)
+                        put("kind", kind)
+                        put("name", business.str("name"))
+                        put("status", status)
+                        put("comment", comment.trim())
+                        business["version"]?.let { put("version", it) }
+                        put("added_on", business.str("added_on"))
+                        if (needsStore) put("store_url", store.trim())
+                        if (status == "rejected") put("rejection_reason", reason.trim())
+                    })
+                    repo.load("business_records")
+                }) { comment = ""; toast(t("Saved successfully")) }
+            }, Modifier.fillMaxWidth(), busy = action.busy,
+                enabled = status in choices && comment.isNotBlank() && (!needsStore || store.isNotBlank()) && (status != "rejected" || reason.isNotBlank()))
+        }
+    }
+}
+
+@Composable
+internal fun MerchantVisibilityEditor(business: JsonObject) {
+    val t = tr()
+    val repo = LocalStaff.current
+    if (!repo.isAdmin) return
+    val id = business.str("id")
+    val visibleTo = business.strOrNull("visible_to")
+    val current = when { business.bool("hidden") -> "hidden"; visibleTo != null -> "employee"; else -> "owner" }
+    val employees = rows("profiles").rows.filter { it.str("role") == Roles.EMPLOYEE && it.bool("active") }
+    val rules = rows("status_filter_visibility").rows
+    val overrides = rows("employee_filter_visibility").rows
+    var mode by rememberSaveable(id, current) { mutableStateOf(current) }
+    var employee by rememberSaveable(id, visibleTo) { mutableStateOf(visibleTo.orEmpty()) }
+    val (action, run) = rememberAction()
+    val blocked = mode == "employee" && employee.isNotBlank() &&
+        !BusinessVisibility("merchant", employee, rules, overrides).statusVisible(business.str("status"))
+    AppCard {
+        SectionTitle(t.pick("من يرى هذا التاجر؟", "Who can see this merchant?"))
+        Info(t.pick("المالك", "Owner"), repo.name(business.str("owner_id")))
+        Select(t.pick("الظهور", "Visibility"), mode, listOf(
+            "owner" to t.pick("المالك فقط", "Owner only"),
+            "employee" to t.pick("موظف واحد", "One employee"),
+            "hidden" to t.pick("مخفي عن الموظفين", "Hidden from employees"),
+        )) { mode = it }
+        if (mode == "employee") Select(t("Employee"), employee, employees.map { it.str("id") to it.str("full_name") }) { employee = it }
+        if (blocked) Notice(t.pick("هذه الحالة مخفية عن الموظف المحدد.", "This status is hidden from the selected employee."), icon = AppIcons.EyeOff)
+        action.error?.let { ErrorBanner(t.error(it)) }
+        Btn(t("Save"), {
+            run({
+                repo.command("set_visibility", buildJsonObject {
+                    put("ids", buildJsonArray { add(JsonPrimitive(id)) })
+                    put("mode", mode)
+                    if (mode == "employee") put("employee_id", employee)
+                })
+                repo.load("business_records")
+            }, null)
+        }, enabled = !blocked && (mode != "employee" || employee.isNotBlank()) && (mode != current || mode == "employee" && employee != visibleTo), busy = action.busy)
     }
 }
 

@@ -28,6 +28,21 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.Clock
 import okio.FileSystem
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import platform.Foundation.NSUserDefaults as Defaults
 import okio.Path.Companion.toPath
 import platform.Foundation.NSUserDefaults
 import platform.UIKit.UIDevice
@@ -47,7 +62,12 @@ class IosApp(
     version: String,
     build: Int,
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    /** A startup failure is shown on screen (with a copy button) instead of closing the app silently. */
+    private val startupError = MutableStateFlow<String?>(Defaults.standardUserDefaults.stringForKey(LAST_CRASH_KEY))
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main + CoroutineExceptionHandler { _, error ->
+        recordCrash(error)
+        startupError.value = error.stackTraceToString().take(6000)
+    })
     private val foreground = MutableStateFlow(false)
     private val back = IosBack()
     private val info = AppInfo(version, build, android = false)
@@ -70,6 +90,7 @@ class IosApp(
     )
 
     init {
+        installCrashRecorder()
         scope.launch {
             val db = withContext(Dispatchers.IO) {
                 FileSystem.SYSTEM.createDirectories(support)
@@ -100,7 +121,15 @@ class IosApp(
         }
     }
 
-    fun mainViewController(): UIViewController = ComposeUIViewController {
+    fun mainViewController(): UIViewController = ComposeUIViewController(configure = { enforceStrictPlistSanityCheck = false }) {
+        val failure by startupError.collectAsState()
+        failure?.let { text ->
+            StartupErrorScreen(text, onCopy = { services.setClipboard(text, false) }, onContinue = {
+                Defaults.standardUserDefaults.removeObjectForKey(LAST_CRASH_KEY)
+                startupError.value = null
+            })
+            return@ComposeUIViewController
+        }
         val runtime by models.collectAsState()
         val app = runtime
         if (app != null) {
@@ -242,5 +271,35 @@ class IosApp(
                 NotifiedMessageEntity(message.id, sender, message.subject.orEmpty(), message.preview, now, show)
             })
         }
+    }
+}
+
+private const val LAST_CRASH_KEY = "etsawaa.lastCrash"
+
+private fun recordCrash(error: Throwable) {
+    Defaults.standardUserDefaults.setObject(error.stackTraceToString().take(6000), LAST_CRASH_KEY)
+    Defaults.standardUserDefaults.synchronize()
+}
+
+/** Saves any uncaught Kotlin error so the next launch can show it instead of a silent crash. */
+@OptIn(kotlin.experimental.ExperimentalNativeApi::class)
+private fun installCrashRecorder() {
+    val previous = setUnhandledExceptionHook { error ->
+        recordCrash(error)
+        terminateWithUnhandledException(error)
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun StartupErrorScreen(text: String, onCopy: () -> Unit, onContinue: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().background(Color(0xFFF5F6F8)).padding(horizontal = 16.dp, vertical = 56.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("حدث خطأ أثناء تشغيل التطبيق", fontSize = 20.sp, color = Color(0xFF20232C))
+        Text("انسخ تفاصيل الخطأ وأرسلها للدعم، ثم اضغط «متابعة» لإعادة المحاولة.", fontSize = 14.sp, color = Color(0xFF626875))
+        Button(onClick = onCopy) { Text("نسخ تفاصيل الخطأ") }
+        OutlinedButton(onClick = onContinue) { Text("متابعة") }
+        Text(text, fontSize = 11.sp, color = Color(0xFF626875))
     }
 }

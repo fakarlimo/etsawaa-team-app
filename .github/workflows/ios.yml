@@ -27,7 +27,7 @@ jobs:
           key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
           restore-keys: konan-${{ runner.os }}-${{ runner.arch }}-
       - name: Link iPhone framework
-        run: bash ./gradlew :shared:linkReleaseFrameworkIosArm64 -Pksp.useKSP2=true --console=plain
+        run: bash ./gradlew :shared:linkReleaseFrameworkIosArm64 --console=plain
       - name: Archive unsigned app
         run: |
           version=$(awk -F'"' '/^appVersionName / {print $2}' gradle/libs.versions.toml)

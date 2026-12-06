@@ -10,7 +10,7 @@ interface IosServices {
     fun mimeType(path: String): String
     fun openUrl(url: String): Boolean
     fun openSettings()
-    fun copy(text: String, sensitive: Boolean)
+    fun copyText(text: String, sensitive: Boolean)
     fun share(path: String, receiver: IosPermissionReceiver)
     fun printHtml(html: String, jobName: String)
     fun requestMicrophone(receiver: IosPermissionReceiver)

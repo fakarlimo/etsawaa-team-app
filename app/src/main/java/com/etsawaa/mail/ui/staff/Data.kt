@@ -75,7 +75,7 @@ fun rememberAction(): Pair<ActionState, (suspend () -> Unit, (() -> Unit)?) -> U
 
 // ---------- formatting ----------
 
-private fun locale(arabic: Boolean): Locale = if (arabic) Locale.forLanguageTag("ar-EG") else Locale.ENGLISH
+private fun locale(arabic: Boolean): Locale = if (arabic) Locale.forLanguageTag("ar-EG-u-nu-latn") else Locale.ENGLISH
 
 fun money(value: Double, arabic: Boolean, currency: String = "EGP"): String {
     val f = NumberFormat.getNumberInstance(locale(arabic)).apply { maximumFractionDigits = 2; minimumFractionDigits = 0 }

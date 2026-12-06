@@ -17,6 +17,7 @@ enum class Group(val titleKey: String) { TEAM("Team"), WORK("Workspace"), STAFF(
  */
 enum class Page(val key: String, val titleKey: String, val icon: ImageVector, val access: Access, val group: Group, val inMenu: Boolean = true) {
     HOME("", "Home", AppIcons.Home, Access.ALL, Group.TEAM, inMenu = false),
+    MY_PROFILE("people", "My profile", AppIcons.User, Access.ALL, Group.TEAM),
     DASHBOARD("dashboard", "Dashboard", AppIcons.Chart, Access.ADMIN, Group.WORK),
     MERCHANTS("merchants", "Merchants", AppIcons.Store, Access.ALL, Group.WORK),
     SHIPPING("shipping", "Shipping", AppIcons.Truck, Access.ALL, Group.WORK),

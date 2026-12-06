@@ -14,6 +14,7 @@ fun PageHost(route: Route, notifUnread: Int) {
     val repo = LocalStaff.current
     when (route.page) {
         Page.HOME, Page.DASHBOARD -> HomeScreen(notifUnread)
+        Page.MY_PROFILE -> StaffProfileScreen(route.arg)
         Page.NOTIFICATIONS -> NotificationsScreen()
         Page.MERCHANTS -> BusinessListScreen("merchant")
         Page.SHIPPING -> BusinessListScreen("shipping")

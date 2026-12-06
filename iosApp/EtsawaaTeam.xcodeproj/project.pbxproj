@@ -110,7 +110,7 @@
             outputPaths = ();
             runOnlyForDeploymentPostprocessing = 0;
             shellPath = /bin/sh;
-            shellScript = "set -eu\ncd \"$SRCROOT/..\"\nsh ./gradlew :shared:embedAndSignAppleFrameworkForXcode --console=plain\n";
+            shellScript = "set -eu\ncd \"$SRCROOT/..\"\nsh ./gradlew :shared:embedAndSignAppleFrameworkForXcode -Pksp.useKSP2=true --console=plain\n";
         };
         C0D000000000000000000015 = {
             isa = PBXSourcesBuildPhase;

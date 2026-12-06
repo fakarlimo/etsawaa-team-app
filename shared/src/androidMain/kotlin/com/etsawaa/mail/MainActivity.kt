@@ -1,5 +1,12 @@
 package com.etsawaa.mail
 
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.etsawaa.mail.notifications.AppVisibilityTracker
+import com.etsawaa.mail.notifications.PushManager
+import com.etsawaa.mail.platform.*
+import okio.Path.Companion.toOkioPath
+import com.etsawaa.mail.domain.EmailUtils
 import android.content.ActivityNotFoundException
 import android.content.ContextWrapper
 import android.content.Intent
@@ -42,8 +49,25 @@ import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
-    private val viewModel: MailViewModel by viewModels()
-    private val staffViewModel: com.etsawaa.mail.staff.StaffAuthViewModel by viewModels()
+    private val app get() = application as EtsawaaMailApp
+    private val device by lazy { AndroidStaffDevice(app) }
+
+    private val viewModel: MailViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                MailViewModel(
+                    app.repository,
+                    AppVisibilityTracker.isForeground,
+                    { PushManager.isFirebaseAvailable(app) },
+                    { handle -> AndroidPlatformUi(app).readFile(handle, EmailUtils.MAX_ATTACHMENT_BYTES.toInt()) },
+                    app.updateManager,
+                )
+            }
+        }
+    }
+    private val staffViewModel: com.etsawaa.mail.staff.StaffAuthViewModel by viewModels {
+        viewModelFactory { initializer { com.etsawaa.mail.staff.StaffAuthViewModel(app.staff, device) } }
+    }
 
     private var pendingSaveSourceFile: File? = null
     private var pendingVerifiedUpdateApk: File? = null
@@ -70,7 +94,7 @@ class MainActivity : AppCompatActivity() {
         val apk = pendingVerifiedUpdateApk
         if (packageManager.canRequestPackageInstalls()) pendingVerifiedUpdateApk = null
         if (packageManager.canRequestPackageInstalls() && apk != null && apk.exists()) {
-            viewModel.resumePendingApkInstall(apk)
+            viewModel.resumePendingApkInstall(apk.toOkioPath())
         }
     }
 
@@ -89,15 +113,15 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             viewModel.effects.collect { effect ->
                 when (effect) {
-                    is UiEffect.OpenAttachment -> openCachedAttachment(effect.file, effect.mimeType)
+                    is UiEffect.OpenAttachment -> openCachedAttachment(effect.file.toFile(), effect.mimeType)
                     is UiEffect.SaveAttachment -> {
-                        pendingSaveSourceFile = effect.sourceFile
+                        pendingSaveSourceFile = effect.sourceFile.toFile()
                         saveAttachmentLauncher.launch(effect.fileName)
                     }
                     is UiEffect.HandleUpdateInstall -> {
                         when (val step = effect.step) {
                             is UpdateInstallStep.NeedsInstallPermission -> {
-                                pendingVerifiedUpdateApk = step.verifiedApk
+                                pendingVerifiedUpdateApk = step.verifiedApk.toFile()
                                 runCatching { installPermissionLauncher.launch(step.settingsIntent) }
                             }
                             is UpdateInstallStep.ReadyToLaunchInstaller -> {
@@ -138,49 +162,12 @@ class MainActivity : AppCompatActivity() {
 
             if (uiState.isReady) {
                 ProvideAppLocale(lang = uiState.prefs.language) {
-                    EtsawaaTheme(
-                        themeMode = uiState.prefs.themeMode,
-                        language = uiState.prefs.language,
-                    ) {
-                        val inbox = uiState.mailboxes.firstOrNull { it.role == "inbox" }
-                        val updateNotes = uiState.availableUpdate?.let { if (uiState.prefs.language == AppLang.AR) it.changelogAr else it.changelogEn }
-                        LaunchedEffect(uiState.prefs.isSignedIn) { viewModel.checkUpdatesSilently() }
-                        com.etsawaa.mail.ui.app.TeamRoot(
-                            staffVm = staffViewModel,
-                            arabic = uiState.prefs.language == AppLang.AR,
-                            isDark = isDark,
-                            mailLinked = uiState.prefs.isSignedIn,
-                            mailEmail = uiState.prefs.account?.email,
-                            mailBusy = uiState.loginSubmitting,
-                            mailError = uiState.loginError,
-                            mailUnread = inbox?.unreadEmails ?: 0,
-                            onToggleTheme = { val mode = if (isDark) ThemeMode.LIGHT else ThemeMode.DARK; viewModel.setThemeMode(mode); lifecycleScope.launch { if (staffViewModel.repo.profile.value != null) runCatching { staffViewModel.repo.command("save_profile", kotlinx.serialization.json.buildJsonObject { put("theme", kotlinx.serialization.json.JsonPrimitive(if (mode == ThemeMode.DARK) "dark" else "light")) }) } } },
-                            onToggleLanguage = { val lang = if (uiState.prefs.language == AppLang.AR) AppLang.EN else AppLang.AR; viewModel.setLanguage(lang); lifecycleScope.launch { if (staffViewModel.repo.profile.value != null) runCatching { staffViewModel.repo.command("save_profile", kotlinx.serialization.json.buildJsonObject { put("language", kotlinx.serialization.json.JsonPrimitive(lang.tag)) }) } } },
-                            onStatusBarHero = { heroStatusBar=it },
-                            onMailSignIn = viewModel::submitLogin,
-                            mailContent = {
-                                AdaptiveMailShell(
-                                    uiState = uiState,
-                                    messages = messages,
-                                    viewModel = viewModel,
-                                    suppressNotificationPrompt = suppressNotifPrompt,
-                                )
-                            },
-                            accountExtras = com.etsawaa.mail.ui.app.AccountExtras(
-                                mailEmail = uiState.prefs.account?.email.orEmpty(),
-                                mailName = uiState.prefs.account?.name.orEmpty(),
-                                onMailSignOut = viewModel::signOut,
-                                openMailSettings = { viewModel.openSettings() },
-                                updateVersion = uiState.availableUpdate?.versionName,
-                                updateNotes = updateNotes,
-                                updateProgress = uiState.updateProgress,
-                                updateStatus = uiState.updateStatusMessage,
-                                onCheckUpdate = viewModel::checkUpdates,
-                                onInstallUpdate = { uiState.availableUpdate?.let { viewModel.downloadAndInstallUpdate(it) } },
-                                onStaffSignOut = staffViewModel::signOut,
-                            ),
-                        )
-                    }
+                    com.etsawaa.mail.ui.app.TeamApp(
+                        viewModel, staffViewModel, device,
+                        AppInfo(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, android = true),
+                        suppressNotificationPrompt = suppressNotifPrompt,
+                        onStatusBarHero = { heroStatusBar = it },
+                    )
                 }
             }
         }
@@ -191,7 +178,7 @@ class MainActivity : AppCompatActivity() {
         val apk = pendingVerifiedUpdateApk
         if (apk != null && apk.exists() && packageManager.canRequestPackageInstalls()) {
             pendingVerifiedUpdateApk = null
-            viewModel.resumePendingApkInstall(apk)
+            viewModel.resumePendingApkInstall(apk.toOkioPath())
         }
     }
 

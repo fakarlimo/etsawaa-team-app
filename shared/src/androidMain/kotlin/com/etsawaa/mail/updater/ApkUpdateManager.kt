@@ -1,5 +1,6 @@
 package com.etsawaa.mail.updater
 
+import okio.Path
 import okio.Path.Companion.toOkioPath
 import android.content.Context
 import android.content.Intent
@@ -15,26 +16,20 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-sealed class UpdateInstallStep {
-    data class NeedsInstallPermission(val settingsIntent: Intent, val verifiedApk: File) : UpdateInstallStep()
-    data class ReadyToLaunchInstaller(val installIntent: Intent) : UpdateInstallStep()
-    data class Failed(val message: String) : UpdateInstallStep()
-}
-
 class ApkUpdateManager(
     private val context: Context,
     private val apiClient: MobileApiClient,
-) {
+) : AppUpdate {
     private val updatesDir: File get() = File(context.cacheDir, "updates").apply { mkdirs() }
 
-    suspend fun checkForUpdate(): AppReleaseInfo? {
+    override suspend fun checkForUpdate(): AppReleaseInfo? {
         val release = apiClient.checkAppUpdate() ?: return null
         return if (release.versionCode > BuildConfig.VERSION_CODE) release else null
     }
 
-    suspend fun downloadVerifyAndPrepareInstall(
+    override suspend fun downloadVerifyAndPrepareInstall(
         release: AppReleaseInfo,
-        onProgress: (Float) -> Unit = {},
+        onProgress: (Float) -> Unit,
     ): UpdateInstallStep =
         withContext(Dispatchers.IO) {
             cleanupCachedApks()
@@ -51,7 +46,8 @@ class ApkUpdateManager(
             result
         }
 
-    suspend fun reverifyForInstall(file: File): UpdateInstallStep {
+    override suspend fun reverifyForInstall(path: Path): UpdateInstallStep {
+        val file = path.toFile()
         if (file.canonicalFile.parentFile != updatesDir.canonicalFile) return UpdateInstallStep.Failed("Invalid update path")
         val digest = context.getSharedPreferences("verified_updates", Context.MODE_PRIVATE).getString(file.name, null)
             ?: return UpdateInstallStep.Failed("Update verification metadata unavailable")
@@ -135,7 +131,7 @@ class ApkUpdateManager(
                 Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                 Uri.parse("package:${context.packageName}"),
             )
-            return UpdateInstallStep.NeedsInstallPermission(settingsIntent, verifiedApk)
+            return UpdateInstallStep.NeedsInstallPermission(settingsIntent, verifiedApk.toOkioPath())
         }
 
         val uri = FileProvider.getUriForFile(

@@ -25,6 +25,12 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(compose.runtime)
+            implementation(compose.foundation)
+            implementation(libs.ksoup)
+            implementation(compose.material3)
+            implementation(compose.components.resources)
+            implementation(libs.jetbrains.lifecycle.runtime.compose)
+            implementation(libs.jetbrains.lifecycle.viewmodel.compose)
             implementation(libs.androidx.room.runtime)
             implementation(libs.androidx.sqlite.bundled)
             implementation(libs.kotlinx.serialization.json)
@@ -88,7 +94,7 @@ android {
     compileSdk = 35
     sourceSets["main"].apply {
         res.srcDir("src/androidMain/res")
-        assets.srcDir("src/androidMain/assets")
+        assets.srcDirs("src/androidMain/assets", "src/commonMain/composeResources/files")
     }
 
     defaultConfig {
@@ -138,4 +144,8 @@ android {
 
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
+}
+
+compose.resources {
+    packageOfResClass = "com.etsawaa.mail.resources"
 }

@@ -44,12 +44,12 @@ private fun Context.unwrapActivityContext(): Context {
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun SafeMailWebView(
+actual fun SafeMailWebView(
     sanitizedHtml: String,
     allowRemoteImages: Boolean,
     useDarkSurface: Boolean,
     isRtlUi: Boolean,
-    modifier: Modifier = Modifier,
+    modifier: Modifier,
 ) {
     val rawContext = LocalContext.current
     val activityContext = remember(rawContext) { rawContext.unwrapActivityContext() }

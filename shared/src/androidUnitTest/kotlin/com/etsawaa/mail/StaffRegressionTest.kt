@@ -12,10 +12,10 @@ class StaffRegressionTest {
     private fun sourceRoot(): File = File("src/androidMain").takeIf { it.exists() } ?: File("shared/src/androidMain")
     @Test fun staffLiteralKeysHaveArabicAndMatchingPlaceholders() {
         val root=sourceRoot()
-        val ar=Json.parseToJsonElement(File(root,"assets/staff_ar.json").readText()).jsonObject
+        val ar=Json.parseToJsonElement(File(root.parentFile,"commonMain/composeResources/files/staff_ar.json").readText()).jsonObject
         val keys=linkedSetOf<String>()
         val patterns=listOf(Regex("""\bt\("([^"\n$]+)""""),Regex("""NativeForm\("([^"\n$]+)""""),Regex("""(?:textInput|dateInput|decimalInput|integerInput|boolInput|choiceInput)\("[^"\n]*",\s*"([^"\n$]+)""""))
-        listOf("ui/staff","ui/app").forEach{dir->File(root,"kotlin/com/etsawaa/mail/$dir").walkTopDown().filter{it.extension=="kt"}.forEach{f->patterns.forEach{pattern->pattern.findAll(f.readText()).forEach{keys.add(it.groupValues[1])}}}}
+        listOf("ui/staff","ui/app").forEach{dir->File(root.parentFile,"commonMain/kotlin/com/etsawaa/mail/$dir").walkTopDown().filter{it.extension=="kt"}.forEach{f->patterns.forEach{pattern->pattern.findAll(f.readText()).forEach{keys.add(it.groupValues[1])}}}}
         val placeholders=Regex("""\{\{\w+}}""")
         keys.forEach{key->
             assertTrue("Missing Arabic: $key",ar.containsKey(key))

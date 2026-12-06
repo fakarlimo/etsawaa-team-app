@@ -51,7 +51,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
 import androidx.window.layout.WindowLayoutInfo
-import com.etsawaa.mail.notifications.AppNotificationHelper
 import com.etsawaa.mail.staff.tr
 import com.etsawaa.mail.ui.kit.*
 import kotlinx.coroutines.Dispatchers
@@ -249,7 +248,7 @@ internal actual fun rememberMicrophonePermission(onResult: (Boolean) -> Unit): (
 internal actual fun rememberMailNotificationPermission(onResult: () -> Unit): (() -> Unit)? {
     val context = LocalContext.current
     val requester = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { onResult() }
-    if (Build.VERSION.SDK_INT < 33 || AppNotificationHelper.hasNotificationPermission(context)) return null
+    if (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return null
     return { requester.launch(Manifest.permission.POST_NOTIFICATIONS) }
 }
 

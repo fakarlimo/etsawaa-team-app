@@ -6,7 +6,6 @@ import com.etsawaa.mail.notifications.AppVisibilityTracker
 import com.etsawaa.mail.notifications.PushManager
 import com.etsawaa.mail.platform.*
 import okio.Path.Companion.toOkioPath
-import com.etsawaa.mail.domain.EmailUtils
 import android.content.ActivityNotFoundException
 import android.content.ContextWrapper
 import android.content.Intent
@@ -55,11 +54,11 @@ class MainActivity : AppCompatActivity() {
     private val viewModel: MailViewModel by viewModels {
         viewModelFactory {
             initializer {
-                MailViewModel(
+                createAndroidMailViewModel(
+                    app,
                     app.repository,
                     AppVisibilityTracker.isForeground,
                     { PushManager.isFirebaseAvailable(app) },
-                    { handle -> AndroidPlatformUi(app).readFile(handle, EmailUtils.MAX_ATTACHMENT_BYTES.toInt()) },
                     app.updateManager,
                 )
             }

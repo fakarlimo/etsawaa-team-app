@@ -207,9 +207,9 @@ class MailRepository(
         listRes.total to (listRes.items.size < listRes.total)
     }
 
-    suspend fun flushPendingWorkAndSync() {
+    suspend fun flushPendingWorkAndSync(): Result<Unit> {
         flushPendingWorkInternal()
-        syncNow()
+        return syncNow()
     }
 
     private suspend fun flushPendingWorkInternal() {

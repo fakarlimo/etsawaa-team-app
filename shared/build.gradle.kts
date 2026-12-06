@@ -40,6 +40,7 @@ kotlin {
             implementation(libs.okio)
         }
         iosMain.dependencies {
+            implementation(libs.multiplatform.settings)
             implementation(libs.ktor.client.darwin)
         }
         androidMain.dependencies {

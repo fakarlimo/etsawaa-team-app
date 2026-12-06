@@ -173,7 +173,13 @@ fun AccountScreen() {
         }
         item { LinkedAccounts() }
         if (isAndroid) item { AndroidHealthCard() }
-        extras.updateVersion?.let { item { UpdateCard() } }
+        if (isAndroid) {
+            extras.updateVersion?.let { item { UpdateCard() } }
+        } else item {
+            val platform = rememberPlatformUi()
+            Btn(t.pick("تحديث التطبيق", "Update app"), { platform.openUrl(APP_DOWNLOAD_URL) },
+                Modifier.fillMaxWidth(), icon = AppIcons.Download, kind = BtnKind.Outline)
+        }
         item { T(t.pick("الإصدار ${LocalAppInfo.current.version}", "Version ${LocalAppInfo.current.version}"), Modifier.fillMaxWidth(), size = 12.sp, color = pal.textMuted, align = androidx.compose.ui.text.style.TextAlign.Center) }
     }
 }

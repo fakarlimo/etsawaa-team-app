@@ -348,12 +348,20 @@ fun SettingsScreen(
                 }
 
                 // 05 Notifications & App Updates
+                val android = LocalAppInfo.current.android
+                val platform = rememberPlatformUi()
+                val appDownload = if (currentLang == AppLang.AR) "تحديث التطبيق" else "Update app"
+                val localNotifications = if (currentLang == AppLang.AR) {
+                    "يتحقق التطبيق من الرسائل عند فتحه، وفي الخلفية عندما يسمح نظام iOS بذلك."
+                } else {
+                    "Mail is checked when you open the app and when iOS allows background refresh."
+                }
                 SettingsSectionCard(
                     number = "05",
                     title = "${stringResource(Res.string.notifications)} · ${stringResource(Res.string.app_updates)}",
-                    help = stringResource(
+                    help = if (android) stringResource(
                         if (pushActive) Res.string.notif_status_push_ready else Res.string.notif_status_periodic
-                    ),
+                    ) else localNotifications,
                 ) {
                     Text(
                         text = stringResource(Res.string.app_version_label, LocalAppInfo.current.version, LocalAppInfo.current.build),
@@ -363,16 +371,16 @@ fun SettingsScreen(
                     )
                     Spacer(Modifier.height(10.dp))
                     EtsawaaOutlineButton(
-                        text = stringResource(Res.string.check_updates),
-                        leadingIcon = MailIcons.Refresh,
-                        onClick = onCheckUpdates,
+                        text = if (android) stringResource(Res.string.check_updates) else appDownload,
+                        leadingIcon = if (android) MailIcons.Refresh else MailIcons.Download,
+                        onClick = if (android) onCheckUpdates else ({ platform.openUrl(APP_DOWNLOAD_URL) }),
                         modifier = Modifier.testTag("settings_check_updates"),
                     )
-                    if (!updateStatusMessage.isNullOrBlank()) {
+                    if (android && !updateStatusMessage.isNullOrBlank()) {
                         Spacer(Modifier.height(10.dp))
                         Text(text = updateStatusMessage, style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
                     }
-                    if (availableUpdate != null) {
+                    if (android && availableUpdate != null) {
                         Spacer(Modifier.height(12.dp))
                         Column(
                             modifier = Modifier

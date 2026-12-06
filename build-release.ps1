@@ -43,7 +43,7 @@ try {
     $env:ETSAWAA_PINNED_CERT_SHA256 = $certMatch.Groups[1].Value.Replace(':','').ToLowerInvariant()
     Push-Location $PSScriptRoot
     try {
-        & .\gradlew.bat :shared:testDebugUnitTest :androidApp:assembleRelease --console=plain
+        & .\gradlew.bat :shared:testDebugUnitTest :androidApp:testDebugUnitTest :androidApp:assembleRelease --console=plain
         if ($LASTEXITCODE -ne 0) { throw 'Release build failed' }
         $gradleText = Get-Content 'gradle/libs.versions.toml' -Raw
         $version = [regex]::Match($gradleText, 'appVersionName = "([^"]+)"').Groups[1].Value

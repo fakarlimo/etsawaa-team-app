@@ -218,6 +218,13 @@ class StaffRepository(private val context: Context) {
         return result
     }
 
+    suspend fun rpcRows(name: String, args: JsonObject): List<JsonObject> {
+        val epoch = generation
+        val result = client.rpcRows(name, args)
+        if (epoch != generation) throw kotlinx.coroutines.CancellationException()
+        return result
+    }
+
     fun name(id: String?): String {
         if (id.isNullOrBlank()) return "—"
         return _directory.value.firstOrNull { it.str("id") == id }?.str("full_name")

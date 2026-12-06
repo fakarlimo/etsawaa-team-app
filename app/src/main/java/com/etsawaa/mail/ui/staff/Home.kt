@@ -191,11 +191,7 @@ fun HomeScreen(notifUnread: Int) {
                             else QuickTile(t("Reports"), AppIcons.Chart, Modifier.weight(1f)) { nav.open(Page.REPORTS) }
                         }
                         if (admin) {
-                            AppCard(onClick = { nav.tab(Page.MERCHANTS) }) {
-                                SectionTitle(t.pick("مسار التجار", "Merchant pipeline"))
-                                PipelineBar(merchants)
-                            }
-                            AdminHomeCards()
+                            AdminDashboard(merchants, cycle, date.toString(), myId)
                         } else {
                             MyWorkToday(merchants, myId, date.toString())
                             EmployeePerformanceCard(myId, cycle)

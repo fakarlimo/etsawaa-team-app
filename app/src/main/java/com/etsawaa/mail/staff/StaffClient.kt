@@ -152,6 +152,16 @@ class StaffClient(private val store: StaffSessionStore) {
     suspend fun rpc(name: String, args: JsonObject = JsonObject(emptyMap())): JsonElement =
         authed("POST", "$base/rest/v1/rpc/$name", args.toString())
 
+    suspend fun rpcRows(name: String, args: JsonObject): List<JsonObject> {
+        val rows = mutableListOf<JsonObject>()
+        while (true) {
+            val endpoint = "$base/rest/v1/rpc/$name?offset=${rows.size}&limit=1000"
+            val page = authed("POST", endpoint, args.toString()).jsonArray.map { it.jsonObject }
+            rows.addAll(page)
+            if (page.size < 1000) return rows
+        }
+    }
+
     /** The website's generic write path: app_command(action, payload, idempotency key). */
     suspend fun command(action: String, payload: JsonObject, key: String = UUID.randomUUID().toString()): JsonObject {
         val args = buildJsonObject {

@@ -127,14 +127,14 @@ fun AdaptiveMailShell(
     var showBatchDestroyConfirm by remember { mutableStateOf(false) }
 
     val actions=com.etsawaa.mail.ui.app.LocalAppActions.current
-    androidx.compose.runtime.SideEffect { actions.statusBarHero(false) }
+    androidx.compose.runtime.SideEffect { actions.statusBarHero(true) }
     val mailDensity = LocalDensity.current
     val mailDirection = LocalLayoutDirection.current
     var mailWindowLeft by remember { mutableStateOf(0.dp) }
     BoxWithConstraints(
         modifier = Modifier.onGloballyPositioned { coordinates -> mailWindowLeft = with(mailDensity) { coordinates.positionInWindow().x.toDp() } }
             .fillMaxSize()
-            .background(palette.surfaceCard)
+            .background(palette.hero)
             .statusBarsPadding()
             .navigationBarsPadding()
             .testTag("adaptive_mail_shell"),
@@ -148,7 +148,7 @@ fun AdaptiveMailShell(
 
         val detailComposable: @Composable (showBackBtn: Boolean) -> Unit = { showBack ->
             Column(Modifier.fillMaxSize()) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { com.etsawaa.mail.ui.app.ThemeLangButtons() }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.End) { com.etsawaa.mail.ui.app.ThemeLangButtons(onHero = true) }
                 when (uiState.detailPaneMode) {
                 DetailPaneMode.COMPOSE -> {
                     val draft = uiState.composeDraft
@@ -858,7 +858,7 @@ private fun MessageListPane(
 
     Column(
         modifier = modifier
-            .background(palette.surfaceCard)
+            .background(palette.hero)
             .testTag("message_list_pane"),
     ) {
         // Header OR Multi-select Batch Toolbar
@@ -919,12 +919,12 @@ private fun MessageListPane(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(64.dp)
-                    .padding(horizontal = 8.dp),
+                    .height(68.dp)
+                    .padding(start = 8.dp, end = 8.dp, bottom = 4.dp),
             ) {
                 if (showMenuAndSettingsIcons) {
                     IconButton(onClick = onOpenDrawer, modifier = Modifier.testTag("open_drawer_button")) {
-                        Icon(MailIcons.Menu, contentDescription = stringResource(Res.string.menu), tint = palette.textPrimary)
+                        Icon(MailIcons.Menu, contentDescription = stringResource(Res.string.menu), tint = palette.heroText)
                     }
                 } else {
                     Spacer(Modifier.width(8.dp))
@@ -932,31 +932,30 @@ private fun MessageListPane(
                 Text(
                     text = if (currentFolder != null) localizedFolderName(currentFolder) else stringResource(Res.string.role_inbox),
                     style = MaterialTheme.typography.headlineSmall,
-                    color = palette.textPrimary,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = palette.heroText,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                com.etsawaa.mail.ui.app.ThemeLangButtons()
                 IconButton(onClick = onRefresh, modifier = Modifier.testTag("refresh_folder_button")) {
-                    Icon(MailIcons.Refresh, contentDescription = stringResource(Res.string.refresh), tint = palette.textMuted, modifier = Modifier.size(19.dp))
+                    Icon(MailIcons.Refresh, contentDescription = stringResource(Res.string.refresh), tint = palette.heroText, modifier = Modifier.size(21.dp))
                 }
                 if (showMenuAndSettingsIcons) {
                     IconButton(onClick = onOpenSettings, modifier = Modifier.testTag("header_settings_button")) {
-                        Icon(MailIcons.Settings, contentDescription = stringResource(Res.string.settings), tint = palette.textMuted, modifier = Modifier.size(20.dp))
+                        Icon(MailIcons.Settings, contentDescription = stringResource(Res.string.settings), tint = palette.heroText, modifier = Modifier.size(21.dp))
                     }
                 }
             }
         }
 
+        Column(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)).background(palette.surfaceBackground)) {
         if (uiState.isRefreshing) {
             LinearProgressIndicator(
                 color = palette.brandAction,
                 trackColor = palette.brandSoft,
                 modifier = Modifier.fillMaxWidth().height(2.dp),
             )
-        } else {
-            HorizontalHairline()
         }
 
         // Search Box & Filter Chips
@@ -964,20 +963,20 @@ private fun MessageListPane(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(palette.surfaceBackground)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(start = 14.dp, end = 14.dp, top = 18.dp, bottom = 10.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(44.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(16.dp))
                     .background(palette.surfaceCard)
-                    .border(1.dp, palette.borderSubtle, RoundedCornerShape(8.dp))
+                    .border(1.dp, palette.borderSubtle, RoundedCornerShape(16.dp))
                     .padding(horizontal = 12.dp),
             ) {
-                Icon(MailIcons.Search, contentDescription = null, tint = palette.textMuted, modifier = Modifier.size(17.dp))
+                Icon(MailIcons.Search, contentDescription = null, tint = palette.textMuted, modifier = Modifier.size(20.dp))
                 Box(modifier = Modifier.weight(1f)) {
                     if (uiState.searchQuery.isEmpty()) {
                         Text(
@@ -1027,16 +1026,16 @@ private fun MessageListPane(
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .height(34.dp)
-                            .clip(RoundedCornerShape(6.dp))
+                            .height(38.dp)
+                            .clip(RoundedCornerShape(999.dp))
                             .background(if (selected) palette.brandAction else palette.surfaceCard)
                             .border(
                                 width = 1.dp,
                                 color = if (selected) palette.brandAction else palette.borderSubtle,
-                                shape = RoundedCornerShape(6.dp),
+                                shape = RoundedCornerShape(999.dp),
                             )
                             .clickable { onSelectFilter(flt) }
-                            .padding(horizontal = 12.dp)
+                            .padding(horizontal = 16.dp)
                             .testTag("filter_chip_${flt.name.lowercase()}"),
                     ) {
                         Text(
@@ -1053,13 +1052,13 @@ private fun MessageListPane(
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .height(34.dp)
-                            .clip(RoundedCornerShape(6.dp))
+                            .height(38.dp)
+                            .clip(RoundedCornerShape(999.dp))
                             .background(if (allActive) palette.brandSoft else palette.surfaceCard)
                             .border(
                                 width = 1.dp,
                                 color = if (allActive) palette.brandAction else palette.borderSubtle,
-                                shape = RoundedCornerShape(6.dp),
+                                shape = RoundedCornerShape(999.dp),
                             )
                             .clickable { onToggleSearchAll(!allActive) }
                             .padding(horizontal = 12.dp),
@@ -1074,7 +1073,6 @@ private fun MessageListPane(
                 }
             }
         }
-        HorizontalHairline()
 
         if (uiState.isOffline) {
             Box(
@@ -1144,6 +1142,7 @@ private fun MessageListPane(
                     }
                 }
             }
+        }
         }
     }
 }

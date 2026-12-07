@@ -157,9 +157,9 @@ internal fun VisibilityMenu(business: JsonObject, onDone: () -> Unit = {}) {
     val status = business.str("status")
     val visibleTo = business.strOrNull("visible_to")
     val (labelText, color) = when {
-        business.bool("hidden") -> t.pick("مخفي", "Hidden") to Color(0xFFC2410C)
-        visibleTo != null -> t.pick("ظاهر لـ ${repo.name(visibleTo)}", "Shown to ${repo.name(visibleTo)}") to Color(0xFF1D4ED8)
-        else -> t.pick("ظاهر لـ ${repo.name(business.str("owner_id"))}", "Shown to ${repo.name(business.str("owner_id"))}") to Color(0xFF15803D)
+        business.bool("hidden") -> t.pick("مخفي", "Hidden") to pal.statusWarning
+        visibleTo != null -> t.pick("ظاهر لـ ${repo.name(visibleTo)}", "Shown to ${repo.name(visibleTo)}") to pal.statusInfo
+        else -> t.pick("ظاهر لـ ${repo.name(business.str("owner_id"))}", "Shown to ${repo.name(business.str("owner_id"))}") to pal.statusSuccess
     }
     fun set(mode: String, employee: String? = null) = run({
         repo.command("set_visibility", buildJsonObject {
@@ -180,7 +180,7 @@ internal fun VisibilityMenu(business: JsonObject, onDone: () -> Unit = {}) {
                     text = {
                         Column {
                             T(person.str("full_name") + if (current) " ✓" else "", weight = if (current) FontWeight.Bold else FontWeight.Normal)
-                            if (hidden) T(t.pick("حالة «${t.label(status)}» مخفية عنه", "Status “${t.label(status)}” is hidden from them"), size = 11.sp, color = Color(0xFF7C2D12))
+                            if (hidden) T(t.pick("حالة «${t.label(status)}» مخفية عنه", "Status “${t.label(status)}” is hidden from them"), size = 11.sp, color = pal.statusWarning)
                         }
                     },
                     onClick = {
@@ -189,7 +189,7 @@ internal fun VisibilityMenu(business: JsonObject, onDone: () -> Unit = {}) {
                     },
                 )
             }
-            DropdownMenuItem(text = { T(t.pick("إخفاء عن كل الموظفين", "Hide from all employees"), color = Color(0xFFC2410C), weight = FontWeight.Bold) }, onClick = { set("hidden") })
+            DropdownMenuItem(text = { T(t.pick("إخفاء عن كل الموظفين", "Hide from all employees"), color = pal.statusDanger, weight = FontWeight.Bold) }, onClick = { set("hidden") })
         }
     }
     androidx.compose.runtime.LaunchedEffect(action.error) { action.error?.let { toast(t.error(it)); action.error = null } }
@@ -318,7 +318,7 @@ private fun WorkspaceMain(initialKind: String) {
                                 day > today() -> T(t.pick("${number(assigned, ar)} مجدول", "$assigned scheduled"), size = 11.sp, color = pal.textMuted)
                                 else -> {
                                     Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)).background(pal.borderSubtle)) {
-                                        Box(Modifier.fillMaxWidth(pct / 100f).fillMaxHeight().background(if (pct >= 80) pal.statusSuccess else if (pct >= 50) Color(0xFF85600E) else pal.brandAction))
+                                        Box(Modifier.fillMaxWidth(pct / 100f).fillMaxHeight().background(if (pct >= 80) pal.statusSuccess else if (pct >= 50) pal.statusWarning else pal.brandAction))
                                     }
                                     T("${number(done, ar)} / ${number(assigned, ar)}", size = 11.sp, color = pal.textMuted)
                                 }
@@ -525,8 +525,8 @@ private fun EmployeeBoard(employeeId: String) {
         if (person == null) { item { Loading() }; return@PageFrame }
         item { ChipRow(listOf("list" to t("Merchants"), "add" to t.pick("إضافة تجار", "Add merchants"), "settings" to t.pick("إعدادات الفلاتر", "Filter settings"), "day" to t.pick("عمل يوم", "Work on a day")), tab, { tab = it }) }
         if (blocked.isNotEmpty()) item {
-            AppCard(color = Color(0xFFFFF7ED)) {
-                T(t.pick("بعض التجار حالتهم مخفية عن $name. أظهر هذه الحالات له أولًا:", "Some merchants have a status hidden from $name. Show these statuses first:"), size = 13.sp, color = Color(0xFF7C2D12))
+            AppCard(color = pal.statusWarningSoft) {
+                T(t.pick("بعض التجار حالتهم مخفية عن $name. أظهر هذه الحالات له أولًا:", "Some merchants have a status hidden from $name. Show these statuses first:"), size = 13.sp, color = pal.statusWarning)
                 blocked.forEach { s ->
                     Btn(t.pick("إظهار «${t.label(s)}» لـ $name", "Show “${t.label(s)}” to $name"), {
                         run({ repo.command("set_employee_filter_visibility", buildJsonObject { put("employee_id", employeeId); put("kind", "merchant"); put("filter_key", "status:$s"); put("visible", true) }) }) {

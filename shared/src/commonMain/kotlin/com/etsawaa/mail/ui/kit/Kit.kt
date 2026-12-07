@@ -20,10 +20,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -68,7 +71,6 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.etsawaa.mail.ui.theme.CairoFontFamily
-import com.etsawaa.mail.ui.theme.ManropeFontFamily
 import com.etsawaa.mail.ui.theme.EtsawaaPalette
 import com.etsawaa.mail.ui.theme.LocalEtsawaaPalette
 
@@ -88,16 +90,8 @@ fun T(
     align: TextAlign? = null,
     lineHeight: TextUnit = TextUnit.Unspecified,
 ) {
-    val manrope = ManropeFontFamily
     Text(
-    text = remember(text, manrope) {
-        buildAnnotatedString {
-            append(text)
-            NumberGlyphs.findAll(text).forEach { match ->
-                addStyle(SpanStyle(fontFamily = manrope, fontFeatureSettings = "tnum"), match.range.first, match.range.last + 1)
-            }
-        }
-    },
+    text = text,
     modifier = modifier,
     fontFamily = CairoFontFamily,
     fontSize = size,
@@ -115,22 +109,22 @@ fun T(
 fun AppCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    padding: PaddingValues = PaddingValues(12.dp),
+    padding: PaddingValues = PaddingValues(16.dp),
     color: Color = pal.surfaceCard,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(16.dp)
-    val lifted = !pal.isDark && color != pal.hero
+    val shape = RoundedCornerShape(24.dp)
+    val plain = color == pal.surfaceCard
     Column(
         modifier
             .fillMaxWidth()
-            .then(if (lifted) Modifier.shadow(2.dp, shape, ambientColor = Color(0x14000000), spotColor = Color(0x1A000000)) else Modifier)
+            .then(if (plain && !pal.isDark) Modifier.shadow(10.dp, shape, ambientColor = Color(0x0F3A0A0C), spotColor = Color(0x143A0A0C)) else Modifier)
             .clip(shape)
             .background(color)
-            .then(if (color == pal.hero) Modifier else Modifier.border(1.dp, pal.borderSubtle, shape))
+            .then(if (plain && pal.isDark) Modifier.border(1.dp, pal.borderSubtle, shape) else Modifier)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .padding(padding),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
         content = content,
     )
 }
@@ -138,9 +132,9 @@ fun AppCard(
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier, action: String? = null, onAction: (() -> Unit)? = null) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        T(text, Modifier.weight(1f), size = 15.sp, weight = FontWeight.Bold)
+        T(text, Modifier.weight(1f), size = 17.sp, weight = FontWeight.ExtraBold)
         if (action != null && onAction != null) {
-            T(action, Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onAction).heightIn(min = 48.dp).padding(8.dp), size = 12.sp, weight = FontWeight.Bold, color = pal.brandActionText)
+            T(action, Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onAction).heightIn(min = 44.dp).padding(horizontal = 6.dp, vertical = 10.dp), size = 13.5.sp, weight = FontWeight.Medium, color = pal.brandActionText)
         }
     }
 }
@@ -160,7 +154,7 @@ fun Btn(
 ) {
     val (bg, fg, border) = when (kind) {
         BtnKind.Primary -> Triple(pal.brandAction, Color.White, null)
-        BtnKind.Dark -> Triple(if (pal.isDark) pal.surfaceElevated else pal.hero, Color.White, null)
+        BtnKind.Dark -> Triple(if (pal.isDark) pal.surfaceElevated else pal.textPrimary, Color.White, null)
         BtnKind.Soft -> Triple(pal.brandSoft, pal.brandActionText, null)
         BtnKind.Outline -> Triple(pal.surfaceCard, pal.textPrimary, pal.borderStrong)
         BtnKind.Danger -> Triple(pal.statusDangerSoft, pal.statusDanger, null)
@@ -171,7 +165,7 @@ fun Btn(
         onClick = onClick,
         enabled = active,
         modifier = modifier.heightIn(min = maxOf(height, 48.dp)),
-        shape = RoundedCornerShape(999.dp),
+        shape = RoundedCornerShape(16.dp),
         color = if (active || kind == BtnKind.Ghost) bg else pal.borderSubtle,
         contentColor = if (active) fg else pal.textMuted,
         border = border?.let { BorderStroke(1.dp, it) },
@@ -180,44 +174,48 @@ fun Btn(
             if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = fg)
             else if (icon != null) Icon(icon, null, Modifier.size(19.dp))
             if (busy || icon != null) Spacer(Modifier.size(8.dp))
-            Text(text, fontFamily = CairoFontFamily, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(text, fontFamily = CairoFontFamily, fontWeight = FontWeight.Bold, fontSize = 15.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
-/** Round 44dp icon button used in top bars (theme, language, back, bell). */
+/** True inside the red page header, so header buttons pick the on-red style by default. */
+val LocalOnHero = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+/** Rounded 46dp icon button used in headers and cards (theme, language, back, bell, actions). */
 @Composable
 fun RoundIcon(
     icon: ImageVector,
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    onHero: Boolean = false,
+    onHero: Boolean = LocalOnHero.current,
     badge: Int = 0,
 ) {
-    Box(modifier.size(44.dp)) {
+    Box(modifier.size(46.dp)) {
         Surface(
             onClick = onClick,
-            shape = CircleShape,
+            shape = RoundedCornerShape(16.dp),
             color = if (onHero) pal.heroChip else pal.surfaceCard,
             contentColor = if (onHero) pal.heroText else pal.textPrimary,
-            shadowElevation = if (onHero || pal.isDark) 0.dp else 2.dp,
-            modifier = Modifier.size(44.dp).semantics { contentDescription = label },
+            border = if (onHero) null else BorderStroke(1.dp, pal.borderSubtle),
+            modifier = Modifier.size(46.dp).semantics { contentDescription = label },
         ) {
-            Box(contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(20.dp)) }
+            Box(contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(22.dp)) }
         }
         if (badge > 0) {
             Box(
-                Modifier.align(Alignment.TopStart).size(18.dp).clip(CircleShape).background(pal.accent),
+                Modifier.align(Alignment.TopStart).offset(x = (-5).dp, y = (-5).dp).height(20.dp).widthIn(min = 20.dp).clip(CircleShape)
+                    .background(if (onHero) Color.White else pal.brandAction).padding(horizontal = 5.dp),
                 contentAlignment = Alignment.Center,
-            ) { T(if (badge > 99) "99+" else badge.toString(), size = 9.sp, weight = FontWeight.Bold, color = pal.onAccent) }
+            ) { T(if (badge > 99) "99+" else badge.toString(), size = 11.sp, weight = FontWeight.ExtraBold, color = if (onHero) pal.onAccent else Color.White, maxLines = 1) }
         }
     }
 }
 
 @Composable
 fun Pill(text: String, bg: Color, fg: Color, modifier: Modifier = Modifier) {
-    T(text, modifier.clip(RoundedCornerShape(999.dp)).background(bg).padding(horizontal = 10.dp, vertical = 2.dp), size = 11.sp, weight = FontWeight.Bold, color = fg, maxLines = 1)
+    T(text, modifier.clip(RoundedCornerShape(999.dp)).background(bg).padding(horizontal = 10.dp, vertical = 3.dp), size = 11.5.sp, weight = FontWeight.Bold, color = fg, maxLines = 1)
 }
 
 /** The website's status colours (portal styles.css `.badge-*` / `.summary-stat.stat-*`): solid fill, white text (dark text on yellow). */
@@ -249,22 +247,22 @@ fun StatusPill(status: String, text: String, modifier: Modifier = Modifier) {
 fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(16.dp)
     Row(
-        modifier.fillMaxWidth().heightIn(min = 46.dp).clip(shape).background(pal.surfaceCard)
+        modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(pal.surfaceCard)
             .border(if (focused) 1.5.dp else 1.dp, if (focused) pal.brandAction else pal.borderSubtle, shape)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Icon(AppIcons.Search, null, Modifier.size(18.dp), tint = pal.textMuted)
+        Icon(AppIcons.Search, null, Modifier.size(20.dp), tint = if (focused) pal.brandActionText else pal.textMuted)
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (value.isEmpty()) T(placeholder, size = 14.sp, color = pal.textMuted, maxLines = 1)
+            if (value.isEmpty()) T(placeholder, size = 15.sp, color = pal.textMuted, maxLines = 1)
             androidx.compose.foundation.text.BasicTextField(
                 value = value,
                 onValueChange = onChange,
                 singleLine = true,
-                textStyle = androidx.compose.ui.text.TextStyle(fontFamily = CairoFontFamily, fontSize = 14.sp, color = pal.textPrimary, textDirection = androidx.compose.ui.text.style.TextDirection.Content),
+                textStyle = androidx.compose.ui.text.TextStyle(fontFamily = CairoFontFamily, fontSize = 15.sp, color = pal.textPrimary, textDirection = androidx.compose.ui.text.style.TextDirection.Content),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(pal.brandAction),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
@@ -300,7 +298,7 @@ fun Field(
     var visible by remember { mutableStateOf(false) }
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        T(label, size = 12.5.sp, weight = FontWeight.SemiBold, color = pal.textBody)
+        T(label, size = 13.sp, weight = FontWeight.Bold, color = pal.textBody)
         OutlinedTextField(
             value = value,
             onValueChange = onChange,
@@ -309,7 +307,7 @@ fun Field(
             singleLine = singleLine,
             minLines = minLines,
             isError = error != null,
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(16.dp),
             textStyle = androidx.compose.ui.text.TextStyle(
                 fontFamily = CairoFontFamily,
                 fontSize = 15.sp,
@@ -353,10 +351,10 @@ fun Loading(modifier: Modifier = Modifier) {
 @Composable
 fun EmptyState(title: String, body: String? = null, icon: ImageVector = AppIcons.Info, action: String? = null, onAction: (() -> Unit)? = null) {
     Column(Modifier.fillMaxWidth().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)).background(pal.surfaceElevated), contentAlignment = Alignment.Center) {
-            Icon(icon, null, Modifier.size(26.dp), tint = pal.textMuted)
+        Box(Modifier.size(64.dp).clip(RoundedCornerShape(22.dp)).background(pal.brandSoft), contentAlignment = Alignment.Center) {
+            Icon(icon, null, Modifier.size(28.dp), tint = pal.brandActionText)
         }
-        T(title, size = 15.sp, weight = FontWeight.Bold, align = TextAlign.Center)
+        T(title, size = 16.sp, weight = FontWeight.ExtraBold, align = TextAlign.Center)
         if (body != null) T(body, size = 13.sp, color = pal.textMuted, align = TextAlign.Center)
         if (action != null && onAction != null) Btn(action, onAction, kind = BtnKind.Outline, height = 44.dp)
     }
@@ -365,7 +363,7 @@ fun EmptyState(title: String, body: String? = null, icon: ImageVector = AppIcons
 @Composable
 fun ErrorBanner(text: String, modifier: Modifier = Modifier, onRetry: (() -> Unit)? = null, retryLabel: String = "Retry") {
     Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(pal.statusDangerSoft).padding(horizontal = 14.dp, vertical = 10.dp),
+        modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(pal.statusDangerSoft).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -380,7 +378,7 @@ fun Notice(text: String, modifier: Modifier = Modifier, warning: Boolean = false
     val bg = if (warning) pal.statusWarningSoft else pal.statusInfoSoft
     val fg = if (warning) pal.statusWarning else pal.statusInfo
     Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(bg).padding(12.dp),
+        modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(bg).padding(14.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Icon(icon, null, Modifier.size(20.dp), tint = fg)
@@ -388,20 +386,16 @@ fun Notice(text: String, modifier: Modifier = Modifier, warning: Boolean = false
     }
 }
 
-/** Dark hero band at the top of the main screens: decorative circles, then content. */
+/** Logo-red hero band at the top of the main screens (design 4). Pair with [PaperSheet] pulled up by 30dp. */
 @Composable
 fun HeroBand(modifier: Modifier = Modifier, bottomPadding: Dp = 44.dp, content: @Composable ColumnScope.() -> Unit) {
     val p = pal
     val actions=com.etsawaa.mail.ui.app.LocalAppActions.current
     androidx.compose.runtime.SideEffect { actions.statusBarHero(true) }
     Box(modifier.fillMaxWidth().background(p.hero)) {
-        Canvas(Modifier.matchParentSize()) {
-            drawCircle(p.brandPrimary.copy(alpha = 0.22f), radius = 130.dp.toPx(), center = Offset(size.width - 40.dp.toPx(), -20.dp.toPx()))
-            drawCircle(p.accent.copy(alpha = 0.3f), radius = 60.dp.toPx(), center = Offset(70.dp.toPx(), size.height + 10.dp.toPx()), style = Stroke(2.dp.toPx()))
-        }
         Column(
-            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = bottomPadding),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(start = 22.dp, end = 22.dp, top = 12.dp, bottom = bottomPadding),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
             content = content,
         )
     }
@@ -411,18 +405,18 @@ fun HeroBand(modifier: Modifier = Modifier, bottomPadding: Dp = 44.dp, content: 
 @Composable
 fun PaperSheet(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier.fillMaxWidth().padding(top = 0.dp)
-            .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+        modifier.fillMaxWidth().offset(y = (-30).dp)
+            .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
             .background(pal.surfaceBackground)
-            .padding(start = 16.dp, end = 16.dp, top = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(start = 18.dp, end = 18.dp, top = 22.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
         content = content,
     )
 }
 
 /** Ring progress (rating, target). [fraction] is 0..1 (values above 1 draw a full ring). */
 @Composable
-fun Ring(fraction: Float, modifier: Modifier = Modifier, size: Dp = 120.dp, stroke: Dp = 11.dp, track: Color = Color(0x1FFFFFFF), color: Color = Color(0xFFE8332B), center: @Composable BoxScope.() -> Unit) {
+fun Ring(fraction: Float, modifier: Modifier = Modifier, size: Dp = 120.dp, stroke: Dp = 11.dp, track: Color = Color(0x2EFFFFFF), color: Color = Color.White, center: @Composable BoxScope.() -> Unit) {
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.matchParentSize()) {
             val s = stroke.toPx()
@@ -436,10 +430,10 @@ fun Ring(fraction: Float, modifier: Modifier = Modifier, size: Dp = 120.dp, stro
 /** Small labelled number tile. */
 @Composable
 fun StatTile(label: String, value: String, modifier: Modifier = Modifier, valueColor: Color = pal.textPrimary, onClick: (() -> Unit)? = null) {
-    AppCard(modifier, onClick = onClick, padding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
+    AppCard(modifier, onClick = onClick, padding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            T(value, size = 20.sp, weight = FontWeight.Bold, color = valueColor, maxLines = 1)
-            T(label, size = 11.sp, color = pal.textMuted, maxLines = 2)
+            T(label, size = 12.5.sp, color = pal.textMuted, maxLines = 2)
+            T(value, size = 24.sp, weight = FontWeight.ExtraBold, color = valueColor, maxLines = 1)
         }
     }
 }
@@ -454,13 +448,13 @@ fun ChipRow(options: List<Pair<String, String>>, selected: String, onSelect: (St
             Surface(
                 onClick = { onSelect(key) },
                 shape = RoundedCornerShape(999.dp),
-                color = if (on) (if (pal.isDark) pal.textPrimary else pal.hero) else pal.surfaceCard,
-                contentColor = if (on) (if (pal.isDark) pal.surfaceBackground else Color.White) else pal.textPrimary,
+                color = if (on) pal.brandAction else pal.surfaceCard,
+                contentColor = if (on) Color.White else pal.textPrimary,
                 border = if (on) null else BorderStroke(1.dp, pal.borderSubtle),
                 modifier = Modifier.heightIn(min = 40.dp).semantics { this.selected = on },
             ) {
                 Box(Modifier.padding(horizontal = 14.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {
-                    Text(text, fontFamily = CairoFontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
+                    Text(text, fontFamily = CairoFontFamily, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, maxLines = 1)
                 }
             }
         }
@@ -469,11 +463,11 @@ fun ChipRow(options: List<Pair<String, String>>, selected: String, onSelect: (St
 
 /** Initials avatar used when there is no photo. */
 @Composable
-fun InitialsAvatar(name: String, size: Dp = 42.dp, bg: Color = pal.brandAction, fg: Color = Color.White, square: Boolean = false) {
+fun InitialsAvatar(name: String, size: Dp = 42.dp, bg: Color = pal.brandSoft, fg: Color = pal.brandActionText, square: Boolean = false) {
     Box(
-        Modifier.size(size).clip(if (square) RoundedCornerShape(size / 3) else CircleShape).background(bg),
+        Modifier.size(size).clip(if (square) RoundedCornerShape(size * 0.34f) else CircleShape).background(bg),
         contentAlignment = Alignment.Center,
-    ) { T(name.trim().take(1).ifBlank { "?" }.uppercase(), size = (size.value * 0.4f).sp, weight = FontWeight.Bold, color = fg) }
+    ) { T(name.trim().take(1).ifBlank { "?" }.uppercase(), size = (size.value * 0.42f).sp, weight = FontWeight.ExtraBold, color = fg) }
 }
 
 /** Simple list row: leading slot, title, subtitle, trailing slot. */
@@ -489,15 +483,15 @@ fun ListRow(
     Row(
         modifier.fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .heightIn(min = 46.dp)
-            .padding(horizontal = 12.dp, vertical = 5.dp),
+            .heightIn(min = 52.dp)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         leading?.invoke()
         Column(Modifier.weight(1f)) {
-            T(title, size = 14.sp, weight = FontWeight.Bold, maxLines = 1)
-            if (!subtitle.isNullOrBlank()) T(subtitle, size = 12.sp, color = pal.textMuted, maxLines = 2)
+            T(title, size = 15.sp, weight = FontWeight.Bold, maxLines = 1)
+            if (!subtitle.isNullOrBlank()) T(subtitle, size = 12.5.sp, color = pal.textMuted, maxLines = 2)
         }
         trailing?.invoke(this)
     }
@@ -528,9 +522,9 @@ fun FullScreenMessage(title: String, body: String, icon: ImageVector = AppIcons.
 @Composable
 fun StatusCountCard(status: String, count: String, label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) {
     val (bg, fg) = statusTone(status) ?: (pal.surfaceCard to pal.textPrimary)
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(18.dp)
     Column(
-        modifier.widthIn(min = 84.dp, max = 140.dp).clip(shape).background(bg)
+        modifier.widthIn(min = 88.dp, max = 150.dp).clip(shape).background(bg)
             .border(if (selected) 2.5.dp else if (statusTone(status) == null) 1.dp else 0.dp, if (selected) pal.textPrimary else pal.borderSubtle, shape)
             .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 10.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(1.dp),
@@ -540,5 +534,81 @@ fun StatusCountCard(status: String, count: String, label: String, selected: Bool
             trailing?.invoke()
         }
         T(label, size = 11.sp, weight = FontWeight.SemiBold, color = fg.copy(alpha = 0.92f), maxLines = 1)
+    }
+}
+
+
+/** Design 4 quick action: soft rounded square with an icon, label underneath. */
+@Composable
+fun QuickAction(label: String, icon: ImageVector, modifier: Modifier = Modifier, badge: Int = 0, onClick: () -> Unit) {
+    Column(
+        modifier.clip(RoundedCornerShape(18.dp)).clickable(role = Role.Button, onClick = onClick).padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        Box {
+            Box(Modifier.size(58.dp).clip(RoundedCornerShape(20.dp)).background(pal.brandSoft), contentAlignment = Alignment.Center) {
+                Icon(icon, null, Modifier.size(24.dp), tint = pal.brandActionText)
+            }
+            if (badge > 0) Box(
+                Modifier.align(Alignment.TopStart).offset(x = (-4).dp, y = (-4).dp).height(20.dp).widthIn(min = 20.dp).clip(CircleShape).background(pal.brandAction).padding(horizontal = 5.dp),
+                contentAlignment = Alignment.Center,
+            ) { T(if (badge > 99) "99+" else badge.toString(), size = 11.sp, weight = FontWeight.ExtraBold, color = Color.White, maxLines = 1) }
+        }
+        T(label, size = 12.5.sp, weight = FontWeight.Medium, maxLines = 2, align = TextAlign.Center, lineHeight = 16.sp)
+    }
+}
+
+/** Row of quick actions in equal columns (design 4: four across). */
+@Composable
+fun QuickActions(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top, content = content)
+}
+
+/** A label and value on the hero band, with an optional thin bar under it. */
+@Composable
+fun HeroStat(label: String, value: String, fraction: Float? = null, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            T(label, Modifier.weight(1f), size = 14.sp, color = pal.heroMuted, maxLines = 1)
+            T(value, size = 14.5.sp, weight = FontWeight.ExtraBold, color = pal.heroText, maxLines = 1)
+        }
+        if (fraction != null) Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(pal.heroChip)) {
+            Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color.White))
+        }
+    }
+}
+
+/** One stop on a day timeline: time, dot and line, then a card. */
+@Composable
+fun TimelineRow(
+    time: String,
+    title: String,
+    subtitle: String?,
+    dot: Color,
+    modifier: Modifier = Modifier,
+    last: Boolean = false,
+    onClick: (() -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    Row(modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        T(time, Modifier.widthIn(min = 46.dp).padding(top = 16.dp), size = 13.5.sp, weight = FontWeight.Bold, maxLines = 1)
+        Column(Modifier.width(12.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.padding(top = 19.dp).size(12.dp).border(3.dp, pal.surfaceBackground, CircleShape).padding(0.dp).clip(CircleShape).background(dot))
+            if (!last) Box(Modifier.weight(1f).width(2.dp).background(pal.borderSubtle))
+        }
+        Column(
+            Modifier.weight(1f).padding(vertical = 4.dp).clip(RoundedCornerShape(18.dp)).background(pal.surfaceCard)
+                .then(if (pal.isDark) Modifier.border(1.dp, pal.borderSubtle, RoundedCornerShape(18.dp)) else Modifier)
+                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                T(title, Modifier.weight(1f), size = 15.sp, weight = FontWeight.Bold, maxLines = 1)
+                trailing?.invoke()
+            }
+            if (!subtitle.isNullOrBlank()) T(subtitle, size = 12.5.sp, color = pal.textMuted, maxLines = 2)
+        }
     }
 }

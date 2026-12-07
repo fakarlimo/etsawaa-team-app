@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -33,7 +34,7 @@ import com.etsawaa.mail.staff.tr
 import com.etsawaa.mail.ui.app.LocalNav
 import com.etsawaa.mail.ui.app.LocalViewer
 import com.etsawaa.mail.ui.app.Page
-import com.etsawaa.mail.ui.kit.AppCard
+import com.etsawaa.mail.ui.kit.*
 import com.etsawaa.mail.ui.kit.AppIcons
 import com.etsawaa.mail.ui.kit.Divider
 import com.etsawaa.mail.ui.kit.ListRow
@@ -74,8 +75,9 @@ internal fun adminWorkActivity(day: String): WorkActivity? {
     }.value
 }
 
+/** Admin items that need action, shown near the top of the home page. */
 @Composable
-internal fun AdminDashboard(merchants: List<JsonObject>, cycle: Cycle, date: String, id: String?) {
+internal fun AdminDashboardTop(merchants: List<JsonObject>, cycle: Cycle) {
     val t = tr()
     val nav = LocalNav.current
     val viewer = LocalViewer.current
@@ -83,6 +85,29 @@ internal fun AdminDashboard(merchants: List<JsonObject>, cycle: Cycle, date: Str
     val requests = rows("approval_requests").rows.count { it.str("status") == "pending" }
     val credits = rows("target_credits").rows.count { !it.bool("excluded") && !it.bool("settled") && it.strOrNull("reviewed_at") == null }
     val ratings = ratingSummary(cycle.id).count { it.str("status") in setOf("pending", "draft", "unapproved") || it.bool("needs_approval") }
+    val reviews = merchants.count { it.str("status") == "initial_approval" }
+    AppCard(padding = androidx.compose.foundation.layout.PaddingValues(start = 2.dp, end = 2.dp, top = 14.dp, bottom = 6.dp)) {
+        SectionTitle(t.pick("يحتاج إلى انتباهك", "Needs your attention"), Modifier.padding(horizontal = 14.dp))
+        @Composable fun row(title: String, count: Int, icon: androidx.compose.ui.graphics.vector.ImageVector, open: () -> Unit) = ListRow(title, onClick = open,
+            leading = { Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(pal.brandSoft), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(19.dp), tint = pal.brandActionText) } },
+            trailing = {
+                if (count > 0) Pill(count.toString(), pal.brandAction, androidx.compose.ui.graphics.Color.White) else Pill("0", pal.surfaceElevated, pal.textMuted)
+                Icon(AppIcons.Chevron, null, Modifier.size(16.dp), tint = pal.textMuted)
+            })
+        if (viewer.can(Page.APPROVALS)) row(t("Employee requests"), requests, AppIcons.Check) { nav.open(Page.APPROVALS) }
+        row(t.pick("تجار بانتظار المراجعة", "Merchants to review"), reviews, AppIcons.Store) { nav.tab(Page.MERCHANTS) }
+        if (viewer.can(Page.RATINGS)) row(t.pick("تقييمات بانتظار الاعتماد", "Ratings awaiting approval"), ratings, AppIcons.Star) { nav.open(Page.RATINGS) }
+        if (viewer.can(Page.CREDIT_REVIEW)) row(t.pick("مراجعة احتساب التجار", "Merchant credit review"), credits, AppIcons.Target) { nav.open(Page.CREDIT_REVIEW, cycle.id) }
+    }
+}
+
+@Composable
+internal fun AdminDashboard(merchants: List<JsonObject>, cycle: Cycle, date: String, id: String?) {
+    val t = tr()
+    val nav = LocalNav.current
+    val viewer = LocalViewer.current
+    if (!viewer.admin) return
+    val requests = rows("approval_requests").rows.count { it.str("status") == "pending" }
     val statements = rows("statements").rows
     val cycles = rows("work_cycles").rows.associateBy { it.str("id") }
     val due = statements.filter { it.str("status") == "approved" && it.num("amount") > 0 }
@@ -92,17 +117,12 @@ internal fun AdminDashboard(merchants: List<JsonObject>, cycle: Cycle, date: Str
         }.groupBy { it.first to it.second }.toList().sortedBy { it.first.first }
 
     WorkStarts(date)
-    if (viewer.can(Page.RATINGS) && ratings > 0) {
-        AppCard(color = pal.statusWarningSoft, onClick = { nav.open(Page.RATINGS) }) {
-            T(t.pick("$ratings تقييم بانتظار الاعتماد", "$ratings ratings awaiting approval"), color = pal.statusWarning, weight = FontWeight.Bold)
-        }
-    }
-    AppCard {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionTitle(t.pick("الأرقام الرئيسية", "Key numbers"))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            HomeMetric(t("Merchants"), merchants.size, Modifier.weight(1f))
-            HomeMetric(t.label("onboarded"), merchants.count { it.str("status") == "onboarded" }, Modifier.weight(1f))
-            HomeMetric(t.pick("طلبات معلقة", "Pending requests"), requests, Modifier.weight(1f))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StatTile(t("Merchants"), merchants.size.toString(), Modifier.weight(1f)) { nav.tab(Page.MERCHANTS) }
+            StatTile(t.label("onboarded"), merchants.count { it.str("status") == "onboarded" }.toString(), Modifier.weight(1f), valueColor = StatusColors.green)
+            StatTile(t.pick("طلبات معلقة", "Pending requests"), requests.toString(), Modifier.weight(1f))
         }
     }
     AppCard(onClick = { nav.tab(Page.MERCHANTS) }) {
@@ -110,13 +130,6 @@ internal fun AdminDashboard(merchants: List<JsonObject>, cycle: Cycle, date: Str
         PipelineBar(merchants)
     }
     AcquisitionChart(merchants, LocalDate.parse(date))
-    AppCard {
-        SectionTitle(t.pick("يحتاج إلى انتباهك", "Needs your attention"))
-        if (viewer.can(Page.APPROVALS)) ListRow(t("Employee requests"), onClick = { nav.open(Page.APPROVALS) },
-            trailing = { Pill(requests.toString(), pal.brandSoft, pal.brandActionText) })
-        if (viewer.can(Page.CREDIT_REVIEW)) ListRow(t.pick("مراجعة احتساب التجار", "Merchant credit review"), onClick = { nav.open(Page.CREDIT_REVIEW, cycle.id) },
-            trailing = { Pill(credits.toString(), pal.statusWarningSoft, pal.statusWarning) })
-    }
     AppCard {
         SectionTitle(t.pick("المدفوعات القادمة", "Upcoming payments"))
         if (due.isEmpty()) T(t.pick("لا توجد مدفوعات معتمدة تنتظر الصرف.", "No approved payments awaiting payout."), size = 12.sp, color = pal.textMuted)
@@ -145,7 +158,7 @@ private fun WorkStarts(date: String) {
         } == true)
     }.sortedWith(compareBy({ groups[it.str("id")]?.firstOrNull()?.str("created_at") ?: "~" }, { it.str("full_name") }))
     AppCard {
-        SectionTitle(t.pick("بداية العمل اليوم", "Work starts today"))
+        SectionTitle(t.pick("الفريق اليوم", "Team today"))
         if (activity == null) T(t.pick("بيانات النشاط غير متاحة", "Work activity unavailable"), size = 12.sp, color = pal.textMuted)
         else if (people.isEmpty()) T(t.pick("لا يوجد نشاط للموظفين اليوم.", "No staff activity today."), size = 12.sp, color = pal.textMuted)
         else people.forEachIndexed { index, person ->
@@ -182,7 +195,7 @@ private fun AcquisitionChart(merchants: List<JsonObject>, end: LocalDate) {
                 Column(Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = label },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     T(count.toString(), size = 11.sp, weight = FontWeight.Bold)
-                    Box(Modifier.fillMaxWidth().height((3 + 44f * count / max).dp).clip(RoundedCornerShape(4.dp)).background(pal.statusInfo))
+                    Box(Modifier.fillMaxWidth().height((4 + 60f * count / max).dp).clip(RoundedCornerShape(6.dp)).background(if (count == max && count > 0) pal.brandAction else pal.brandSoft))
                     T(date.dayOfMonth.toString(), size = 10.sp, color = pal.textMuted)
                 }
             }

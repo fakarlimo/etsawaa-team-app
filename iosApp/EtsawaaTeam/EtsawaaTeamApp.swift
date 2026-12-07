@@ -71,7 +71,7 @@ private final class StatusController: UIViewController, UITabBarDelegate {
             bar = UITabBar()
             bar.delegate = self
             bar.translatesAutoresizingMaskIntoConstraints = false
-            bar.tintColor = UIColor(red: 0.71, green: 0.11, blue: 0.21, alpha: 1)
+            bar.tintColor = UIColor(red: 0.83, green: 0.07, blue: 0.11, alpha: 1)
             view.addSubview(bar)
             NSLayoutConstraint.activate([
                 bar.leadingAnchor.constraint(equalTo: view.leadingAnchor),

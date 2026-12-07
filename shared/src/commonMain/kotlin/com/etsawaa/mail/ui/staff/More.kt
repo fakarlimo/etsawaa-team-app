@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -81,19 +82,20 @@ fun MoreScreen() {
     val destinations = Page.entries.filter { page ->
         page.inMenu && page !in pinned && viewer.can(page) && t(page.titleKey).contains(query.trim(), ignoreCase = true)
     }
-    PageFrame(t.pick("المزيد", "More")) {
-        if (viewer.can(Page.PROFILE_SETTINGS) && query.isBlank()) item {
-            AppCard(onClick = { nav.open(Page.PROFILE_SETTINGS) }, color = pal.hero) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Avatar(me?.str("id"), me?.str("full_name").orEmpty(), 40.dp, path = me?.strOrNull("avatar_path"))
-                    Column(Modifier.weight(1f)) {
-                        T(me?.str("full_name").orEmpty(), size = 16.sp, weight = FontWeight.Bold, color = pal.heroText, maxLines = 1)
-                        T(me?.strOrNull("job_title") ?: t.label(me?.str("role").orEmpty()), size = 12.sp, color = pal.heroMuted)
-                    }
-                    Icon(AppIcons.Chevron, null, Modifier.size(16.dp), tint = pal.heroMuted)
-                }
+    PageFrame(t.pick("المزيد", "More"), hero = {
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(pal.heroChip)
+                .clickable(enabled = viewer.can(Page.PROFILE_SETTINGS)) { nav.open(Page.PROFILE_SETTINGS) }.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Avatar(me?.str("id"), me?.str("full_name").orEmpty(), 48.dp, path = me?.strOrNull("avatar_path"))
+            Column(Modifier.weight(1f)) {
+                T(me?.str("full_name").orEmpty(), size = 17.sp, weight = FontWeight.ExtraBold, color = pal.heroText, maxLines = 1)
+                T(me?.strOrNull("job_title") ?: t.label(me?.str("role").orEmpty()), size = 13.sp, color = pal.heroMuted, maxLines = 1)
             }
+            if (viewer.can(Page.PROFILE_SETTINGS)) Icon(AppIcons.Chevron, null, Modifier.size(18.dp), tint = pal.heroText)
         }
+    }) {
         item { SearchField(query, { query = it }, t.pick("ابحث عن صفحة", "Find a page")) }
         if (destinations.isEmpty()) item {
             com.etsawaa.mail.ui.kit.EmptyState(t.pick("لا توجد صفحات مطابقة", "No matching pages"), icon = AppIcons.Search)
@@ -102,7 +104,7 @@ fun MoreScreen() {
             val pages = destinations.filter { it.group == group }
             if (pages.isNotEmpty()) item(key = group.name) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    T(t(group.titleKey), Modifier.padding(horizontal = 4.dp), size = 12.sp, weight = FontWeight.Bold, color = pal.textMuted)
+                    T(t(group.titleKey), Modifier.padding(horizontal = 6.dp), size = 13.sp, weight = FontWeight.Bold, color = pal.textMuted)
                     AppCard(padding = PaddingValues(0.dp)) {
                         Column {
                             pages.forEachIndexed { index, page ->
@@ -110,10 +112,10 @@ fun MoreScreen() {
                                 val restricted = page.access in setOf(com.etsawaa.mail.ui.app.Access.ADMIN, com.etsawaa.mail.ui.app.Access.ADMINISTRATOR)
                                 ListRow(t(page.titleKey), onClick = { nav.open(page) }, leading = {
                                     Box(
-                                        Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(if (restricted) pal.statusInfoSoft else pal.brandSoft),
+                                        Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(if (restricted) pal.statusInfoSoft else pal.brandSoft),
                                         contentAlignment = Alignment.Center,
                                     ) {
-                                        Icon(page.icon, null, Modifier.size(16.dp), tint = if (restricted) pal.statusInfo else pal.brandActionText)
+                                        Icon(page.icon, null, Modifier.size(20.dp), tint = if (restricted) pal.statusInfo else pal.brandActionText)
                                     }
                                 }, trailing = { Icon(AppIcons.Chevron, null, Modifier.size(16.dp), tint = pal.textMuted) })
                             }
@@ -141,35 +143,32 @@ fun AccountScreen() {
         "preferences" -> { PreferencesPage { section = "menu" }; return }
         "payout" -> { MyPayoutMethods { section = "menu" }; return }
     }
-    PageFrame(t.pick("حسابي والإعدادات", "Account & settings"), onRefresh = { repo.refreshAll() }) {
-        item {
-            AppCard(color = pal.hero) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Avatar(me?.str("id"), me?.str("full_name").orEmpty(), 46.dp, path = me?.strOrNull("avatar_path"))
-                    Column(Modifier.weight(1f)) {
-                        T(me?.str("full_name").orEmpty(), color = pal.heroText, size = 17.sp, weight = FontWeight.Bold)
-                        T(me?.str("email").orEmpty(), color = pal.heroMuted, size = 12.sp)
-                    }
-                }
-                growth?.let { GrowthBadges(it, onHero = true) }
+    PageFrame(t.pick("حسابي والإعدادات", "Account & settings"), onRefresh = { repo.refreshAll() }, hero = {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Avatar(me?.str("id"), me?.str("full_name").orEmpty(), 60.dp, path = me?.strOrNull("avatar_path"))
+            Column(Modifier.weight(1f)) {
+                T(me?.str("full_name").orEmpty(), color = pal.heroText, size = 20.sp, weight = FontWeight.ExtraBold, maxLines = 1)
+                T(me?.str("email").orEmpty(), color = pal.heroMuted, size = 13.sp, maxLines = 1)
             }
         }
+        growth?.let { GrowthBadges(it, onHero = true) }
+    }) {
         item { SiteAccountCard(me) }
         item {
             AppCard(padding = PaddingValues(vertical = 6.dp)) {
                 T(t.pick("حساب الموظفين (Hug)", "Hug account"), Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), size = 12.sp, weight = FontWeight.Bold, color = pal.textMuted)
-                ListRow(t("Personal details"), onClick = { section = "personal" }, leading = { Icon(AppIcons.User, null, Modifier.size(22.dp), tint = pal.brandActionText) })
+                ListRow(t("Personal details"), onClick = { section = "personal" }, leading = { MenuIcon(AppIcons.User) })
                 Divider()
-                ListRow(t("Security"), subtitle = t.pick("كلمات المرور والتحقق بخطوتين", "Passwords and two-factor"), onClick = { section = "security" }, leading = { Icon(AppIcons.Shield, null, Modifier.size(22.dp), tint = pal.brandActionText) })
+                ListRow(t("Security"), subtitle = t.pick("كلمات المرور والتحقق بخطوتين", "Passwords and two-factor"), onClick = { section = "security" }, leading = { MenuIcon(AppIcons.Shield) })
                 Divider()
-                ListRow(t("Preferences"), subtitle = t.pick("اللغة والمظهر والإشعارات", "Language, appearance and notifications"), onClick = { section = "preferences" }, leading = { Icon(AppIcons.Settings, null, Modifier.size(22.dp), tint = pal.brandActionText) })
+                ListRow(t("Preferences"), subtitle = t.pick("اللغة والمظهر والإشعارات", "Language, appearance and notifications"), onClick = { section = "preferences" }, leading = { MenuIcon(AppIcons.Settings) })
                 if (LocalViewer.current.hasPay) {
                     Divider()
-                    ListRow(t.pick("طرق استلام المال", "Payout methods"), onClick = { section = "payout" }, leading = { Icon(AppIcons.Wallet, null, Modifier.size(22.dp), tint = pal.brandActionText) })
+                    ListRow(t.pick("طرق استلام المال", "Payout methods"), onClick = { section = "payout" }, leading = { MenuIcon(AppIcons.Wallet) })
                 }
                 Divider()
                 ListRow(t.pick("إعدادات البريد", "Mail settings"), subtitle = t.pick("الاسم الظاهر والتوقيع والرد التلقائي", "Display name, signature and auto-reply"), onClick = { extras.openMailSettings(); nav.tab(Page.MAIL) },
-                    leading = { Icon(AppIcons.Mail, null, Modifier.size(22.dp), tint = pal.brandActionText) })
+                    leading = { MenuIcon(AppIcons.Mail) })
             }
         }
         item { LinkedAccounts() }
@@ -232,7 +231,7 @@ fun UpdateCard() {
         if (p != null) {
             LinearProgressIndicator({ p }, Modifier.fillMaxWidth(), color = pal.accent, trackColor = pal.heroChip)
             T("${(p * 100).toInt()}%", size = 12.sp, color = pal.heroMuted)
-        } else Btn(t.pick("تحديث الآن", "Update now"), x.onInstallUpdate, Modifier.fillMaxWidth(), icon = AppIcons.Download)
+        } else Btn(t.pick("تحديث الآن", "Update now"), x.onInstallUpdate, Modifier.fillMaxWidth(), icon = AppIcons.Download, kind = BtnKind.Outline)
         x.updateStatus?.let { T(it, size = 12.sp, color = pal.heroMuted) }
     }
 }
@@ -379,3 +378,12 @@ internal fun BackScreen(title: String, onBack: () -> Unit, content: androidx.com
 }
 
 /** Centre-crops to a 400×400 JPEG like the website's avatar cropper. */
+
+
+/** Icon in a soft red rounded square, used at the start of menu rows. */
+@Composable
+internal fun MenuIcon(icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(pal.brandSoft), contentAlignment = Alignment.Center) {
+        Icon(icon, null, Modifier.size(20.dp), tint = pal.brandActionText)
+    }
+}

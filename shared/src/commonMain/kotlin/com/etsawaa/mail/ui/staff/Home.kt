@@ -57,7 +57,7 @@ import com.etsawaa.mail.ui.app.Page
 import com.etsawaa.mail.ui.app.PageFrame
 import com.etsawaa.mail.ui.app.ThemeLangButtons
 import com.etsawaa.mail.ui.app.isWide
-import com.etsawaa.mail.ui.kit.AppCard
+import com.etsawaa.mail.ui.kit.*
 import com.etsawaa.mail.ui.kit.AppIcons
 import com.etsawaa.mail.ui.kit.EmptyState
 import com.etsawaa.mail.ui.kit.HeroBand
@@ -138,45 +138,55 @@ fun HomeScreen(notifUnread: Int) {
     val overdue = scheduled.firstOrNull { (a, start) -> start < now && a.str("id") !in outcomes && a.str("employee_id") == myId }
     val upcoming = scheduled.filter { (_, start) -> start >= now }
     val alert = upcoming.firstOrNull { (a, start) -> a.str("employee_id") == myId && localDay(start.toString()) == date }
+    val todays = appointments.filter { (admin || it.str("employee_id") == myId) && it.str("status") != "cancelled" }
+        .mapNotNull { a -> appointmentInstant(a)?.let { a to it } }
+        .filter { localDay(it.second.toString()) == date }.sortedBy { it.second }
     val growth = staffGrowth(myId)
     val wide = isWide()
     val scope = rememberCoroutineScope()
     var refreshing by remember { mutableStateOf(false) }
+    val actions = com.etsawaa.mail.ui.app.LocalAppActions.current
+    androidx.compose.runtime.SideEffect { actions.statusBarHero(true) }
 
     PullToRefreshBox(
         refreshing,
         { scope.launch { refreshing = true; try { repo.refreshAll() } finally { refreshing = false } } },
-        Modifier.fillMaxSize().background(pal.surfaceBackground),
+        Modifier.fillMaxSize().background(pal.hero),
     ) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = if (wide) 24.dp else BottomBarSpace + 12.dp)) {
+        LazyColumn(Modifier.fillMaxSize().background(pal.surfaceBackground), contentPadding = PaddingValues(bottom = if (wide) 24.dp else BottomBarSpace + 12.dp)) {
             item {
-                HeroBand(bottomPadding = 14.dp) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                HeroBand(bottomPadding = 52.dp) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(
-                            Modifier.weight(1f).clickable(enabled = viewer.can(Page.MY_PROFILE)) { nav.open(Page.MY_PROFILE) },
+                            Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable(enabled = viewer.can(Page.MY_PROFILE)) { nav.open(Page.MY_PROFILE) },
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Avatar(myId, me?.str("full_name").orEmpty(), 42.dp, path = me?.strOrNull("avatar_path"))
+                            Avatar(myId, me?.str("full_name").orEmpty(), 46.dp, path = me?.strOrNull("avatar_path"))
                             Column(Modifier.weight(1f)) {
-                                T(day(date.toString(), ar), size = 11.sp, color = pal.heroMuted)
+                                T(day(date.toString(), ar), size = 13.5.sp, color = pal.heroMuted, maxLines = 1)
                                 T(
                                     t.pick("${greeting(true)}، ${me?.str("full_name")?.substringBefore(' ').orEmpty()}",
                                         "${greeting(false)}, ${me?.str("full_name")?.substringBefore(' ').orEmpty()}"),
-                                    size = 16.sp, weight = FontWeight.Bold, color = pal.heroText, maxLines = 2,
+                                    size = 24.sp, weight = FontWeight.ExtraBold, color = pal.heroText, maxLines = 1,
                                 )
                             }
                         }
                         RoundIcon(AppIcons.Bell, t("Notifications"), { nav.open(Page.NOTIFICATIONS) }, onHero = true, badge = notifUnread)
-                        ThemeLangButtons(onHero = true)
                     }
+                    if (admin) AdminHeroNumbers(merchants, date.toString(), todays.size)
+                    else StaffHeroNumbers(merchants, myId, date.toString(), cycle, todays.size)
                     if (growth != null) GrowthBadges(growth, onHero = true)
                 }
             }
             item {
-                Readable {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (!admin) DailyListCard(merchants, myId, date.toString()) { nav.open(Page.MERCHANTS, "today") }
+                Readable(Modifier.offset(y = (-30).dp), max = 720.dp) {
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)).background(pal.surfaceBackground)
+                            .padding(start = 18.dp, end = 18.dp, top = 22.dp),
+                        verticalArrangement = Arrangement.spacedBy(18.dp),
+                    ) {
+                        HomeQuickActions(admin, cycle)
                         if (overdue != null) {
                             val a = overdue.first
                             HomeAppointmentAlert(a, merchants, t("Appointment outcome required"), critical = true) {
@@ -191,40 +201,143 @@ fun HomeScreen(notifUnread: Int) {
                                 nav.open(Page.CALENDAR, a.str("id"))
                             }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            QuickTile(t("Add merchant"), AppIcons.Plus, Modifier.weight(1f), primary = true) { nav.open(Page.MERCHANT, "new:merchant") }
-                            QuickTile(t("Book appointment"), AppIcons.Calendar, Modifier.weight(1f)) { nav.open(Page.CALENDAR, "new") }
-                            QuickTile(t("Performance"), AppIcons.Target, Modifier.weight(1f)) { nav.open(Page.PERFORMANCE) }
-                            if (viewer.can(Page.MY_EARNINGS)) QuickTile(t("My earnings"), AppIcons.Wallet, Modifier.weight(1f)) { nav.open(Page.MY_EARNINGS) }
-                            else QuickTile(t("Reports"), AppIcons.Chart, Modifier.weight(1f)) { nav.open(Page.REPORTS) }
-                        }
-                        if (admin) {
-                            AdminDashboard(merchants, cycle, date.toString(), myId)
-                        } else {
+                        if (!admin) {
+                            DailyListCard(merchants, myId, date.toString()) { nav.open(Page.MERCHANTS, "today") }
+                            if (viewer.can(Page.MY_EARNINGS)) HomeSalary(myId, cycle)
+                        } else AdminDashboardTop(merchants, cycle)
+                        DaySchedule(todays.map { it.first }, business, admin)
+                        if (admin) AdminDashboard(merchants, cycle, date.toString(), myId)
+                        else {
                             MyWorkToday(merchants, myId, date.toString())
                             EmployeePerformanceCard(myId, cycle)
                             HomeThreads(merchants.filter { (it.strOrNull("visible_to") ?: it.str("owner_id")) == myId }, myId)
                         }
-                        AppCard {
+                        if (upcoming.any { localDay(it.second.toString()) != date }) AppCard {
                             SectionTitle(t("Upcoming appointments"), action = t("View all"), onAction = { nav.tab(Page.CALENDAR) })
-                            if (upcoming.isEmpty()) T(t.pick("لا توجد مواعيد قادمة.", "No upcoming appointments."), size = 13.sp, color = pal.textMuted)
-                            upcoming.take(4).forEach { (a, _) ->
+                            upcoming.filter { localDay(it.second.toString()) != date }.take(3).forEach { (a, _) ->
                                 val b = business.firstOrNull { it.str("id") == a.str("business_id") }
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    modifier = Modifier.fillMaxWidth().clickable { nav.open(Page.CALENDAR, a.str("id")) }) {
-                                    Pill(time(a.str("starts_at"), ar), pal.brandSoft, pal.brandActionText)
-                                    Column(Modifier.weight(1f)) {
-                                        T(b?.str("name") ?: t.label(a.str("kind")), size = 13.sp, weight = FontWeight.SemiBold, maxLines = 1)
-                                        T("${day(localDay(a.str("starts_at"))?.toString(), ar, withYear = false)} · ${t.label(a.str("kind"))}", size = 11.sp, color = pal.textMuted)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { nav.open(Page.CALENDAR, a.str("id")) }.padding(vertical = 2.dp)) {
+                                    Column(Modifier.size(54.dp).clip(RoundedCornerShape(16.dp)).background(pal.brandSoft), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                        T(localDay(a.str("starts_at"))?.dayOfMonth?.toString().orEmpty(), size = 18.sp, weight = FontWeight.ExtraBold, color = pal.brandActionText, maxLines = 1)
+                                        T(time(a.str("starts_at"), ar), size = 10.5.sp, color = pal.brandActionText, maxLines = 1)
                                     }
+                                    Column(Modifier.weight(1f)) {
+                                        T(b?.str("name") ?: t.label(a.str("kind")), size = 15.sp, weight = FontWeight.Bold, maxLines = 1)
+                                        T("${day(localDay(a.str("starts_at"))?.toString(), ar, withYear = false)} · ${t.label(a.str("kind"))}", size = 12.5.sp, color = pal.textMuted, maxLines = 1)
+                                    }
+                                    b?.let { StatusPill(it.str("status"), t.label(it.str("status"))) }
                                 }
                             }
                         }
-                        if (viewer.can(Page.MY_EARNINGS)) HomeSalary(myId, cycle)
                         HomeEvents(myId)
                     }
                 }
             }
+        }
+    }
+}
+
+/** Staff hero: today's list ring, target bar, today's appointments. */
+@Composable
+private fun StaffHeroNumbers(merchants: List<JsonObject>, employee: String?, day: String, cycle: Cycle, appointmentsToday: Int) {
+    val t = tr()
+    val eligible = merchants.mapTo(hashSetOf()) { it.str("id") }
+    val planned = rows("daily_list_items").rows.filter { it.str("day") == day && it.str("employee_id") == employee && it.str("business_id") in eligible }
+    val progress = DayProgress(day)?.filter { it.str("employee_id") == employee }?.associateBy { it.str("item_id") }
+    val done = planned.count { progress?.get(it.str("id"))?.bool("done") == true }
+    val result = statement(employee, cycle.id, "incentive")
+    val target = result?.num("target") ?: 0.0
+    val approved = result?.num("approved_merchants") ?: 0.0
+    val rating = ratingSummary(cycle.id).firstOrNull { it.str("employee_id") == employee }?.strOrNull("pct_to_date")
+    HeroNumbers(
+        fraction = if (planned.isEmpty()) 0f else done.toFloat() / planned.size,
+        center = "$done/${planned.size}",
+        centerLabel = t.pick("تجار اليوم", "Today's merchants"),
+    ) {
+        if (target > 0) HeroStat(t.pick("الهدف", "Target"), "${approved.toInt()} / ${target.toInt()}", (approved / target).toFloat())
+        HeroStat(t.pick("مواعيد اليوم", "Appointments today"), appointmentsToday.toString())
+        rating?.let { HeroStat(t("Cycle rating"), "$it%") }
+    }
+}
+
+/** Admin hero: staff who started work today, plus the waiting work. */
+@Composable
+private fun AdminHeroNumbers(merchants: List<JsonObject>, date: String, appointmentsToday: Int) {
+    val t = tr()
+    val staff = rows("profiles").rows.filter { it.str("role") == Roles.EMPLOYEE && it.bool("active") }
+    val activity = adminWorkActivity(date)
+    val started = activity?.rows.orEmpty().map { it.str("author_id") }.toSet().count { id -> staff.any { it.str("id") == id } }
+    val requests = rows("approval_requests").rows.count { it.str("status") == "pending" }
+    val reviews = merchants.count { it.str("status") == "initial_approval" }
+    HeroNumbers(
+        fraction = if (staff.isEmpty()) 0f else started.toFloat() / staff.size,
+        center = "$started/${staff.size}",
+        centerLabel = t.pick("بدأوا العمل", "Started work"),
+    ) {
+        HeroStat(t.pick("طلبات الموظفين", "Employee requests"), requests.toString())
+        HeroStat(t.pick("تجار بانتظار المراجعة", "Merchants to review"), reviews.toString())
+        HeroStat(t.pick("مواعيد اليوم", "Appointments today"), appointmentsToday.toString())
+    }
+}
+
+@Composable
+private fun HeroNumbers(fraction: Float, center: String, centerLabel: String, stats: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+        Ring(fraction, size = 108.dp, stroke = 10.dp) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                T(center, size = 26.sp, weight = FontWeight.ExtraBold, color = pal.heroText, maxLines = 1)
+                T(centerLabel, size = 11.5.sp, color = pal.heroMuted, maxLines = 1)
+            }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp), content = stats)
+    }
+}
+
+@Composable
+private fun HomeQuickActions(admin: Boolean, cycle: Cycle) {
+    val t = tr()
+    val nav = LocalNav.current
+    val viewer = LocalViewer.current
+    QuickActions {
+        QuickAction(t("Add merchant"), AppIcons.Plus, Modifier.weight(1f)) { nav.open(Page.MERCHANT, "new:merchant") }
+        QuickAction(t("Book appointment"), AppIcons.Calendar, Modifier.weight(1f)) { nav.open(Page.CALENDAR, "new") }
+        if (admin) {
+            if (viewer.can(Page.RATINGS)) QuickAction(t.pick("تقييم اليوم", "Rate today"), AppIcons.Star, Modifier.weight(1f)) { nav.open(Page.RATINGS) }
+            if (viewer.can(Page.APPROVALS)) QuickAction(t.pick("الطلبات", "Requests"), AppIcons.Check, Modifier.weight(1f),
+                badge = rows("approval_requests").rows.count { it.str("status") == "pending" }) { nav.open(Page.APPROVALS) }
+            else QuickAction(t("Reports"), AppIcons.Chart, Modifier.weight(1f)) { nav.open(Page.REPORTS) }
+        } else {
+            QuickAction(t.pick("قائمة اليوم", "Today's list"), AppIcons.Target, Modifier.weight(1f)) { nav.open(Page.MERCHANTS, "today") }
+            if (viewer.can(Page.MY_EARNINGS)) QuickAction(t("My earnings"), AppIcons.Wallet, Modifier.weight(1f)) { nav.open(Page.MY_EARNINGS) }
+            else QuickAction(t("Performance"), AppIcons.Chart, Modifier.weight(1f)) { nav.open(Page.PERFORMANCE) }
+        }
+    }
+}
+
+/** Today's appointments as a timeline (design 4). */
+@Composable
+private fun DaySchedule(today: List<JsonObject>, business: List<JsonObject>, admin: Boolean) {
+    val t = tr()
+    val nav = LocalNav.current
+    val people = if (admin) rows("profiles").rows.associateBy { it.str("id") } else emptyMap()
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        SectionTitle(t.pick("جدول اليوم", "Today's schedule"), action = t.pick("المواعيد", "Appointments"), onAction = { nav.tab(Page.CALENDAR) })
+        if (today.isEmpty()) AppCard { T(t.pick("لا توجد مواعيد اليوم.", "No appointments today."), size = 13.5.sp, color = pal.textMuted) }
+        today.take(6).forEachIndexed { i, a ->
+            val b = business.firstOrNull { it.str("id") == a.str("business_id") }
+            val status = b?.str("status").orEmpty()
+            val tone = statusTone(status)
+            val who = if (admin) people[a.str("employee_id")]?.str("full_name")?.substringBefore(' ') else null
+            TimelineRow(
+                time = time(a.str("starts_at"), t.arabic),
+                title = b?.str("name") ?: t.label(a.str("kind")),
+                subtitle = listOfNotNull(t.label(a.str("kind")), who).joinToString(" · "),
+                dot = tone?.first ?: pal.brandAction,
+                last = i == minOf(today.size, 6) - 1,
+                onClick = { nav.open(Page.CALENDAR, a.str("id")) },
+                trailing = if (b != null && tone != null) { { StatusPill(status, t.label(status)) } } else null,
+            )
         }
     }
 }
@@ -237,14 +350,16 @@ private fun HomeAppointmentAlert(appointment: JsonObject, merchants: List<JsonOb
     val t = tr()
     val merchant = merchants.firstOrNull { it.str("id") == appointment.str("business_id") }
     val tint = if (critical) pal.statusDanger else pal.statusWarning
-    AppCard(onClick = open, color = if (critical) pal.statusDangerSoft else pal.statusWarningSoft) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(AppIcons.Clock, null, Modifier.size(20.dp), tint = tint)
-            Column(Modifier.weight(1f)) {
-                T(title, size = 13.sp, weight = FontWeight.Bold, color = tint)
-                T(listOfNotNull(merchant?.str("name"), t.label(appointment.str("kind")), time(appointment.str("starts_at"), t.arabic)).joinToString(" · "), size = 12.sp)
+    AppCard(onClick = open, color = if (critical) pal.statusDangerSoft else pal.statusWarningSoft, padding = PaddingValues(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(pal.surfaceCard), contentAlignment = Alignment.Center) {
+                Icon(AppIcons.Clock, null, Modifier.size(22.dp), tint = tint)
             }
-            Icon(AppIcons.Chevron, null, Modifier.size(16.dp), tint = tint)
+            Column(Modifier.weight(1f)) {
+                T(title, size = 15.sp, weight = FontWeight.ExtraBold, color = tint)
+                T(listOfNotNull(merchant?.str("name"), t.label(appointment.str("kind")), time(appointment.str("starts_at"), t.arabic)).joinToString(" · "), size = 13.sp, color = pal.textBody, maxLines = 2)
+            }
+            Icon(AppIcons.Chevron, null, Modifier.size(18.dp), tint = tint)
         }
     }
 }
@@ -264,26 +379,41 @@ internal fun DayProgress(day: String): List<JsonObject>? {
 internal fun DailyListCard(merchants: List<JsonObject>, employee: String?, day: String, openList: (() -> Unit)? = null) {
     val t = tr()
     val nav = LocalNav.current
-    val eligible = merchants.mapTo(hashSetOf()) { it.str("id") }
+    val byId = merchants.associateBy { it.str("id") }
     val planned = rows("daily_list_items").rows
-        .filter { it.str("day") == day && it.str("employee_id") == employee && it.str("business_id") in eligible }
+        .filter { it.str("day") == day && it.str("employee_id") == employee && it.str("business_id") in byId }
         .sortedWith(compareBy({ it.num("position") }, { it.str("created_at") }))
     val progress = DayProgress(day)?.filter { it.str("employee_id") == employee }?.associateBy { it.str("item_id") }
     val done = planned.count { progress?.get(it.str("id"))?.bool("done") == true }
     val next = if (progress != null) planned.firstOrNull { progress[it.str("id")]?.bool("done") != true } else null
     AppCard {
-        SectionTitle(t.pick("قائمة اليوم", "Today's list"), action = openList?.let { t("View all") }, onAction = openList)
-        if (planned.isEmpty()) T(t.pick("لا يوجد تجار في قائمة اليوم.", "No merchants on today's list."), size = 12.sp, color = pal.textMuted)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            T(t.pick("قائمة اليوم", "Today's list"), Modifier.weight(1f), size = 17.sp, weight = FontWeight.ExtraBold)
+            if (planned.isNotEmpty()) T(if (progress == null) t.pick("تعذّر عرض التقدم", "Progress unavailable") else t.pick("$done من ${planned.size} اكتمل", "$done of ${planned.size} completed"),
+                size = 13.sp, color = pal.textMuted)
+        }
+        if (planned.isEmpty()) T(t.pick("لا يوجد تجار في قائمة اليوم.", "No merchants on today's list."), size = 13.5.sp, color = pal.textMuted)
         else {
-            T(if (progress == null) t.pick("تعذّر عرض التقدم", "Progress unavailable") else t.pick("$done من ${planned.size} اكتمل", "$done of ${planned.size} completed"),
-                size = 12.sp, color = pal.textMuted)
-            if (progress != null) androidx.compose.material3.LinearProgressIndicator(
-                progress = { done.toFloat() / planned.size }, modifier = Modifier.fillMaxWidth(), color = pal.statusSuccess, trackColor = pal.surfaceElevated,
-            )
-            next?.let {
-                com.etsawaa.mail.ui.kit.Btn(t.pick("ابدأ بالتاجر التالي", "Start with the next merchant"),
-                    { nav.open(Page.MERCHANT, it.str("business_id")) }, height = 44.dp, icon = AppIcons.Chevron)
+            if (progress != null) Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(pal.surfaceElevated)) {
+                Box(Modifier.fillMaxWidth(done.toFloat() / planned.size).height(8.dp).clip(RoundedCornerShape(4.dp)).background(pal.brandAction))
             }
+            next?.let { item ->
+                val m = byId[item.str("business_id")]
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(pal.surfaceElevated).clickable { nav.open(Page.MERCHANT, item.str("business_id")) }.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    InitialsAvatar(m?.str("name").orEmpty(), 46.dp, square = true)
+                    Column(Modifier.weight(1f)) {
+                        T(t.pick("التاجر التالي", "Next merchant"), size = 12.5.sp, color = pal.textMuted)
+                        T(m?.str("name").orEmpty(), size = 15.5.sp, weight = FontWeight.Bold, maxLines = 1)
+                    }
+                    m?.let { StatusPill(it.str("status"), t.label(it.str("status"))) }
+                }
+                Btn(t.pick("ابدأ بالتاجر التالي", "Start with the next merchant"), { nav.open(Page.MERCHANT, item.str("business_id")) }, Modifier.fillMaxWidth())
+            }
+            if (openList != null) T(t.pick("عرض القائمة كاملة", "Open the full list"), Modifier.align(Alignment.CenterHorizontally).clip(RoundedCornerShape(10.dp)).clickable(onClick = openList).padding(horizontal = 10.dp, vertical = 8.dp),
+                size = 13.5.sp, weight = FontWeight.Medium, color = pal.brandActionText)
         }
     }
 }
@@ -298,12 +428,12 @@ private fun MyWorkToday(merchants: List<JsonObject>, employee: String?, day: Str
         .filter { it.str("author_id") == employee && localDay(it.str("created_at"))?.toString() == day }
         .mapNotNull { byId[it.str("business_id")] }.distinctBy { it.str("id") }
     val newCount = handled.count { localDay(it.str("created_at"))?.toString() == day }
-    AppCard {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionTitle(t.pick("عملي اليوم", "My work today"))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            HomeMetric(t.pick("أضفت", "Added"), added, Modifier.weight(1f))
-            HomeMetric(t.pick("جديد", "New"), newCount, Modifier.weight(1f))
-            HomeMetric(t.pick("متابعة", "Followed up"), handled.size - newCount, Modifier.weight(1f))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StatTile(t.pick("أضفت", "Added"), added.toString(), Modifier.weight(1f))
+            StatTile(t.pick("جديد", "New"), newCount.toString(), Modifier.weight(1f))
+            StatTile(t.pick("متابعة", "Followed up"), (handled.size - newCount).toString(), Modifier.weight(1f))
         }
     }
 }
@@ -311,8 +441,8 @@ private fun MyWorkToday(merchants: List<JsonObject>, employee: String?, day: Str
 @Composable
 internal fun HomeMetric(label: String, value: Int, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        T(value.toString(), size = 19.sp, weight = FontWeight.Bold)
-        T(label, size = 11.sp, color = pal.textMuted)
+        T(value.toString(), size = 22.sp, weight = FontWeight.ExtraBold)
+        T(label, size = 12.5.sp, color = pal.textMuted)
     }
 }
 
@@ -327,10 +457,13 @@ private fun EmployeePerformanceCard(id: String?, cycle: Cycle) {
         if (result != null) {
             val target = result.num("target")
             val approved = result.num("approved_merchants")
-            Info(t("Target"), "${approved.toInt()} / ${target.toInt()}")
-            if (target > 0) androidx.compose.material3.LinearProgressIndicator(
-                progress = { (approved / target).toFloat().coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth(), color = pal.brandAction, trackColor = pal.surfaceElevated,
-            )
+            Row(verticalAlignment = Alignment.Bottom) {
+                T("${approved.toInt()}", size = 30.sp, weight = FontWeight.ExtraBold)
+                T(" / ${target.toInt()} ${t.pick("تاجر", "merchants")}", Modifier.padding(bottom = 5.dp), size = 14.sp, color = pal.textMuted)
+            }
+            if (target > 0) Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(pal.surfaceElevated)) {
+                Box(Modifier.fillMaxWidth((approved / target).toFloat().coerceIn(0f, 1f)).height(8.dp).clip(RoundedCornerShape(4.dp)).background(StatusColors.green))
+            }
         }
         rating?.strOrNull("pct_to_date")?.let { Info(t("Cycle rating"), "$it%") }
     }
@@ -344,13 +477,24 @@ private fun HomeSalary(id: String?, cycle: Cycle) {
     val items = (pay["items"] as? JsonArray)?.map { it.jsonObject }.orEmpty()
     val advances = items.filter { it.str("kind") in setOf("advance", "advance_deduction") }.sumOf { kotlin.math.abs(it.num("amount")) }
     AppCard(onClick = { nav.open(Page.MY_EARNINGS) }) {
-        SectionTitle(t.pick("راتبي في هذه الدورة", "My salary this cycle"))
-        T(money(pay.num("amount"), t.arabic), size = 20.sp, weight = FontWeight.Bold)
-        T(t("Due so far"), size = 11.sp, color = pal.textMuted)
-        Info(t.pick("المستحقات", "Earnings"), money(pay.num("amount") + pay.num("penalties"), t.arabic))
-        Info(t.pick("الخصومات", "Deductions"), money(pay.num("penalties"), t.arabic))
-        Info(t.pick("خصم السلفة", "Advance deduction"), money(advances, t.arabic))
-        cycle.salaryDue?.let { Info(t.pick("موعد الصرف", "Pay date"), day(it, t.arabic)) }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(Modifier.weight(1f)) {
+                T(t.pick("مستحقاتي هذه الدورة", "My earnings this cycle"), size = 13.sp, color = pal.textMuted)
+                T(money(pay.num("amount"), t.arabic), size = 26.sp, weight = FontWeight.ExtraBold, maxLines = 1)
+            }
+            cycle.salaryDue?.let {
+                Column(Modifier.clip(RoundedCornerShape(14.dp)).background(pal.brandSoft).padding(horizontal = 12.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    T(t.pick("الصرف", "Pay date"), size = 11.5.sp, color = pal.textMuted)
+                    T(day(it, t.arabic, withYear = false), size = 15.sp, weight = FontWeight.Bold, color = pal.brandActionText, maxLines = 1)
+                }
+            }
+        }
+        if (pay.num("penalties") > 0 || advances > 0) {
+            Divider()
+            Info(t.pick("المستحقات", "Earnings"), money(pay.num("amount") + pay.num("penalties"), t.arabic))
+            if (pay.num("penalties") > 0) Info(t.pick("الخصومات", "Deductions"), money(pay.num("penalties"), t.arabic))
+            if (advances > 0) Info(t.pick("خصم السلفة", "Advance deduction"), money(advances, t.arabic))
+        }
     }
 }
 
@@ -371,7 +515,7 @@ internal fun HomeThreads(merchants: List<JsonObject>, id: String?, admin: Boolea
             val merchantId = thread.str("business_id")
             ListRow(businesses.getValue(merchantId).str("name"), subtitle = message.str("body"),
                 onClick = { nav.open(Page.MERCHANT, merchantId + ":thread:" + thread.str("id")) },
-                leading = { Icon(AppIcons.Message, null, Modifier.size(17.dp), tint = pal.statusInfo) },
+                leading = { Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(pal.statusInfoSoft), contentAlignment = Alignment.Center) { Icon(AppIcons.Message, null, Modifier.size(19.dp), tint = pal.statusInfo) } },
                 trailing = { if (message.strOrNull("read_at") == null) Box(Modifier.size(7.dp).clip(RoundedCornerShape(99.dp)).background(pal.brandAction)) })
         }
     }
@@ -385,8 +529,10 @@ private fun HomeEvents(id: String?) {
         .sortedByDescending { it.str("created_at") }.take(3)
     AppCard {
         SectionTitle(t.pick("آخر المستجدات", "Latest events"), action = t("View all"), onAction = { nav.open(Page.NOTIFICATIONS) })
+        if (latest.isEmpty()) T(t.pick("لا توجد مستجدات.", "Nothing new."), size = 13.sp, color = pal.textMuted)
         latest.forEach { notice ->
             ListRow(t(notice.str("title")), subtitle = dateTime(notice.str("created_at"), t.arabic),
+                leading = { Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(pal.brandSoft), contentAlignment = Alignment.Center) { Icon(AppIcons.Bell, null, Modifier.size(19.dp), tint = pal.brandActionText) } },
                 onClick = { if (notificationRoute(notice.strOrNull("href")) == null) nav.open(Page.NOTIFICATIONS) else openHref(nav, notice.strOrNull("href")) })
         }
     }
@@ -407,7 +553,7 @@ private fun QuickTile(label: String, icon: androidx.compose.ui.graphics.vector.I
 @Composable
 fun PipelineBar(merchants: List<JsonObject>) {
     val t = tr()
-    val stages = listOf("lead" to pal.borderStrong, "awaiting_response" to pal.accent, "initial_approval" to pal.statusInfo, "onboarded" to pal.statusSuccess, "rejected" to pal.brandAction)
+    val stages = listOf("lead" to StatusColors.purple, "awaiting_response" to StatusColors.amber, "initial_approval" to StatusColors.blue, "onboarded" to StatusColors.green, "rejected" to StatusColors.red)
     val counts = stages.map { (s, _) -> merchants.count { it.str("status") == s } }
     val total = counts.sum()
     Row(Modifier.fillMaxWidth().height(12.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {

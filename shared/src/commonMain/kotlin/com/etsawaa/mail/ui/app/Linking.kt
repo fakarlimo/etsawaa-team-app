@@ -128,16 +128,16 @@ private fun StartScreen(staffLinked: Boolean, mailLinked: Boolean, staffEmail: S
     Column(Modifier.fillMaxSize().background(pal.surfaceBackground).verticalScroll(rememberScrollState())) {
         HeroBand(bottomPadding = 56.dp) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Image(painterResource(Res.drawable.logo_etsawaa), t.pick("اتسوء", "Etsawaa"), Modifier.width(112.dp))
+                Box(Modifier.clip(RoundedCornerShape(18.dp)).background(Color.White).padding(horizontal = 12.dp, vertical = 8.dp)) { Image(painterResource(Res.drawable.logo_etsawaa), t.pick("اتسوء", "Etsawaa"), Modifier.width(104.dp)) }
                 Spacer(Modifier.weight(1f))
                 ThemeLangButtons(onHero = true)
             }
-            T(t.pick("تطبيق فريق اتسوء", "The Etsawaa team app"), size = 13.sp, weight = FontWeight.Bold, color = pal.accent)
-            T(t.pick("عملك وبريدك\nفي مكان واحد", "Your work and mail\nin one place"), size = 32.sp, weight = FontWeight.Bold, color = pal.heroText, lineHeight = 42.sp)
+            T(t.pick("تطبيق فريق اتسوء", "The Etsawaa team app"), size = 14.sp, weight = FontWeight.Bold, color = pal.heroMuted)
+            T(t.pick("عملك وبريدك\nفي مكان واحد", "Your work and mail\nin one place"), size = 32.sp, weight = FontWeight.ExtraBold, color = pal.heroText, lineHeight = 42.sp)
             T(t.pick("اربط حسابيك مرة واحدة فقط، ثم يفتح التطبيق مباشرة.", "Link your two accounts once, then the app opens directly."), size = 14.sp, color = pal.heroMuted)
         }
         Readable {
-            PaperSheet(Modifier.padding(top = 0.dp)) {
+            PaperSheet {
                 LinkCard(1, t.pick("ربط بوابة الموظفين", "Link the staff portal"), if (staffLinked) staffEmail else t.pick("التجار والمواعيد والتقييم والمستحقات", "Merchants, appointments, ratings and pay"), staffLinked, onStaff)
                 LinkCard(2, t.pick("ربط البريد", "Link mail"), if (mailLinked) mailEmail.orEmpty() else t.pick("بريد الشركة على اتسوء", "Company mail on Etsawaa"), mailLinked, onMail)
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -162,11 +162,11 @@ private fun LinkCard(step: Int, title: String, subtitle: String, linked: Boolean
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Box(
-            Modifier.size(52.dp).clip(RoundedCornerShape(18.dp)).background(if (linked) pal.statusSuccessSoft else if (step == 1) pal.brandAction else pal.accent),
+            Modifier.size(52.dp).clip(RoundedCornerShape(18.dp)).background(if (linked) pal.statusSuccessSoft else if (step == 1) pal.brandAction else pal.brandSoft),
             contentAlignment = Alignment.Center,
         ) {
             if (linked) Icon(AppIcons.Check, null, Modifier.size(24.dp), tint = pal.statusSuccess)
-            else T(step.toString(), size = 22.sp, weight = FontWeight.Bold, color = if (step == 1) Color.White else pal.onAccent)
+            else T(step.toString(), size = 22.sp, weight = FontWeight.Bold, color = if (step == 1) Color.White else pal.brandActionText)
         }
         Column(Modifier.weight(1f)) {
             T(title, size = 16.sp, weight = FontWeight.Bold)
@@ -189,7 +189,7 @@ private fun StepFrame(title: String, subtitle: String?, onBack: (() -> Unit)?, c
                 Spacer(Modifier.weight(1f))
                 ThemeLangButtons(onHero = true)
             }
-            T(title, size = 26.sp, weight = FontWeight.Bold, color = pal.heroText)
+            T(title, size = 26.sp, weight = FontWeight.ExtraBold, color = pal.heroText)
             if (subtitle != null) T(subtitle, size = 14.sp, color = pal.heroMuted)
         }
         Readable {

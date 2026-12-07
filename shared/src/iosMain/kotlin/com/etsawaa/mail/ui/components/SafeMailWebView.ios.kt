@@ -30,10 +30,10 @@ actual fun SafeMailWebView(
 ) {
     val services = LocalIosServices.current
     val fonts = produceState<String?>(null) {
-        val regular = Base64.encode(Res.readBytes("font/cairo_regular.ttf"))
-        val bold = Base64.encode(Res.readBytes("font/cairo_bold.ttf"))
-        value = """@font-face { font-family:Cairo; src:url(data:font/ttf;base64,$regular); }
-            @font-face { font-family:Cairo; font-weight:700; src:url(data:font/ttf;base64,$bold); }"""
+        val regular = Base64.encode(Res.readBytes("font/tajawal_regular.ttf"))
+        val bold = Base64.encode(Res.readBytes("font/tajawal_bold.ttf"))
+        value = """@font-face { font-family:Tajawal; src:url(data:font/ttf;base64,$regular); }
+            @font-face { font-family:Tajawal; font-weight:700; src:url(data:font/ttf;base64,$bold); }"""
     }.value ?: return
     val client = remember(services) {
         object : NSObject(), WKNavigationDelegateProtocol {
@@ -57,7 +57,7 @@ actual fun SafeMailWebView(
         """<!doctype html><html dir="$direction"><head><meta charset="utf-8">
             <meta name="viewport" content="width=device-width,initial-scale=1">
             <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src $images; font-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-            <style>$fonts body { background:$background; color:$foreground; margin:0; padding:12px; font:15px Cairo; overflow-wrap:anywhere }
+            <style>$fonts body { background:$background; color:$foreground; margin:0; padding:12px; font:15px Tajawal; overflow-wrap:anywhere }
             img { max-width:100%; height:auto } table { max-width:100% } pre { white-space:pre-wrap }</style></head>
             <body>$sanitizedHtml</body></html>"""
     }

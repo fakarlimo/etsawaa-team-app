@@ -38,7 +38,7 @@ private fun Context.unwrapActivityContext(): Context {
  * Strictly isolated email HTML viewer:
  * - `javaScriptEnabled = false`, `allowFileAccess = false`, `allowContentAccess = false`, `domStorageEnabled = false`
  * - Clipped inside a native `FrameLayout` + Compose `clipToBounds()` so WebView never draws outside its pane bounds
- * - Serves bundled Cairo fonts offline via `WebViewAssetLoader`
+ * - Serves bundled Tajawal fonts offline via `WebViewAssetLoader`
  * - Blocks 100% of external http/https subresource requests at the network layer unless `allowRemoteImages == true`
  * - Opens safe external links (`https`, `http`, `mailto`, `tel`) outside the app
  */
@@ -74,14 +74,14 @@ actual fun SafeMailWebView(
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <style>
 @font-face {
-  font-family: 'Cairo';
+  font-family: 'Tajawal';
   font-weight: 400;
-  src: url('https://appassets.androidplatform.net/assets/fonts/cairo_regular.ttf') format('truetype');
+  src: url('https://appassets.androidplatform.net/assets/fonts/tajawal_regular.ttf') format('truetype');
 }
 @font-face {
-  font-family: 'Cairo';
+  font-family: 'Tajawal';
   font-weight: 700;
-  src: url('https://appassets.androidplatform.net/assets/fonts/cairo_bold.ttf') format('truetype');
+  src: url('https://appassets.androidplatform.net/assets/fonts/tajawal_bold.ttf') format('truetype');
 }
 html, body {
   margin: 0;
@@ -91,7 +91,7 @@ html, body {
 }
 body {
   padding: 16px 18px 28px 18px;
-  font-family: 'Cairo', sans-serif;
+  font-family: 'Tajawal', sans-serif;
   font-size: 15px;
   line-height: 1.72;
   overflow-wrap: anywhere;

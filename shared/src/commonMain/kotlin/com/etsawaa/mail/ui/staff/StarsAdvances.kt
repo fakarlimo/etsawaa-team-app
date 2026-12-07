@@ -123,7 +123,7 @@ fun StarsAdminScreen() {
                         T(p.strOrNull("job_title") ?: t.label(p.str("role")), size = 12.sp, color = pal.textMuted)
                     }
                     Column(horizontalAlignment = Alignment.End) {
-                        T(if (rated > 0) "★ " + signedStars(p.str("total")) else "—", weight = FontWeight.Bold, color = Color(0xFFC58A12))
+                        T(if (rated > 0) "★ " + signedStars(p.str("total")) else "—", weight = FontWeight.Bold, color = pal.statusWarning)
                         if (rated > 0) T(t.pick("على ${number(rated, ar)} يوم", "over $rated days"), size = 11.sp, color = pal.textMuted)
                     }
                 }
@@ -134,9 +134,9 @@ fun StarsAdminScreen() {
                         val canOpen = key in open
                         val (bg, fg) = when {
                             stars == null -> (if (canOpen) pal.surfaceCard else pal.borderSubtle) to pal.textMuted
-                            stars.startsWith("-") -> Color(0xFFFCE8EA) to Color(0xFFB32940)
-                            stars == "0" -> Color(0xFFFBF3DE) to Color(0xFF85600E)
-                            else -> Color(0xFFEAF5EE) to Color(0xFF216D50)
+                            stars.startsWith("-") -> pal.statusDangerSoft to pal.statusDanger
+                            stars == "0" -> pal.statusWarningSoft to pal.statusWarning
+                            else -> pal.statusSuccessSoft to pal.statusSuccess
                         }
                         Column(
                             Modifier.width(40.dp).clip(RoundedCornerShape(8.dp)).background(bg)
@@ -204,7 +204,7 @@ private fun StarEditor(person: JsonObject, day: String, onClose: () -> Unit, onS
                                     T(dateTime(e.str("created_at"), ar), size = 11.sp, color = pal.textMuted)
                                     e.strOrNull("reason")?.let { T(it, size = 12.sp, color = pal.textBody) }
                                 }
-                                T(signedStars(e.str("stars")), weight = FontWeight.Bold, color = if (e.str("stars").startsWith("-")) Color(0xFFB32940) else Color(0xFF216D50))
+                                T(signedStars(e.str("stars")), weight = FontWeight.Bold, color = if (e.str("stars").startsWith("-")) pal.statusDanger else pal.statusSuccess)
                             }
                         }
                     }

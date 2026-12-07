@@ -58,6 +58,7 @@ import com.etsawaa.mail.ui.kit.SectionTitle
 import com.etsawaa.mail.ui.kit.StatusPill
 import com.etsawaa.mail.ui.kit.T
 import com.etsawaa.mail.ui.kit.pal
+import com.etsawaa.mail.ui.kit.*
 import com.etsawaa.mail.ui.theme.CairoFontFamily
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -106,34 +107,32 @@ private fun CalendarList(initialDay: LocalDate = today()) {
     PageFrame(
         t.pick("المواعيد", "Appointments"), onRefresh = { repo.refreshAll() },
         floating = { m -> Btn(t("Book appointment"), { nav.open(Page.CALENDAR, "book:$chosen") }, m, icon = AppIcons.Plus) },
-    ) {
-        item {
-            AppCard {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    RoundIcon(AppIcons.Back, t.pick("الأسبوع السابق", "Previous week"), { selected = chosen.minusDays(7).toString() })
-                    T(formatLocalDateTime(chosen.atTime(0, 0), "MMMM yyyy", ar),
-                        Modifier.weight(1f), size = 15.sp, weight = FontWeight.Bold)
-                    Btn(t.pick("اليوم", "Today"), { selected = today().toString() }, kind = BtnKind.Ghost, height = 44.dp)
-                    RoundIcon(AppIcons.Chevron, t.pick("الأسبوع التالي", "Next week"), { selected = chosen.plusDays(7).toString() })
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    repeat(7) { index ->
-                        val date = weekStart.plusDays(index)
-                        val active = date == chosen
-                        Column(
-                            Modifier.weight(1f).heightIn(min = 52.dp).clip(RoundedCornerShape(10.dp))
-                                .background(if (active) pal.brandAction else pal.surfaceElevated).clickable { selected = date.toString() }.padding(vertical = 4.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            val weekday = formatLocalDateTime(date.atTime(0, 0), if (ar) "EEEEE" else "EEE", ar)
-                            T(weekday, size = 10.sp, color = if (active) androidx.compose.ui.graphics.Color.White else pal.textMuted, maxLines = 1)
-                            T(date.dayOfMonth.toString(), size = 15.sp, weight = FontWeight.Bold, color = if (active) androidx.compose.ui.graphics.Color.White else pal.textPrimary)
-                            if (date in byDay) Box(Modifier.size(4.dp).clip(RoundedCornerShape(99.dp)).background(if (active) androidx.compose.ui.graphics.Color.White else pal.brandAction))
-                        }
+        hero = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                RoundIcon(AppIcons.Back, t.pick("الأسبوع السابق", "Previous week"), { selected = chosen.minusDays(7).toString() })
+                T(formatLocalDateTime(chosen.atTime(0, 0), "MMMM yyyy", ar), Modifier.weight(1f), size = 17.sp, weight = FontWeight.ExtraBold, color = pal.heroText, align = androidx.compose.ui.text.style.TextAlign.Center)
+                T(t.pick("اليوم", "Today"), Modifier.clip(RoundedCornerShape(14.dp)).background(pal.heroChip).clickable { selected = today().toString() }.padding(horizontal = 14.dp, vertical = 11.dp), size = 13.5.sp, weight = FontWeight.Bold, color = pal.heroText)
+                RoundIcon(AppIcons.Chevron, t.pick("الأسبوع التالي", "Next week"), { selected = chosen.plusDays(7).toString() })
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                repeat(7) { index ->
+                    val date = weekStart.plusDays(index)
+                    val active = date == chosen
+                    Column(
+                        Modifier.weight(1f).heightIn(min = 64.dp).clip(RoundedCornerShape(16.dp))
+                            .background(if (active) androidx.compose.ui.graphics.Color.White else pal.heroChip).clickable { selected = date.toString() }.padding(vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        val weekday = formatLocalDateTime(date.atTime(0, 0), if (ar) "EEEEE" else "EEE", ar)
+                        T(weekday, size = 11.sp, color = if (active) pal.onAccent else pal.heroMuted, maxLines = 1)
+                        T(date.dayOfMonth.toString(), size = 17.sp, weight = FontWeight.ExtraBold, color = if (active) pal.onAccent else pal.heroText)
+                        Box(Modifier.size(5.dp).clip(RoundedCornerShape(99.dp)).background(if (date in byDay) (if (active) pal.onAccent else androidx.compose.ui.graphics.Color.White) else androidx.compose.ui.graphics.Color.Transparent))
                     }
                 }
             }
-        }
+        },
+    ) {
         overdue.firstOrNull()?.let { (a, _) ->
             item {
                 val b = business.firstOrNull { it.str("id") == a.str("business_id") }
@@ -149,8 +148,20 @@ private fun CalendarList(initialDay: LocalDate = today()) {
         state.error?.let { item { ErrorBanner(t.error(it), onRetry = { repo.ensure("appointments", true) }, retryLabel = t("Retry")) } }
         if (state.loading && state.rows.isEmpty()) item { Loading() }
         else if (list.isEmpty()) item { EmptyState(t.pick("لا توجد مواعيد في هذا اليوم", "No appointments on this day"), icon = AppIcons.Calendar) }
-        list.forEach { (a, _) ->
-            item(key = a.str("id")) { AppointmentCard(a, business.firstOrNull { it.str("id") == a.str("business_id") }) }
+        list.forEachIndexed { i, (a, _) ->
+            item(key = a.str("id")) {
+                val b = business.firstOrNull { it.str("id") == a.str("business_id") }
+                val tone = statusTone(a.str("status"))
+                TimelineRow(
+                    time = time(a.str("starts_at"), ar),
+                    title = b?.str("name") ?: t.label(a.str("kind")),
+                    subtitle = "${t.label(a.str("kind"))} · ${a.str("duration_minutes")} ${t.pick("دقيقة", "min")} · ${repo.name(a.str("employee_id"))}",
+                    dot = tone?.first ?: pal.brandAction,
+                    last = i == list.size - 1,
+                    onClick = { nav.open(Page.CALENDAR, a.str("id")) },
+                    trailing = { StatusPill(a.str("status"), t.label(a.str("status"))) },
+                )
+            }
         }
     }
 }
@@ -163,13 +174,13 @@ fun AppointmentCard(a: JsonObject, b: JsonObject?) {
     val nav = LocalNav.current
     AppCard(onClick = { nav.open(Page.CALENDAR, a.str("id")) }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.width(64.dp).clip(RoundedCornerShape(14.dp)).background(pal.brandSoft).padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.width(64.dp).clip(RoundedCornerShape(16.dp)).background(pal.brandSoft).padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 T(time(a.str("starts_at"), ar), size = 13.sp, weight = FontWeight.Bold, color = pal.brandActionText, maxLines = 1)
                 T("${a.str("duration_minutes")} ${t.pick("د", "min")}", size = 10.sp, color = pal.brandActionText)
             }
             Column(Modifier.weight(1f)) {
-                T(b?.str("name") ?: t.label(a.str("kind")), size = 14.sp, weight = FontWeight.Bold, maxLines = 1)
-                T("${t.label(a.str("kind"))} · ${repo.name(a.str("employee_id"))}", size = 12.sp, color = pal.textMuted, maxLines = 1)
+                T(b?.str("name") ?: t.label(a.str("kind")), size = 15.sp, weight = FontWeight.Bold, maxLines = 1)
+                T("${t.label(a.str("kind"))} · ${repo.name(a.str("employee_id"))}", size = 12.5.sp, color = pal.textMuted, maxLines = 1)
             }
             StatusPill(a.str("status"), t.label(a.str("status")))
         }

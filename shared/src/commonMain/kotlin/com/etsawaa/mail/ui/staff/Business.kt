@@ -209,7 +209,7 @@ fun BusinessListScreen(kind: String, initialFilter: String? = null) {
                         b.strOrNull("category")?.let { t(it) }, b.strOrNull("governorate")?.let { t(it) },
                         if (admin || b.str("owner_id") != me?.str("id")) repo.name(b.str("owner_id")) else null,
                     ).joinToString(" · "),
-                    leading = { if(transferring) Checkbox(b.str("id") in selected,{select(b.str("id"))}) else InitialsAvatar(b.str("name"), 32.dp, bg = pal.hero, square = true) },
+                    leading = { if(transferring) Checkbox(b.str("id") in selected,{select(b.str("id"))}) else InitialsAvatar(b.str("name"), 44.dp, square = true) },
                     trailing = {
                         val id = b.str("id")
                         Column(horizontalAlignment = Alignment.End) {
@@ -300,28 +300,26 @@ private fun BusinessDetail(id: String, openingThread: String?) {
         "${t.label(b.str("status"))} · ${repo.name(b.str("owner_id"))}",
         onRefresh = { repo.refreshAll() },
         actions = { RoundIcon(AppIcons.Edit, t("Edit"), { nav.open(Page.MERCHANT, "edit:$id") }) },
-    ) {
-        item {
-            AppCard {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    InitialsAvatar(b.str("name"), 54.dp, bg = pal.hero, square = true)
-                    Column(Modifier.weight(1f)) {
-                        T(b.str("name"), size = 17.sp, weight = FontWeight.Bold)
-                        T(listOfNotNull(b.strOrNull("contact_name"), b.strOrNull("governorate")?.let { t(it) }).joinToString(" · "), size = 12.sp, color = pal.textMuted)
-                    }
-                    StatusPill(b.str("status"), t.label(b.str("status")))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    phones.firstOrNull()?.let { p ->
-                        RoundIcon(AppIcons.Phone, t("Call"), { runCatching { context.openUrl("tel:${p.str("number")}") }.onFailure { toast(t("No app can open this link")) } })
-                        RoundIcon(AppIcons.Message, "WhatsApp", { runCatching { context.openUrl("https://wa.me/${p.str("normalized_number").ifBlank { p.str("number") }.filter { it.isDigit() }}") } })
-                    }
-                    RoundIcon(AppIcons.Mic, t("Voice notes"), { nav.request { tab = "voice" } })
-                    RoundIcon(AppIcons.Image, t("Photos"), { nav.request { tab = "photos" } })
-                    RoundIcon(AppIcons.Calendar, t("Book appointment"), { nav.open(Page.CALENDAR, "new:$id") })
+        hero = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                InitialsAvatar(b.str("name"), 56.dp, bg = androidx.compose.ui.graphics.Color.White, fg = pal.onAccent, square = true)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Box(Modifier.clip(RoundedCornerShape(999.dp)).background(androidx.compose.ui.graphics.Color.White).padding(2.dp)) { StatusPill(b.str("status"), t.label(b.str("status"))) }
+                    val info = listOfNotNull(b.strOrNull("contact_name"), b.strOrNull("governorate")?.let { t(it) }).joinToString(" · ")
+                    if (info.isNotBlank()) T(info, size = 13.sp, color = pal.heroMuted, maxLines = 1)
                 }
             }
-        }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                phones.firstOrNull()?.let { p ->
+                    RoundIcon(AppIcons.Phone, t("Call"), { runCatching { context.openUrl("tel:${p.str("number")}") }.onFailure { toast(t("No app can open this link")) } })
+                    RoundIcon(AppIcons.Message, "WhatsApp", { runCatching { context.openUrl("https://wa.me/${p.str("normalized_number").ifBlank { p.str("number") }.filter { it.isDigit() }}") } })
+                }
+                RoundIcon(AppIcons.Mic, t("Voice notes"), { nav.request { tab = "voice" } })
+                RoundIcon(AppIcons.Image, t("Photos"), { nav.request { tab = "photos" } })
+                RoundIcon(AppIcons.Calendar, t("Book appointment"), { nav.open(Page.CALENDAR, "new:$id") })
+            }
+        },
+    ) {
         if (StoreChoice.Unchanged.hasStore(b)) item { LinkedStoreCard(b) }
         item {
             ChipRow(listOf(

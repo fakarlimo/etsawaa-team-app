@@ -49,7 +49,7 @@ jobs:
           cp -R "$RUNNER_TEMP/EtsawaaTeam.xcarchive/Products/Applications/EtsawaaTeam.app" build/ipa/Payload/
           app=build/ipa/Payload/EtsawaaTeam.app
           find "$app" -name staff_ar.json -print -quit | grep -q .
-          find "$app" -name cairo_regular.ttf -print -quit | grep -q .
+          find "$app" -name tajawal_regular.ttf -print -quit | grep -q .
           python3 - <<'PY'
           import os
           import plistlib

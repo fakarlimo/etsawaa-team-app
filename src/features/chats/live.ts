@@ -144,6 +144,11 @@ export function useRoomActivity(room: ChatSummary | undefined, me: string, allow
   useEffect(() => {
     if (!allowed || !id) return;
     const tick = setInterval(() => setTick((n) => n + 1), 900);
+    // Opening the same chat twice (chat -> profile -> "Send a message") used to reuse the already
+    // subscribed channel and crash when adding callbacks to it. Drop any older copy first.
+    for (const name of ['chat:' + id, 'hug-chat-activity:' + id]) {
+      for (const old of supabase.getChannels().filter((ch) => ch.topic === `realtime:${name}`)) void supabase.removeChannel(old);
+    }
     const topic = supabase.channel('chat:' + id, { config: { private: true, presence: { key: me } } })
       .on('broadcast', { event: 'activity' }, () => refresh.current())
       .on('presence', { event: 'sync' }, () => setOnline(Object.keys(topic.presenceState())))

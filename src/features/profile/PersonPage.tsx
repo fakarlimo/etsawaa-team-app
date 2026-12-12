@@ -19,7 +19,7 @@ import { font } from '../../theme/tokens';
 import { Screen } from '../../ui/Screen';
 import { SwipeTabs } from '../../ui/SwipeTabs';
 import { Avatar, Button, Card, Empty, HeaderButton, Icon, Row as HRow, Tag, Txt } from '../../ui/primitives';
-import { Popup, Sheet, toast } from '../../ui/Overlays';
+import { afterModal, Popup, Sheet, toast } from '../../ui/Overlays';
 import { chatDirect, chatError } from '../chats/api';
 import { PersonChatSettings } from '../chats/StartChat';
 import { useChatStories } from '../chats/StoriesStrip';
@@ -173,7 +173,7 @@ function PersonContent({ person, loading, refetch, tabbed, initialTab }: { perso
         {person.joined_on ? <HRow gap={6}><Icon name="calendar-days" size={14} color="rgba(255,255,255,0.85)" /><Txt v="small" color="rgba(255,255,255,0.85)">{t('With us since {{date}}', { date: dateText(person.joined_on, i18n.language) })}</Txt></HRow> : null}
       </View>
       {!own && id ? <HRow>
-        <Button icon="message-circle" title={t('Send a message')} style={{ flex: 1 }} disabled={busy} onPress={async () => { setBusy(true); try { const room = await chatDirect(id); router.push(`/chats/${room}` as Href); } catch (e) { toast(t(chatError(e))); } finally { setBusy(false); } }} />
+        <Button icon="message-circle" title={t('Send a message')} style={{ flex: 1 }} disabled={busy} onPress={async () => { setBusy(true); try { const room = await chatDirect(id); router.dismissTo(`/chats/${room}` as Href); } catch (e) { toast(t(chatError(e))); } finally { setBusy(false); } }} />
         <Pressable onPress={() => setChatSettings(true)} style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' }}><Icon name="settings-2" size={20} color="#fff" /></Pressable>
       </HRow> : null}
       <HRow gap={8}>
@@ -199,7 +199,7 @@ function PersonContent({ person, loading, refetch, tabbed, initialTab }: { perso
       <Popup visible={!!photoMenu} onClose={() => setPhotoMenu(null)}>
         <Txt v="h3">{t(photoMenu === 'avatar' ? 'Profile photo' : 'Cover photo')}</Txt>
         {(photoMenu === 'avatar' ? avatar : cover) ? <Button kind="ghost" icon="eye" title={t('Open')} onPress={() => { setViewer(photoMenu === 'avatar' ? avatar : cover); setPhotoMenu(null); }} /> : null}
-        <Button kind="soft" icon="image-up" title={t(photoMenu === 'avatar' ? 'Change photo' : 'Change cover')} disabled={busy} onPress={() => { const k = photoMenu!; setPhotoMenu(null); void changePhoto(k); }} />
+        <Button kind="soft" icon="image-up" title={t(photoMenu === 'avatar' ? 'Change photo' : 'Change cover')} disabled={busy} onPress={() => { const k = photoMenu!; setPhotoMenu(null); void afterModal().then(() => changePhoto(k)); }} />
         {(photoMenu === 'avatar' ? person.avatar_path : person.cover_path) ? <Button kind="ghost" icon="trash" title={t(photoMenu === 'avatar' ? 'Remove photo' : 'Remove cover')} disabled={busy} onPress={() => { const k = photoMenu!; setPhotoMenu(null); void removePhoto(k); }} /> : null}
       </Popup>
       <Sheet visible={chatSettings} onClose={() => setChatSettings(false)} title={t('Chat settings')}>

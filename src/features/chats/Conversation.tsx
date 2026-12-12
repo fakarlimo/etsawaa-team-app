@@ -4,7 +4,7 @@ import { AppState, FlatList, KeyboardAvoidingView, Linking, Platform, Pressable,
 import { router, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { FadeIn, runOnJS, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import * as Clipboard from 'expo-clipboard';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
@@ -17,17 +17,17 @@ import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../theme/ThemeProvider';
 import { font } from '../../theme/tokens';
 import { Icon, Row as HRow, Txt } from '../../ui/primitives';
-import { Popup, Sheet, toast } from '../../ui/Overlays';
+import { afterModal, Popup, Sheet, toast } from '../../ui/Overlays';
 import { Button } from '../../ui/primitives';
 import { chatError, chatHistory, chatMark, chatMessageAction, chatPrivacy, chatTitle, chatUpdate, maxChatMedia, sendChatDraft, stillLive, sweepStories, type ChatMessage, type ChatReaction, type ChatRoster, type ChatSummary, type Prepared, type SendDraft } from './api';
 import { decryptChatMessage, type ChatMedia, type ChatPayload, type ChatPrivateKey } from './crypto';
 import { useRoomActivity } from './live';
 import { ChatAvatar, ChatRoomAvatar, MessageMedia } from './parts';
+import { emojiOf, MessageSheet, REACTIONS, type MenuItem } from './reactions';
 
 type Open = { row: ChatMessage; payload?: ChatPayload };
 type Queued = { draft: SendDraft; error?: string; busy: boolean };
 const drafts = new Map<string, string>();
-const REACTIONS = [['like', 'Like', 'thumbs-up'], ['heart', 'Love', 'heart'], ['laugh', 'Funny', 'laugh'], ['wow', 'Surprised', 'smile'], ['sad', 'Sad', 'meh'], ['thanks', 'Thanks', 'hand-heart']] as const;
 const dateKey = (v: string) => new Intl.DateTimeFormat('en-CA', { dateStyle: 'short', timeZone: 'Africa/Cairo' }).format(new Date(v));
 const preview = (m: Open, fallback: string) => m.payload?.text?.slice(0, 220) || m.payload?.reply_preview || fallback;
 const timeLabel = (iso: string, lang: string) => new Intl.DateTimeFormat(lang, { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' }).format(new Date(iso));
@@ -141,6 +141,7 @@ export function Conversation({ me, room, rooms, identity, storyReply, ring }: { 
   }
   async function pickImages(camera: boolean) {
     setAttach(false);
+    await afterModal();
     const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images', 'videos'], quality: 1, allowsMultipleSelection: !camera, selectionLimit: 10 };
     const r = camera ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
     if (r.canceled) return;
@@ -168,6 +169,7 @@ export function Conversation({ me, room, rooms, identity, storyReply, ring }: { 
   }
   async function pickFile() {
     setAttach(false);
+    await afterModal();
     const r = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, multiple: false });
     if (r.canceled) return;
     const a = r.assets[0];
@@ -259,8 +261,23 @@ export function Conversation({ me, room, rooms, identity, storyReply, ring }: { 
         <Button kind="soft" icon="camera" title={t('merchants.camera')} onPress={() => void pickImages(true)} />
         <Button kind="soft" icon="file-text" title={t('chat.file')} onPress={() => void pickFile()} />
       </Sheet>
-      {menu ? <MessageMenu m={menu} me={me} pinned={room.pinned_message_id === menu.row.id} canPin={room.kind === 'direct' || room.edit_policy === 'all' || room.membership.role === 'admin'}
-        onClose={() => setMenu(undefined)} onAction={(cmd) => void action(menu, cmd)} onReaction={(r) => react(menu.row, r)} /> : null}
+      {menu ? (() => {
+        const own = menu.row.sender_id === me;
+        const live = !menu.row.deleted_at;
+        const age = Date.now() - Date.parse(menu.row.created_at);
+        const pinned = room.pinned_message_id === menu.row.id;
+        const canPin = room.kind === 'direct' || room.edit_policy === 'all' || room.membership.role === 'admin';
+        const items: MenuItem[] = ([
+          [live, 'reply', 'Reply', 'corner-up-left'], [live && !!menu.payload, 'forward', 'Forward', 'forward'], [live && !!menu.payload?.text, 'copy', 'Copy', 'copy'],
+          [live && own && !!menu.payload && menu.row.kind === 'text' && age < 900_000, 'edit', 'Edit', 'pencil'], [live && canPin, 'pin', pinned ? 'Unpin message' : 'Pin message', pinned ? 'pin-off' : 'pin'],
+          [true, 'hide', 'Delete for me', 'trash'], [live && own && age < 3_600_000, 'delete', 'Delete for everyone', 'trash-2'],
+        ] as const).filter(([show]) => show).map(([, id, label, icon]) => ({ id, label, icon, danger: id === 'delete' || id === 'hide' }));
+        return (
+          <MessageSheet own={own} items={items} canReact={live} mine={reactions.filter((r) => r.message_id === menu.row.id && r.user_id === me).map((r) => r.reaction)}
+            preview={<Bubble m={menu} me={me} sender={roster.find((p) => p.user_id === menu.row.sender_id)} group={room.kind !== 'direct'} roster={roster} reactions={[]} onMenu={() => {}} onReply={() => {}} onReact={() => {}} onJump={() => {}} />}
+            onClose={() => setMenu(undefined)} onAction={(cmd) => void action(menu, cmd)} onReact={(r) => react(menu.row, r)} />
+        );
+      })() : null}
       <Sheet visible={!!forward} onClose={() => setForward(undefined)} title={t('Forward')}>
         {forward ? rooms.filter((x) => x.id !== room.id && (x.send_policy === 'all' || x.membership.role === 'admin')).map((x) => (
           <Pressable key={x.id} onPress={async () => {
@@ -305,7 +322,8 @@ function Bubble({ m, me, sender, group, roster, reactions, onMenu, onReply, onRe
   const shade = shades[Array.from(message.sender_id).reduce((n, ch) => n + ch.charCodeAt(0), 0) % 4];
   const parts = (payload?.text ?? '').split(/(https?:\/\/[^\s<>]+)/g);
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6, alignSelf: own ? 'flex-end' : 'flex-start', maxWidth: '86%', marginVertical: 2 }}>
+    <View style={{ alignSelf: own ? 'flex-end' : 'flex-start', maxWidth: '86%', marginVertical: 2, marginBottom: reactions.length ? 8 : 2 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}>
       {group && !own ? <ChatAvatar person={sender} size={28} /> : null}
       <GestureDetector gesture={Gesture.Exclusive(press, swipe)}>
         <Animated.View style={[{ backgroundColor: own ? c.hero : c.card, borderRadius: 18, borderBottomEndRadius: own ? 6 : 18, borderBottomStartRadius: own ? 18 : 6, padding: 10, gap: 4, flexShrink: 1 }, style]}>
@@ -328,44 +346,26 @@ function Bubble({ m, me, sender, group, roster, reactions, onMenu, onReply, onRe
             <Txt v="xs" color={sub}>{timeLabel(message.created_at, i18n.language)}</Txt>
             {own && !message.deleted_at ? <Icon name={delivered ? 'check-check' : 'check'} size={14} color={read ? '#7DD3FC' : sub} /> : null}
           </HRow>
-          {reactions.length ? (
-            <HRow gap={4} style={{ flexWrap: 'wrap' }}>
-              {REACTIONS.map(([v, , icon]) => {
-                const n = reactions.filter((r) => r.reaction === v);
-                return n.length ? <Pressable key={v} onPress={() => onReact(v)} style={{ flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 10, backgroundColor: n.some((r) => r.user_id === me) ? (own ? 'rgba(255,255,255,0.3)' : c.brandSoft) : own ? 'rgba(255,255,255,0.12)' : c.cardAlt }}>
-                  <Icon name={icon} size={13} color={fg} /><Txt v="xs" color={fg}>{n.length}</Txt>
-                </Pressable> : null;
-              })}
-            </HRow>
-          ) : null}
         </Animated.View>
       </GestureDetector>
     </View>
-  );
-}
-
-function MessageMenu({ m, me, pinned, canPin, onClose, onAction, onReaction }: { m: Open; me: string; pinned: boolean; canPin: boolean; onClose: () => void; onAction: (c: string) => void; onReaction: (r: string) => void }) {
-  const { t } = useTranslation();
-  const { c } = useTheme();
-  const own = m.row.sender_id === me;
-  const live = !m.row.deleted_at;
-  const age = Date.now() - Date.parse(m.row.created_at);
-  const items = ([
-    [live, 'reply', 'Reply', 'corner-up-left'], [live && !!m.payload, 'forward', 'Forward', 'forward'], [live && !!m.payload?.text, 'copy', 'Copy', 'copy'],
-    [live && own && !!m.payload && m.row.kind === 'text' && age < 900_000, 'edit', 'Edit', 'pencil'], [live && canPin, 'pin', pinned ? 'Unpin message' : 'Pin message', pinned ? 'pin-off' : 'pin'],
-    [true, 'hide', 'Delete for me', 'trash'], [live && own && age < 3_600_000, 'delete', 'Delete for everyone', 'trash-2'],
-  ] as const).filter(([show]) => show);
-  return (
-    <Popup visible onClose={onClose}>
-      {live ? <HRow style={{ justifyContent: 'space-around' }}>{REACTIONS.map(([v, label, icon]) => (
-        <Pressable key={v} accessibilityLabel={t(label)} onPress={() => { onReaction(v); onClose(); }} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.cardAlt, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={22} color={c.ink} /></Pressable>
-      ))}</HRow> : null}
-      {items.map(([, id, label, icon]) => (
-        <Pressable key={id} onPress={() => { onAction(id); onClose(); }} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 12 }}>
-          <Icon name={icon} size={20} color={id === 'delete' ? c.brand : c.ink} /><Txt v="body" color={id === 'delete' ? c.brand : c.ink}>{t(label)}</Txt>
-        </Pressable>
-      ))}
-    </Popup>
+      {reactions.length ? (
+        <View style={{ flexDirection: 'row', gap: 4, marginTop: -8, alignSelf: own ? 'flex-end' : 'flex-start', marginHorizontal: group && !own ? 44 : 10 }}>
+          {REACTIONS.map((r) => {
+            const n = reactions.filter((x) => x.reaction === r.key);
+            if (!n.length) return null;
+            const mineOn = n.some((x) => x.user_id === me);
+            return (
+              <Pressable key={r.key} onPress={() => onReact(r.key)}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 12, backgroundColor: mineOn ? c.brandSoft : c.card, borderWidth: 1.5, borderColor: c.surface }}>
+                <Text style={{ fontSize: 14 }}>{emojiOf(r.key)}</Text>
+                {n.length > 1 ? <Txt v="xs" color={c.inkMuted} style={{ fontFamily: font.bold }}>{n.length}</Txt> : null}
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -403,12 +403,13 @@ function Composer({ text, setText, input, onSend, onAttach, canAttach, onVoice, 
   if (rec) {
     const s = (state.durationMillis ?? 0) / 1000;
     return (
-      <HRow gap={8} style={{ minHeight: 48 }}>
-        <Pressable onPress={() => void stop(false)} style={{ padding: 10 }}><Icon name="trash" size={22} color={c.brand} /></Pressable>
-        <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: c.brand }} />
-        <Txt v="h3" style={{ flex: 1 }}>{`${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`}</Txt>
+      <Animated.View entering={FadeIn.duration(160)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 }}>
+        <Pressable onPress={() => void stop(false)} hitSlop={6} style={{ padding: 10 }}><Icon name="trash" size={22} color={c.brand} /></Pressable>
+        <RecordingDot color={c.brand} />
+        <Txt v="bodyBold" style={{ minWidth: 44, fontVariant: ['tabular-nums'] }}>{`${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`}</Txt>
+        <LiveWave levels={levels.current} color={c.brand} />
         <Pressable onPress={() => void stop(true)} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: c.hero, alignItems: 'center', justifyContent: 'center' }}><Icon name="send" size={20} color="#fff" /></Pressable>
-      </HRow>
+      </Animated.View>
     );
   }
   return (
@@ -422,5 +423,24 @@ function Composer({ text, setText, input, onSend, onAttach, canAttach, onVoice, 
         <Pressable onPress={() => void start()} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: c.hero, alignItems: 'center', justifyContent: 'center' }}><Icon name="mic" size={21} color="#fff" /></Pressable>
       )}
     </HRow>
+  );
+}
+
+/** Red recording dot that pulses like WhatsApp while a voice message records. */
+function RecordingDot({ color }: { color: string }) {
+  const v = useSharedValue(1);
+  useEffect(() => { v.value = withRepeat(withSequence(withTiming(0.25, { duration: 550 }), withTiming(1, { duration: 550 })), -1); }, [v]);
+  const style = useAnimatedStyle(() => ({ opacity: v.value, transform: [{ scale: 0.8 + v.value * 0.25 }] }));
+  return <Animated.View style={[{ width: 12, height: 12, borderRadius: 6, backgroundColor: color }, style]} />;
+}
+
+/** The last moments of the recording as moving bars (newest on the right). */
+function LiveWave({ levels, color }: { levels: number[]; color: string }) {
+  const last = levels.slice(-32);
+  const bars = [...Array.from({ length: 32 - last.length }, () => 0), ...last];
+  return (
+    <View style={{ flex: 1, height: 30, flexDirection: 'row', alignItems: 'center', gap: 2, direction: 'ltr', overflow: 'hidden' }}>
+      {bars.map((n, i) => <View key={i} style={{ flex: 1, height: `${Math.max(10, n * 100)}%`, borderRadius: 2, backgroundColor: color, opacity: n ? 0.55 + n * 0.45 : 0.25 }} />)}
+    </View>
   );
 }

@@ -63,6 +63,12 @@ const useToastStore = create<{ text: string | null; action: ToastAction | null; 
   hide: () => set({ text: null, action: null }),
 }));
 /** Short message at the bottom. Pass an action for an "Undo" button. */
+/**
+ * Wait until a closing Sheet/Popup is gone. iOS cannot show the photo, camera or file picker
+ * while another screen (our modal) is still closing: the picker then silently never opens.
+ */
+export const afterModal = () => new Promise<void>((resolve) => setTimeout(resolve, Platform.OS === 'ios' ? 600 : 80));
+
 export const clearToast = () => useToastStore.getState().hide();
 export const toast = (t: string, action?: ToastAction) => useToastStore.getState().show(t, action);
 

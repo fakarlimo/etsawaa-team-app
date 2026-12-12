@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { Image } from 'expo-image';
 import * as Sharing from 'expo-sharing';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { useVideoPlayer, VideoView } from 'expo-video';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import * as Haptics from 'expo-haptics';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useTeamDirectory } from '../../portal/lib/api';
@@ -45,32 +47,66 @@ export function ChatRoomAvatar({ room, me, ring, size = 46 }: { room: ChatSummar
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
+/**
+ * Voice message like WhatsApp: play/pause, a waveform that fills as it plays, and a dot you can
+ * press and drag along the waveform to any moment (or tap a spot to jump there). Speed 1x/1.5x/2x.
+ */
 function VoiceBubble({ media, own }: { media: ChatMedia; own: boolean }) {
   const { c } = useTheme();
   const [want, setWant] = useState(false);
   const file = useChatFile('chat-media', media.path, media, want);
-  const player = useAudioPlayer(file.data ?? null, { updateInterval: 200 });
+  const player = useAudioPlayer(file.data ?? null, { updateInterval: 100 });
   const st = useAudioPlayerStatus(player);
   const [speed, setSpeed] = useState(1);
-  useEffect(() => { if (file.data && want) player.play(); }, [file.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [scrub, setScrub] = useState<number | null>(null);
+  const pending = useRef<number | null>(null);
+  const width = useRef(1);
+  useEffect(() => {
+    if (!file.data || !want) return;
+    const total = media.duration ?? player.duration ?? 0;
+    if (pending.current != null && total) { void player.seekTo(pending.current * total); pending.current = null; }
+    player.play();
+  }, [file.data]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { player.setPlaybackRate(speed); }, [speed, player]);
   const peaks = media.peaks?.length ? media.peaks : Array.from({ length: 40 }, () => 0.15);
   const total = media.duration ?? st.duration ?? 0;
-  const done = total ? st.currentTime / total : 0;
+  const played = scrub ?? (total ? Math.min(1, st.currentTime / total) : 0);
   const tint = own ? '#fff' : c.brand;
+  const rest = own ? 'rgba(255,255,255,0.4)' : c.inkFaint;
+  const seekTo = (ratio: number) => {
+    const r = Math.max(0, Math.min(1, ratio));
+    setScrub(null);
+    if (!file.data) { pending.current = r; setWant(true); return; }
+    if (total) void player.seekTo(r * total);
+    if (!st.playing) player.play();
+  };
+  const move = (x: number) => setScrub(Math.max(0, Math.min(1, x / width.current)));
+  // Callbacks run on the JS thread (runOnJS(true)), so they can read the measured width.
+  const pan = Gesture.Pan().runOnJS(true).minDistance(0).activateAfterLongPress(120)
+    .onStart((e) => { void Haptics.selectionAsync(); move(e.x); })
+    .onUpdate((e) => move(e.x))
+    .onEnd((e) => seekTo(e.x / Math.max(1, width.current)));
+  const tap = Gesture.Tap().runOnJS(true).onEnd((e) => seekTo(e.x / Math.max(1, width.current)));
+  const bars = peaks.slice(0, 48);
+  const shown = scrub != null ? scrub * total : st.playing || st.currentTime ? st.currentTime : total;
   return (
-    <HRow gap={8} style={{ minWidth: 220 }}>
+    <HRow gap={8} style={{ minWidth: 230 }}>
       <Pressable hitSlop={6} onPress={() => { if (!want) setWant(true); else if (st.playing) player.pause(); else { if (st.didJustFinish) void player.seekTo(0); player.play(); } }}
-        style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: own ? 'rgba(255,255,255,0.2)' : c.brandSoft, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name={file.isFetching ? 'loader' : st.playing ? 'pause' : 'play'} size={18} color={tint} />
+        style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: own ? 'rgba(255,255,255,0.22)' : c.brandSoft, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon name={file.isFetching ? 'loader' : st.playing ? 'pause' : 'play'} size={19} color={tint} />
       </Pressable>
-      <View style={{ flex: 1, gap: 2 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', height: 26, gap: 1.5, direction: 'ltr' }}>
-          {peaks.slice(0, 48).map((n, i, arr) => <View key={i} style={{ flex: 1, height: `${Math.max(12, n * 100)}%`, borderRadius: 2, backgroundColor: i / arr.length < done ? tint : own ? 'rgba(255,255,255,0.45)' : c.inkFaint }} />)}
-        </View>
-        <Txt v="xs" color={own ? 'rgba(255,255,255,0.85)' : c.inkMuted}>{clock(st.playing || st.currentTime ? st.currentTime : total)}</Txt>
+      <View style={{ flex: 1, gap: 3 }}>
+        <GestureDetector gesture={Gesture.Exclusive(pan, tap)}>
+          <View collapsable={false} onLayout={(e) => { width.current = e.nativeEvent.layout.width; }} style={{ height: 30, justifyContent: 'center', direction: 'ltr' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', height: 26, gap: 1.5 }}>
+              {bars.map((n, i) => <View key={i} style={{ flex: 1, height: `${Math.max(14, n * 100)}%`, borderRadius: 2, backgroundColor: (i + 0.5) / bars.length <= played ? tint : rest }} />)}
+            </View>
+            <View pointerEvents="none" style={{ position: 'absolute', left: `${played * 100}%`, marginLeft: scrub != null ? -8 : -6, width: scrub != null ? 16 : 12, height: scrub != null ? 16 : 12, borderRadius: 8, backgroundColor: tint, borderWidth: 2, borderColor: own ? c.hero : c.card }} />
+          </View>
+        </GestureDetector>
+        <Txt v="xs" color={own ? 'rgba(255,255,255,0.85)' : c.inkMuted}>{clock(shown)}</Txt>
       </View>
-      <Pressable onPress={() => setSpeed(speed === 1 ? 1.5 : speed === 1.5 ? 2 : 1)} style={{ paddingHorizontal: 6, paddingVertical: 3, borderRadius: 8, backgroundColor: own ? 'rgba(255,255,255,0.2)' : c.cardAlt }}>
+      <Pressable onPress={() => setSpeed(speed === 1 ? 1.5 : speed === 1.5 ? 2 : 1)} style={{ paddingHorizontal: 7, paddingVertical: 4, borderRadius: 10, backgroundColor: own ? 'rgba(255,255,255,0.22)' : c.cardAlt }}>
         <Txt v="xs" color={tint} style={{ fontFamily: font.bold }}>{speed}x</Txt>
       </Pressable>
     </HRow>

@@ -39,7 +39,12 @@ jobs:
       - name: Build release APK
         env:
           NODE_ENV: production
-        run: cd android && ./gradlew assembleRelease --no-daemon --max-workers=4 -x lint -Porg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"
+        run: |
+          cd android
+          # The repo's gradle.properties is tuned for a low-RAM PC; the runner has more.
+          sed -i -E 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=2g/; s/^org.gradle.workers.max=.*/org.gradle.workers.max=4/; s/^kotlin.compiler.execution.strategy=.*/kotlin.compiler.execution.strategy=daemon/' gradle.properties
+          grep -E 'jvmargs|workers|kotlin.compiler' gradle.properties
+          ./gradlew assembleRelease --no-daemon -x lint
       - uses: actions/upload-artifact@v4
         with:
           name: etsawaa-team-android-unsigned

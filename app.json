@@ -2,7 +2,7 @@
   "expo": {
     "name": "Etsawaa",
     "slug": "etsawaa-team",
-    "version": "3.0.4",
+    "version": "3.0.5",
     "scheme": "etsawaa-team",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -22,7 +22,7 @@
           "voip"
         ]
       },
-      "buildNumber": "13"
+      "buildNumber": "14"
     },
     "android": {
       "package": "com.etsawaa.mail",
@@ -33,7 +33,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": true,
-      "versionCode": 13
+      "versionCode": 14
     },
     "plugins": [
       "expo-router",

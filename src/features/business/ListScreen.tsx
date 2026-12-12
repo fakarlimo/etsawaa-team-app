@@ -128,14 +128,26 @@ export function BusinessList({ kind, tab }: { kind: Kind; tab?: boolean }) {
   const title = kind === 'merchant' ? 'Merchants' : kind === 'shipping' ? 'Shipping' : 'Packaging';
   const addLabel = kind === 'merchant' ? 'Add merchant' : kind === 'shipping' ? 'Add company' : 'Add supplier';
 
-  const boxes = [{ key: 'all' as const, label: t('Total'), count: base.length }, ...statuses.filter((s) => admin || !statusHidden(s)).map((s) => ({ key: s as StatusKey, label: t(statusLabel(kind, s, visibility)), count: base.filter((r) => r.status === s).length }))];
 
   const header = (
     <View style={{ gap: 12, padding: 16, paddingBottom: 6 }}>
       <SearchField value={q} onChange={setQ} placeholder={t('merchants.search')} trailing={<FilterButton label={t('merchants.filters')} count={activeCount} onPress={() => setFilters(true)} />} />
-      {kind === 'merchant' ? <StatusBoxes items={boxes.filter((b) => b.key === 'all' || b.key in STATUS)} value={status || 'all'} onChange={(k) => set('status', k === 'all' ? '' : k)} />
-        : <Chips value={status || 'all'} onChange={(k) => set('status', k === 'all' ? '' : k)} items={boxes.map((b) => ({ key: b.key as string, label: b.label, count: b.count }))} />}
-      {selectable.length ? <Chips value={adminFilter || '_'} onChange={(k) => setAdminFilter(k === adminFilter ? '' : k)} items={selectable.map((f) => ({ key: f.id, label: f.name, count: filterMembers(dayRows, f, members, lastContact).length }))} /> : null}
+      {/* Same cards as the website: Total, the statuses in their saved order (hidden ones disappear for
+          employees and show an eye-off mark for the admin), then the admin's own filters. */}
+      <StatusBoxes
+        items={[
+          { key: 'all', label: t('Total'), count: base.length },
+          ...statuses.filter((s) => admin || !statusHidden(s)).map((s) => ({
+            key: s, label: t(statusLabel(kind, s, visibility)), count: base.filter((r) => r.status === s).length,
+            tone: s in STATUS ? STATUS[s as StatusKey] : null, hidden: admin && statusHidden(s),
+          })),
+          ...selectable.map((f) => ({ key: `f:${f.id}`, label: f.name, count: filterMembers(dayRows, f, members, lastContact).length, tone: ADMIN_FILTER })),
+        ]}
+        selected={[status || 'all', ...(adminFilter ? [`f:${adminFilter}`] : [])]}
+        onPress={(k) => {
+          if (k.startsWith('f:')) { const id = k.slice(2); setAdminFilter(id === adminFilter ? '' : id); return; }
+          set('status', k === 'all' || k === status ? '' : k);
+        }} />
       {categories.length ? <Chips value={params.has('category') ? params.get('category') || '__none' : '_'} onChange={(k) => set('category', k === (params.get('category') || '__none') ? null : k === '__none' ? '' : k)}
         items={categories.map(([cat, n]) => ({ key: cat || '__none', label: t(cat || 'Uncategorized'), count: n }))} /> : null}
       {statusPeople.length ? (
@@ -314,6 +326,7 @@ function TransferSheet({ visible, ids, onClose, onDone, people, mutate }: { visi
   );
 }
 
+const ADMIN_FILTER = { bg: '#0F766E', fg: '#FFFFFF' };
 const ACTIVITY: Record<string, string> = { comment: 'Last activity: comment', voice: 'Last activity: voice note', photo: 'Last activity: photos', status: 'Last activity: status change' };
 
 /** "3 hours ago" style text; older than a week shows the date. */

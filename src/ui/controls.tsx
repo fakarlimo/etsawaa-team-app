@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { dirStyle } from './textDir';
 import { Pressable, ScrollView, Switch, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
-import { font, radius, STATUS, type StatusKey } from '../theme/tokens';
+import { font, radius } from '../theme/tokens';
 import { useSkeleton } from './Skeleton';
 import { Bone, Icon, Row, Txt } from './primitives';
 
@@ -85,19 +85,30 @@ export function Chips<T extends string>({ items, value, onChange, bleed = true }
 }
 
 /* ---------- status boxes (merchants, workspace) ---------- */
-export function StatusBoxes({ items, value, onChange }: { items: { key: 'all' | StatusKey; label: string; count: number }[]; value: string; onChange: (k: 'all' | StatusKey) => void }) {
-  const { c, dark } = useTheme();
+export type StatBox = { key: string; label: string; count: number; tone?: { bg: string; fg: string } | null; hidden?: boolean };
+/**
+ * Count boxes like the website's summary cards: solid status colour with its text colour,
+ * neutral card for Total and statuses without a colour. The chosen box gets a ring in its colour.
+ */
+export function StatusBoxes({ items, selected, onPress }: { items: StatBox[]; selected: string[]; onPress: (key: string) => void }) {
+  const { c } = useTheme();
   const { loading } = useSkeleton();
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
       {items.map((it) => {
-        const col = it.key === 'all' ? { bg: c.ink, fg: c.surface } : STATUS[it.key];
-        const on = it.key === value;
+        const on = selected.includes(it.key);
+        const bg = it.tone?.bg ?? c.card;
+        const fg = it.tone?.fg ?? c.ink;
         return (
-          <Pressable key={it.key} onPress={() => onChange(it.key)} accessibilityRole="button" accessibilityState={{ selected: on }}
-            style={{ width: '23.4%', minHeight: 64, borderRadius: 16, padding: 10, gap: 2, backgroundColor: loading ? c.skeletonSoft : on ? col.bg : mix(col.bg, c.card, dark ? 0.22 : 0.13) }}>
-            <Text style={{ fontFamily: font.heavy, fontSize: 19, color: loading ? 'transparent' : on ? col.fg : it.key === 'all' ? c.ink : col.bg }}>{it.count}</Text>
-            <Text style={{ fontFamily: font.bold, fontSize: 11.5, lineHeight: 14, color: loading ? 'transparent' : on ? col.fg : c.ink }}>{it.label}</Text>
+          <Pressable key={it.key} onPress={() => onPress(it.key)} accessibilityRole="button" accessibilityState={{ selected: on }}
+            style={{ width: '31.8%', minHeight: 70, borderRadius: 16, padding: 3, borderWidth: 2.5, borderColor: on ? (it.tone?.bg ?? c.ink) : 'transparent' }}>
+            <View style={{ flex: 1, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 8, gap: 2, backgroundColor: loading ? c.skeletonSoft : bg, borderWidth: it.tone ? 0 : 1, borderColor: c.line }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <Text numberOfLines={2} style={{ flex: 1, fontFamily: font.bold, fontSize: 11.5, lineHeight: 15, color: loading ? 'transparent' : fg, opacity: it.tone ? 0.92 : 0.75 }}>{it.label}</Text>
+                {it.hidden && !loading ? <Icon name="eye-off" size={12} color={fg} /> : null}
+              </View>
+              <Text style={{ fontFamily: font.heavy, fontSize: 21, color: loading ? 'transparent' : fg }}>{it.count}</Text>
+            </View>
           </Pressable>
         );
       })}
@@ -105,14 +116,6 @@ export function StatusBoxes({ items, value, onChange }: { items: { key: 'all' | 
   );
 }
 
-/** Blend a hex colour into a background (for soft tinted boxes). */
-function mix(fg: string, bg: string, a: number) {
-  const p = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-  if (!fg.startsWith('#') || !bg.startsWith('#')) return bg;
-  const [r1, g1, b1] = p(fg), [r2, g2, b2] = p(bg);
-  const m = (x: number, y: number) => Math.round(x * a + y * (1 - a)).toString(16).padStart(2, '0');
-  return `#${m(r1, r2)}${m(g1, g2)}${m(b1, b2)}`;
-}
 
 /* ---------- list row ---------- */
 export function ListRow({ leading, title, sub, trailing, onPress, onLongPress, chevron = true, selected }: {

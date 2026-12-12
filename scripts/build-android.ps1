@@ -16,6 +16,9 @@ $env:ETSAWAA_KEY_PASS = $pass
 $env:ETSAWAA_KEY_ALIAS = $cred.alias
 $env:NODE_ENV = 'production'
 
+# Windows keeps paths under 260 characters and the C++ builds repeat the project path twice,
+# so run this from a short copy (hard links, no extra space), e.g. H:\eta\scripts\build-android.ps1.
+if ($root.Length -gt 12) { Write-Warning "Long project path ($root): native C++ builds may fail." }
 Push-Location "$root\android"
 try {
   & .\gradlew.bat assembleRelease --no-daemon --max-workers=2 -x lint

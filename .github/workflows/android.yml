@@ -1,0 +1,47 @@
+name: Android (Expo, unsigned)
+
+# Builds the release APK on Linux (Windows path limits break the C++ builds locally).
+# The APK is signed afterwards on the owner's computer, so the signing key never leaves it.
+on:
+  push:
+    branches: [expo]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install packages
+        run: npm ci --legacy-peer-deps
+      - name: Write build settings
+        env:
+          ETSAWAA_STAFF_URL: ${{ secrets.ETSAWAA_STAFF_URL }}
+          ETSAWAA_STAFF_KEY: ${{ secrets.ETSAWAA_STAFF_KEY }}
+        run: |
+          test -n "$ETSAWAA_STAFF_KEY" || { echo "ETSAWAA_STAFF_KEY is required"; exit 1; }
+          printf 'EXPO_PUBLIC_HUG_URL=%s\nEXPO_PUBLIC_HUG_KEY=%s\n' "${ETSAWAA_STAFF_URL:-https://hug-api.etsawaa.com}" "$ETSAWAA_STAFF_KEY" > .env.local
+      - name: Generate the Android project
+        run: npx expo prebuild --platform android --no-install
+      - name: Build release APK
+        env:
+          NODE_ENV: production
+        run: cd android && ./gradlew assembleRelease --no-daemon --max-workers=4 -x lint -Porg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: etsawaa-team-android-unsigned
+          path: android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error

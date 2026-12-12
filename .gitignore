@@ -45,3 +45,4 @@ yarn-error.*
 /android
 dist-apk/
 /reference
+dist-ipa/

@@ -1,8 +1,17 @@
 // Adds the release signing config (values come from env at build time, never stored in the repo)
 // and limits native builds to real phone CPUs (smaller APK).
-const { withAppBuildGradle, withGradleProperties } = require('expo/config-plugins');
+const { withAppBuildGradle, withGradleProperties, withProjectBuildGradle } = require('expo/config-plugins');
+
+// The build machine has the complete NDK r27.0 (r27.1 download was cut off and the disk is nearly full).
+const NDK = '27.0.12077973';
 
 module.exports = function withReleaseSigning(config) {
+  config = withProjectBuildGradle(config, (c) => {
+    if (!c.modResults.contents.includes('ndkVersion =')) {
+      c.modResults.contents = c.modResults.contents.replace('buildscript {', `buildscript {\n  ext { ndkVersion = '${NDK}' }`);
+    }
+    return c;
+  });
   config = withAppBuildGradle(config, (c) => {
     let g = c.modResults.contents;
     if (!g.includes('ETSAWAA_STORE_FILE')) {

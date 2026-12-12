@@ -4,10 +4,11 @@ import { FlashList } from '@shopify/flash-list';
 import { router, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import Storage from 'expo-sqlite/kv-store';
 import { rpc, useCommand, useDeleteMerchants, useDirectory, usePeopleNames, useRows } from '../../portal/lib/api';
 import { dateText, isAdminRole, type Row } from '../../portal/lib/domain';
-import { activityListParams, businessStatusScope, categoryCounts, filterBusinesses, mergeBusinessMeta, recordSort, recordSorts, sortRecords, statusOwnerCounts } from '../../portal/lib/merchant-list';
+import { activityListParams, businessStatusScope, categoryCounts, filterBusinesses, mediaTone, mergeBusinessMeta, missingMerchantData, recordSort, recordSorts, sortRecords, statusOwnerCounts } from '../../portal/lib/merchant-list';
 import { customFilterVisibleTo, filterMembers, lastContactMap, sortStatuses, statusVisibleTo } from '../../portal/lib/workspace';
 import { daysLeft, remainingText, workMarks } from '../../portal/lib/work-lists';
 import { statusLabel } from '../../portal/lib/status-labels';
@@ -25,6 +26,7 @@ import { DateField } from '../../ui/DateField';
 import { Popup, Sheet, toast } from '../../ui/Overlays';
 import { SkeletonScope } from '../../ui/Skeleton';
 import { BusinessForm } from './BusinessForm';
+import { dirStyle } from '../../ui/textDir';
 import { Compare } from './Compare';
 
 export type Kind = 'merchant' | 'shipping' | 'packaging';
@@ -60,6 +62,7 @@ export function BusinessList({ kind, tab }: { kind: Kind; tab?: boolean }) {
   const nameOf = (id?: string) => names.find((p) => p.id === id)?.full_name || people.find((p) => p.id === id)?.full_name;
   const numbers = useRows('contact_numbers').data ?? [];
   const comments = useRows('business_comments').data ?? [];
+  const links = useRows('business_links').data ?? [];
   const appointments = useRows('appointments').data ?? [];
   const workItems = useRows('work_list_items').data ?? [];
   const progress = useWorkProgress(today, kind === 'merchant').data ?? [];
@@ -95,6 +98,11 @@ export function BusinessList({ kind, tab }: { kind: Kind; tab?: boolean }) {
   if (q) listParams.set('q', q);
   const marks = useMemo(() => workMarks(workItems, progress, today), [workItems, progress, today]);
   const lastContact = useMemo(() => lastContactMap(comments), [comments]);
+  const lastComment = useMemo(() => {
+    const m = new Map<string, Row>();
+    for (const x of comments) { const was = m.get(x.business_id); if (!was || String(x.created_at) > String(was.created_at)) m.set(x.business_id, x); }
+    return m;
+  }, [comments]);
   const dayRows = activityDay ? businesses.filter((b) => groups.has(b.id)) : businesses;
   const scoped = activeFilter ? filterMembers(dayRows, activeFilter, members, lastContact) : dayRows;
   const base = businessStatusScope(scoped, kind, listParams);
@@ -152,30 +160,54 @@ export function BusinessList({ kind, tab }: { kind: Kind; tab?: boolean }) {
   const card = (r: Row) => {
     const left = r.mark ? daysLeft(r.mark.ends_on ?? r.mark.endsOn ?? '', today) : null;
     const rem = left != null ? remainingText(left) : null;
+    const merchant = kind === 'merchant';
+    const missing = merchant ? missingMerchantData(r, !!r.phone, links.some((l) => l.business_id === r.id)) : [];
+    const open = (section = '') => (sel ? toggle(r.id) : router.push(`/${ROUTE[kind]}/${r.id}${section ? `?tab=${section}` : ''}` as Href));
+    const comment = lastComment.get(r.id)?.body as string | undefined;
     return (
-      <Pressable onPress={() => (sel ? toggle(r.id) : router.push(`/${ROUTE[kind]}/${r.id}` as Href))} onLongPress={admin || kind !== 'merchant' ? () => toggle(r.id) : undefined}
-        style={({ pressed }) => ({ marginHorizontal: 16, marginBottom: 10, backgroundColor: sel?.has(r.id) ? c.brandSoft : pressed ? c.cardAlt : c.card, borderRadius: 22, padding: 14, gap: 8 })}>
+      <Pressable onPress={() => open()} onLongPress={admin || !merchant ? () => toggle(r.id) : undefined}
+        style={({ pressed }) => ({ marginHorizontal: 16, marginBottom: 12, backgroundColor: sel?.has(r.id) ? c.brandSoft : pressed ? c.cardAlt : c.card, borderRadius: 22, borderWidth: 1, borderColor: c.line, padding: 14, gap: 10 })}>
         <HRow gap={10}>
-          {sel ? <CheckCircle on={sel.has(r.id)} /> : null}
           <Txt v="h3" lines={1} style={{ flex: 1 }}>{r.name}</Txt>
-          {kind === 'merchant' && r.status in STATUS ? <StatusPill status={r.status as StatusKey} label={t(statusLabel(kind, r.status, visibility))} /> : <Tag text={t(statusLabel(kind, r.status, visibility))} />}
+          {merchant && isNewMerchant(r.created_at, activityDay || today) ? <Tag text={t('New')} tone="ok" /> : null}
+          {missing.length ? <Pressable hitSlop={8} onPress={() => toast(`${t('Some details are missing')}: ${missing.map((x) => t(x)).join('، ')}`)}><Icon name="triangle-alert" size={20} color={c.warn} /></Pressable> : null}
+          {sel || admin ? <Pressable hitSlop={8} onPress={() => toggle(r.id)}><CheckCircle on={!!sel?.has(r.id)} /></Pressable> : null}
         </HRow>
-        <HRow gap={6} style={{ flexWrap: 'wrap' }}>
-          {kind === 'merchant' && isNewMerchant(r.created_at, activityDay || today) ? <Tag text={t('New')} tone="ok" /> : null}
+        <HRow gap={8} style={{ flexWrap: 'wrap' }}>
+          <HRow gap={4}><Icon name="calendar-plus" size={14} color={c.inkMuted} /><Txt v="xs" color={c.inkMuted}>{t('Added {{date}}', { date: dateText(r.created_at, i18n.language) })}</Txt></HRow>
+          {r.last_activity_at ? (
+            <Pressable onPress={() => open('history')} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderColor: c.line, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
+              <Icon name="history" size={13} color={c.blue} />
+              <Txt v="xs" color={c.blue} style={{ fontFamily: font.bold }}>{t(ACTIVITY[r.last_activity_kind as string] || 'Last activity')}</Txt>
+              <Txt v="xs" color={c.inkMuted}>{ago(r.last_activity_at, t, i18n.language)}</Txt>
+            </Pressable>
+          ) : <Txt v="xs" color={c.inkFaint}>{t('No activity yet')}</Txt>}
+        </HRow>
+        <HRow gap={10} style={{ flexWrap: 'wrap' }}>
+          {merchant && r.status in STATUS ? <StatusPill status={r.status as StatusKey} label={t(statusLabel(kind, r.status, visibility))} /> : <Tag text={t(statusLabel(kind, r.status, visibility))} />}
+          {r.category ? <Txt v="small" color={c.inkMuted}>{t(r.category)}</Txt> : null}
           {!r.owner_id ? <Tag text={t('Unowned')} tone="warn" /> : null}
           {rem ? <Tag icon="list-checks" tone="blue" text={t(rem.key, { count: rem.count })} /> : null}
           {r.archived ? <Tag icon="archive" text={t('Archived')} /> : null}
         </HRow>
-        <HRow gap={12} style={{ flexWrap: 'wrap' }}>
-          {r.category ? <Txt v="xs" color={c.inkMuted}>{t(r.category)}</Txt> : null}
-          {admin ? <Txt v="xs" color={c.inkMuted}>{t('Current owner')}: {r.owner}</Txt> : null}
-          {r.last_activity_at ? <Txt v="xs" color={c.inkMuted}>{t('Last activity')}: {dateText(r.last_activity_at, i18n.language)}</Txt> : null}
-        </HRow>
-        {(Number(r.photos) || Number(r.voice_notes) || r.upcoming) ? (
-          <HRow gap={12}>
-            {Number(r.photos) ? <HRow gap={4}><Icon name="image" size={14} color={c.inkMuted} /><Txt v="xs" color={c.inkMuted}>{r.photos}</Txt></HRow> : null}
-            {Number(r.voice_notes) ? <HRow gap={4}><Icon name="mic" size={14} color={c.inkMuted} /><Txt v="xs" color={c.inkMuted}>{r.voice_notes}</Txt></HRow> : null}
-            {r.upcoming ? <HRow gap={4}><Icon name="calendar" size={14} color={c.blue} /><Txt v="xs" color={c.blue}>{r.upcoming}</Txt></HRow> : null}
+        {merchant ? (
+          <View style={{ flexDirection: 'row', gap: 12, backgroundColor: c.cardAlt, borderRadius: 16, padding: 12 }}>
+            <View style={{ flex: 1, gap: 8 }}>
+              <View style={{ gap: 2 }}><Txt v="xs" color={c.inkMuted}>{t('Original owner')}</Txt><Txt v="small" lines={1}>{r.original_owner}</Txt></View>
+              <View style={{ gap: 2 }}><Txt v="xs" color={c.inkMuted}>{t('Current owner')}</Txt><Txt v="small" lines={1} style={{ fontFamily: font.heavy }}>{r.owner}</Txt></View>
+            </View>
+            <View style={{ flex: 1, gap: 8 }}>
+              <View style={{ gap: 2 }}><Txt v="xs" color={c.inkMuted}>{t('Phone number')}</Txt><Txt v="small" lines={1} style={{ writingDirection: 'ltr' }}>{r.phone || '—'}</Txt></View>
+              <View style={{ gap: 2 }}><Txt v="xs" color={c.inkMuted}>{t('Governorate')}</Txt><Txt v="small" lines={1}>{r.governorate ? t(r.governorate) : '—'}</Txt></View>
+            </View>
+          </View>
+        ) : admin ? <Txt v="xs" color={c.inkMuted}>{t('Current owner')}: {r.owner}</Txt> : null}
+        {merchant ? (
+          <HRow gap={10}>
+            <HRow gap={6} style={{ flex: 1 }}><Icon name="message-square" size={16} color={c.inkMuted} /><Txt v="small" lines={2} color={comment ? c.ink : c.inkFaint} style={{ flex: 1, ...dirStyle(comment) }}>{comment || t('No comments yet')}</Txt></HRow>
+            <MediaIcon icon="mic" tone={mediaTone(Number(r.voice_notes) || 0, r.status)} state={Number(r.voice_notes) ? 'check' : 'x'} onPress={() => open('media')} />
+            <MediaIcon icon="image" tone={mediaTone(Number(r.photos) || 0, r.status)} state={Number(r.photos) ? 'check' : 'x'} onPress={() => open('media')} />
+            <MediaIcon icon="calendar-days" tone={r.upcoming ? 'success' : 'muted'} state={r.upcoming ? 'check' : 'minus'} onPress={() => open('appointments')} />
           </HRow>
         ) : null}
       </Pressable>
@@ -279,5 +311,33 @@ function TransferSheet({ visible, ids, onClose, onDone, people, mutate }: { visi
       <Picker label={t('Appointment handling')} required value={appt} onChange={setAppt} options={[{ value: 'reassign', label: t('Reassign appointments') }, { value: 'cancel', label: t('Cancel appointments') }]} />
       <Txt v="small" color={c.inkMuted}>{t('Both employees get a notification. Records already with this employee are skipped.')}</Txt>
     </Sheet>
+  );
+}
+
+const ACTIVITY: Record<string, string> = { comment: 'Last activity: comment', voice: 'Last activity: voice note', photo: 'Last activity: photos', status: 'Last activity: status change' };
+
+/** "3 hours ago" style text; older than a week shows the date. */
+function ago(at: string, t: TFunction, lang: string) {
+  const min = Math.max(0, Math.round((Date.now() - Date.parse(at)) / 60000));
+  if (min < 1) return t('ago.now');
+  if (min < 60) return t('ago.min', { count: min });
+  const h = Math.round(min / 60);
+  if (h < 24) return t('ago.hour', { count: h });
+  const d = Math.round(h / 24);
+  if (d < 7) return t('ago.day', { count: d });
+  return dateText(at, lang);
+}
+
+/** Website-style media square: tinted border by tone, small state badge in the corner. */
+function MediaIcon({ icon, tone, state, onPress }: { icon: string; tone: string; state: 'check' | 'x' | 'minus'; onPress: () => void }) {
+  const { c } = useTheme();
+  const color = tone === 'success' ? c.ok : tone === 'danger' ? c.brand : c.inkMuted;
+  return (
+    <Pressable onPress={onPress} hitSlop={4} style={{ width: 44, height: 44, borderRadius: 14, borderWidth: 1.5, borderColor: color, alignItems: 'center', justifyContent: 'center' }}>
+      <Icon name={icon} size={20} color={color} />
+      <View style={{ position: 'absolute', bottom: -5, start: -5, width: 18, height: 18, borderRadius: 9, backgroundColor: color, borderWidth: 2, borderColor: c.card, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon name={state} size={10} color="#fff" stroke={3.2} />
+      </View>
+    </Pressable>
   );
 }

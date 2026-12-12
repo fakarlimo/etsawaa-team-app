@@ -10,6 +10,10 @@ export default {
   'Search': ['Search', 'بحث'],
   'language': ['Language', 'اللغة'],
   'pasteCode': ['Paste code', 'لصق الرمز'],
+  'ago.now': ['just now', 'الآن'],
+  'ago.min': ['{{count}} min ago', 'قبل {{count}} دقيقة'],
+  'ago.hour': ['{{count}} h ago', 'قبل {{count}} ساعة'],
+  'ago.day': ['{{count}} d ago', 'قبل {{count}} يوم'],
   'Copied': ['Copied', 'تم النسخ'],
   'Done': ['Done', 'تم'],
 } as Record<string, [string, string]>;

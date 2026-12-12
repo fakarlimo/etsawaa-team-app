@@ -118,3 +118,15 @@ export function sortRecords<T extends Row>(rows: T[], sort: RecordSort): T[] {
   const direction = sort.endsWith("_asc") ? 1 : -1;
   return [...rows].sort((a, b) => direction * value(a).localeCompare(value(b)) || String(a.id).localeCompare(String(b.id)));
 }
+
+/** Merchant details the team should fill in (same rule as the website). Returns the missing ones. */
+export function missingMerchantData(b: Row, hasPhone: boolean, hasLink: boolean): string[] {
+  if (b.kind && b.kind !== "merchant") return [];
+  const out: string[] = [];
+  if (!String(b.category || "").trim()) out.push("Category");
+  if (!String(b.governorate || "").trim()) out.push("Governorate");
+  if (!hasPhone) out.push("Phone number");
+  if (!hasLink && !String(b.store_url || "").trim()) out.push("Page or store link");
+  if (!String(b.source || "").trim()) out.push("Source");
+  return out;
+}

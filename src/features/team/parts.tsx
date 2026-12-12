@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { dirStyle } from '../../ui/textDir';
 import { Modal, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -105,7 +106,7 @@ export function CommentList({ comments, onChange }: { comments: TeamComment[]; o
           <PersonAvatar person={cm} size={34} />
           <View style={{ flex: 1, backgroundColor: c.cardAlt, borderRadius: 14, padding: 10, gap: 2 }}>
             <HRow style={{ justifyContent: 'space-between' }}><Txt v="small" style={{ fontFamily: font.bold }}>{cm.full_name}</Txt><Txt v="xs" color={c.inkMuted}>{dateText(cm.created_at, i18n.language, true)}</Txt></HRow>
-            <Text style={{ fontFamily: font.medium, color: c.ink, fontSize: 14, lineHeight: 20 }}>
+            <Text selectable style={{ fontFamily: font.medium, color: c.ink, fontSize: 14, lineHeight: 20 }}>
               {commentSegments(cm.body, cm.mentions).map((s, i) => (s.id ? <Text key={i} style={{ color: c.blue, fontFamily: font.bold }} onPress={() => router.push(`/people/${s.id}` as Href)}>{s.text}</Text> : s.text))}
             </Text>
             {cm.author_id === profile?.id || profile?.role === 'administrator' ? <Pressable onPress={() => command.mutate({ action: 'team_comment_delete', payload: { p_id: cm.id } }, { onSuccess: onChange })}><Txt v="xs" color={c.brand}>{t('Delete')}</Txt></Pressable> : null}
@@ -135,7 +136,7 @@ export function CommentBox({ kind, itemId, onSaved, dark }: { kind: 'photo' | 'a
       {options.length ? <HRow gap={6} style={{ flexWrap: 'wrap' }}>{options.map((p) => <Pressable key={p.id} onPress={() => { setValue(value.slice(0, value.lastIndexOf('@')) + '@' + p.full_name + ' '); setPicked([...picked, p]); }} style={{ backgroundColor: c.blueSoft, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 5 }}><Txt v="small" color={c.blue}>{p.full_name}</Txt></Pressable>)}</HRow> : null}
       <HRow gap={8}>
         <TextInput value={value} onChangeText={setValue} placeholder={t('Write a comment')} placeholderTextColor={dark ? 'rgba(255,255,255,0.6)' : c.inkFaint} multiline maxLength={1000}
-          style={{ flex: 1, minHeight: 44, maxHeight: 110, borderRadius: 22, backgroundColor: dark ? 'rgba(255,255,255,0.12)' : c.cardAlt, paddingHorizontal: 14, paddingVertical: 10, color: dark ? '#fff' : c.ink, fontFamily: font.medium }} />
+          style={{ flex: 1, minHeight: 44, maxHeight: 110, borderRadius: 22, backgroundColor: dark ? 'rgba(255,255,255,0.12)' : c.cardAlt, paddingHorizontal: 14, paddingVertical: 10, color: dark ? '#fff' : c.ink, fontFamily: font.medium, ...dirStyle(value) }} />
         <Pressable disabled={!value.trim() || command.isPending} onPress={send} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.hero, alignItems: 'center', justifyContent: 'center', opacity: value.trim() ? 1 : 0.5 }}><Icon name="send" size={18} color="#fff" /></Pressable>
       </HRow>
     </View>

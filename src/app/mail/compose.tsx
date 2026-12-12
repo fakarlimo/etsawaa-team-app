@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { dirStyle } from '../../ui/textDir';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
@@ -272,7 +273,7 @@ export default function Compose() {
         {showCc ? recipients('cc', t('mail.cc')) : null}
         {showCc ? recipients('bcc', t('mail.bcc')) : null}
         <TextInput editable={!busy} value={subject} onChangeText={change(setSubject)} placeholder={t('mail.subject')} placeholderTextColor={c.inkFaint}
-          style={{ fontFamily: font.bold, fontSize: 16, color: c.ink, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: c.line, textAlign: 'auto' }} />
+          style={{ fontFamily: font.bold, fontSize: 16, color: c.ink, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: c.line, ...dirStyle(subject) }} />
         <Row gap={6} style={{ paddingVertical: 8 }}>
           <Button small kind="ghost" icon="paperclip" title={t('mail.attach')} onPress={() => void attach()} />
           <Button small kind="ghost" icon="link" title={t('mail.link')} onPress={() => insert('https://')} />
@@ -287,7 +288,7 @@ export default function Compose() {
         ))}
         <TextInput editable={!busy} value={body} onChangeText={change(setBody)} multiline placeholder={t('mail.bodyHint')} placeholderTextColor={c.inkFaint}
           onSelectionChange={(e) => { bodySel.current = e.nativeEvent.selection; }}
-          style={{ minHeight: 260, fontFamily: font.regular, fontSize: 16, lineHeight: 24, color: c.ink, textAlignVertical: 'top', textAlign: 'auto', paddingTop: 8 }} />
+          style={{ minHeight: 260, fontFamily: font.regular, fontSize: 16, lineHeight: 24, color: c.ink, textAlignVertical: 'top', ...dirStyle(body), paddingTop: 8 }} />
         {quote ? <View style={{ borderStartWidth: 3, borderStartColor: c.line, paddingStart: 10, gap: 4 }}><Txt v="xs" color={c.inkMuted}>{quote.head}</Txt><Txt v="xs" color={c.inkMuted} lines={8}>{quote.text}</Txt></View> : null}
         {error ? <Note icon="circle-alert" tone="red">{error}</Note> : null}
         {savedRevision === revision && (revision > 0 || p.draft) ? <Txt v="xs" color={c.inkFaint}>{t('mail.draftSaved')}</Txt> : null}

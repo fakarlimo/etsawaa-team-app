@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { dirStyle } from '../../ui/textDir';
 import { Pressable, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useQuery } from '@tanstack/react-query';
@@ -134,7 +135,7 @@ export function BusinessForm({ kind, visible, onClose, record, onSaved }: { kind
       {contacts.map((x, i) => (
         <HRow key={i} gap={8}>
           <TextInput value={x.label ?? ''} onChangeText={(s) => setContacts(contacts.map((y, j) => (j === i ? { ...y, label: s } : y)))} placeholder={t('Label')} placeholderTextColor={c.inkFaint}
-            style={{ flex: 1, height: 46, borderRadius: 12, borderWidth: 1.5, borderColor: c.line, backgroundColor: c.card, paddingHorizontal: 10, color: c.ink, fontFamily: font.medium }} />
+            style={{ flex: 1, height: 46, borderRadius: 12, borderWidth: 1.5, borderColor: c.line, backgroundColor: c.card, paddingHorizontal: 10, color: c.ink, fontFamily: font.medium, ...dirStyle(x.label) }} />
           <TextInput value={x.number ?? ''} onChangeText={(s) => setContacts(contacts.map((y, j) => (j === i ? { ...y, number: s } : y)))} placeholder={t('Phone')} keyboardType="phone-pad" placeholderTextColor={c.inkFaint}
             style={{ flex: 1.3, height: 46, borderRadius: 12, borderWidth: 1.5, borderColor: c.line, backgroundColor: c.card, paddingHorizontal: 10, color: c.ink, fontFamily: font.medium, textAlign: 'left' }} />
           <Pressable onPress={() => setContacts(contacts.filter((_, j) => j !== i))} hitSlop={8}><Icon name="trash" size={18} color={c.brand} /></Pressable>

@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import Animated, { FadeIn, FadeInDown, SlideInDown, ZoomIn } from 'react-native-reanimated';
 import { Pressable, ScrollView, View } from 'react-native';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -40,11 +41,13 @@ export default function Welcome() {
     <View style={{ flex: 1, backgroundColor: c.hero }}>
       <StatusBar style="light" />
       <View style={{ paddingTop: insets.top + 34, paddingBottom: 58, paddingHorizontal: 22, alignItems: 'center', gap: 10 }}>
-        <Image source={require('../../../assets/brand/etsawaa-logo.webp')} style={{ width: 170, height: 70 }} contentFit="contain" />
-        <Txt v="title" color="#fff" center style={{ fontSize: 26, lineHeight: 34 }}>{t('auth.welcome')}</Txt>
-        <Txt v="body" color="rgba(255,255,255,0.9)" center>{t('auth.welcomeSub')}</Txt>
+        <Animated.View entering={ZoomIn.springify().damping(14)}><Image source={require('../../../assets/brand/etsawaa-logo.webp')} style={{ width: 170, height: 70 }} contentFit="contain" /></Animated.View>
+        <Animated.View entering={FadeInDown.delay(120).duration(380)} style={{ alignItems: 'center', gap: 10 }}>
+          <Txt v="title" color="#fff" center style={{ fontSize: 26, lineHeight: 34 }}>{t('auth.welcome')}</Txt>
+          <Txt v="body" color="rgba(255,255,255,0.9)" center>{t('auth.welcomeSub')}</Txt>
+        </Animated.View>
       </View>
-      <ScrollView style={{ flex: 1, marginTop: -36, backgroundColor: c.surface, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet }}
+      <Animated.ScrollView entering={SlideInDown.springify().damping(20).stiffness(150)} style={{ flex: 1, marginTop: -36, backgroundColor: c.surface, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet }}
         contentContainerStyle={{ padding: 18, gap: 14, paddingBottom: insets.bottom + 20, flexGrow: 1 }}>
         <Row style={{ justifyContent: 'space-between' }}>
           <Txt v="bodyBold">{t('auth.steps')}</Txt>
@@ -57,7 +60,7 @@ export default function Welcome() {
           : <Note icon="info">{t('auth.startAny')}</Note>}
         <View style={{ flex: 1 }} />
         <Txt v="xs" color={c.inkFaint} center>{t('auth.version', { v: Constants.expoConfig?.version ?? '1.0.0' })}</Txt>
-      </ScrollView>
+      </Animated.ScrollView>
       <Popup visible={mfa} locked>
         <MfaFlow initialQuestion={s.aal2 && !!s.security?.has_factor && !s.security?.has_question} />
       </Popup>

@@ -209,7 +209,7 @@ export function BusinessDetail({ kind }: { kind: Kind }) {
       {myComments.map((m) => (
         <Card key={m.id}>
           <HRow style={{ justifyContent: 'space-between' }}><Txt v="small" style={{ fontFamily: font.bold }}>{nameOf(m.author_id) || t('Administrator')}</Txt><Txt v="xs" color={c.inkMuted}>{dateText(m.created_at, i18n.language, true)}</Txt></HRow>
-          <Txt v="body">{m.body}</Txt>
+          <Txt v="body" selectable>{m.body}</Txt>
         </Card>
       ))}
       {!myComments.length ? <Empty icon="message-square" title={t('No records yet')} /> : null}
@@ -277,7 +277,7 @@ export function BusinessDetail({ kind }: { kind: Kind }) {
         <Card key={x.id}>
           <HRow style={{ justifyContent: 'space-between' }}><Txt v="small" style={{ fontFamily: font.bold }}>{nameOf(x.actor_id) || t('Administrator')}</Txt><Txt v="xs" color={c.inkMuted}>{dateText(x.created_at, i18n.language, true)}</Txt></HRow>
           <HRow gap={6}>{x.from_status ? pill(x.from_status) : null}<Icon name="arrow-left" size={14} color={c.inkMuted} />{pill(x.to_status)}</HRow>
-          {comments.find((m) => m.id === x.comment_id)?.body ? <Txt v="small">{comments.find((m) => m.id === x.comment_id)?.body}</Txt> : null}
+          {comments.find((m) => m.id === x.comment_id)?.body ? <Txt v="small" selectable>{comments.find((m) => m.id === x.comment_id)?.body}</Txt> : null}
         </Card>
       ))}
       <Txt v="h3">{t('Activity log')}</Txt>
@@ -292,7 +292,7 @@ export function BusinessDetail({ kind }: { kind: Kind }) {
               <Txt v="xs" color={c.inkMuted}>{nameOf(e.actor_id) || t('Administrator')}</Txt>
               {e.kind === 'status' ? <HRow gap={6}>{d.from_status ? pill(d.from_status) : null}<Icon name="arrow-left" size={12} color={c.inkMuted} />{pill(d.to_status)}</HRow> : null}
               {e.kind === 'ownership' ? <Txt v="small">{nameOf(d.from_owner) || '—'} ← {nameOf(d.to_owner) || '—'}</Txt> : null}
-              {e.kind === 'comment' && d.body ? <Txt v="small">{d.body}</Txt> : null}
+              {e.kind === 'comment' && d.body ? <Txt v="small" selectable>{d.body}</Txt> : null}
               {e.kind === 'photo' ? <Txt v="small">{t('{{count}} photos', { count: Number(d.photos) || 0 })}{d.note ? ` · ${d.note}` : ''}</Txt> : null}
               {e.kind === 'edit' && fields.length ? <Txt v="small">{t('Changed')}: {fields.map((f) => t(label(f))).join('، ')}</Txt> : null}
             </View>
@@ -333,7 +333,7 @@ export function BusinessDetail({ kind }: { kind: Kind }) {
   return (
     <Screen title={r.name} sub={r.category ? t(r.category) : undefined} loading={query.isLoading}
       actions={editable ? <HeaderButton icon="pencil" label={t('Edit')} onPress={() => setSub('edit')} /> : undefined}
-      below={
+      hero={
         <View style={{ gap: 10 }}>
           <HRow gap={6} style={{ flexWrap: 'wrap' }}>
             {pill(r.status)}
@@ -413,7 +413,7 @@ function ThreadSheet({ title, businessId, type, anchorId, thread, messages, view
         return (
           <View key={m.id} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '85%', backgroundColor: mine ? c.brandSoft : c.cardAlt, borderRadius: 16, padding: 10, gap: 4 }}>
             <Txt v="xs" color={c.inkMuted}>{mine ? t('You') : people.find((p) => p.id === m.author_id)?.full_name || t('Unknown person')} · {dateText(m.created_at, i18n.language, true)}</Txt>
-            <Txt v="body">{m.body}</Txt>
+            <Txt v="body" selectable>{m.body}</Txt>
           </View>
         );
       }) : <Txt v="small" color={c.inkMuted}>{t('No discussion messages yet.')}</Txt>}

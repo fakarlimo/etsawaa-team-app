@@ -292,7 +292,7 @@ export function EmployeeDetailPage({ id }: { id: string }) {
   };
   return (
     <Screen title={p.full_name || t('Employee')} loading={profilesQ.isPending} onRefresh={() => void profilesQ.refetch()}
-      below={base ? <View style={{ gap: 8 }}>
+      hero={base ? <View style={{ gap: 8 }}>
         <HRow gap={12}>
           <PersonAvatar person={p} size={64} />
           <View style={{ flex: 1, gap: 2 }}>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { dirStyle } from '../../ui/textDir';
 import { AppState, FlatList, KeyboardAvoidingView, Linking, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -197,7 +198,7 @@ export function Conversation({ me, room, rooms, identity, storyReply, ring }: { 
         </Pressable>
         <Pressable hitSlop={8} onPress={() => { setFind(!find); setSearch(''); }}><Icon name="search" size={22} color="#fff" /></Pressable>
       </View>
-      {find ? <View style={{ padding: 10, backgroundColor: c.card }}><TextInput autoFocus value={search} onChangeText={setSearch} placeholder={t('Search messages')} placeholderTextColor={c.inkFaint} style={{ height: 42, borderRadius: 12, backgroundColor: c.cardAlt, paddingHorizontal: 12, color: c.ink, fontFamily: font.medium }} /></View> : null}
+      {find ? <View style={{ padding: 10, backgroundColor: c.card }}><TextInput autoFocus value={search} onChangeText={setSearch} placeholder={t('Search messages')} placeholderTextColor={c.inkFaint} style={{ height: 42, borderRadius: 12, backgroundColor: c.cardAlt, paddingHorizontal: 12, color: c.ink, fontFamily: font.medium, ...dirStyle(search) }} /></View> : null}
       {pinned ? (
         <Pressable onPress={() => { const i = data.findIndex((m) => m.row.id === pinned.row.id); if (i >= 0) list.current?.scrollToIndex({ index: i, viewPosition: 0.5 }); }} style={{ flexDirection: 'row', gap: 8, alignItems: 'center', padding: 10, backgroundColor: c.card, borderBottomWidth: 1, borderColor: c.line }}>
           <Icon name="pin" size={16} color={c.brand} /><Txt v="small" style={{ fontFamily: font.bold }}>{t('Pinned message')}</Txt><Txt v="small" lines={1} style={{ flex: 1 }}>{preview(pinned, t('Open media'))}</Txt>
@@ -314,11 +315,11 @@ function Bubble({ m, me, sender, group, roster, reactions, onMenu, onReply, onRe
             {payload.reply_preview || payload.story ? (
               <Pressable disabled={!message.reply_to} onPress={() => message.reply_to && onJump(message.reply_to)} style={{ borderStartWidth: 3, borderColor: own ? '#fff' : c.brand, backgroundColor: own ? 'rgba(255,255,255,0.15)' : c.cardAlt, borderRadius: 8, padding: 6 }}>
                 <Txt v="xs" color={own ? '#fff' : c.brand} style={{ fontFamily: font.bold }}>{t(payload.story ? 'Story reply' : 'Reply')}</Txt>
-                <Txt v="xs" color={fg} lines={2}>{payload.reply_preview}</Txt>
+                <Txt v="xs" color={fg} lines={2} style={dirStyle(payload.reply_preview)}>{payload.reply_preview}</Txt>
               </Pressable>
             ) : null}
             {payload.media ? <MessageMedia media={payload.media} voice={message.kind === 'voice'} own={own} /> : null}
-            {payload.text ? <Text selectable style={{ fontFamily: font.medium, fontSize: 15, lineHeight: 22, color: fg, writingDirection: 'auto' }}>
+            {payload.text ? <Text selectable style={{ fontFamily: font.medium, fontSize: 15, lineHeight: 22, color: fg, ...dirStyle(payload.text) }}>
               {parts.map((p, i) => (/^https?:\/\//i.test(p) ? <Text key={i} style={{ textDecorationLine: 'underline', color: own ? '#fff' : c.blue }} onPress={() => void Linking.openURL(p)}>{p}</Text> : p))}
             </Text> : null}
           </>}
@@ -414,7 +415,7 @@ function Composer({ text, setText, input, onSend, onAttach, canAttach, onVoice, 
     <HRow gap={6} style={{ alignItems: 'flex-end' }}>
       <Pressable disabled={!canAttach} onPress={onAttach} style={{ padding: 10, opacity: canAttach ? 1 : 0.4 }}><Icon name="paperclip" size={22} color={c.inkMuted} /></Pressable>
       <TextInput ref={input} value={text} onChangeText={setText} placeholder={t('Type a message')} placeholderTextColor={c.inkFaint} multiline maxLength={4000}
-        style={{ flex: 1, minHeight: 44, maxHeight: 130, borderRadius: 22, backgroundColor: c.cardAlt, paddingHorizontal: 14, paddingTop: 11, paddingBottom: 11, color: c.ink, fontFamily: font.medium, fontSize: 15, textAlign: 'auto' }} />
+        style={{ flex: 1, minHeight: 44, maxHeight: 130, borderRadius: 22, backgroundColor: c.cardAlt, paddingHorizontal: 14, paddingTop: 11, paddingBottom: 11, color: c.ink, fontFamily: font.medium, fontSize: 15, ...dirStyle(text) }} />
       {text.trim() ? (
         <Pressable onPress={onSend} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: c.hero, alignItems: 'center', justifyContent: 'center' }}><Icon name="send" size={20} color="#fff" /></Pressable>
       ) : (

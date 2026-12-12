@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { dirStyle } from './textDir';
 import { Pressable, ScrollView, Switch, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { font, radius, STATUS, type StatusKey } from '../theme/tokens';
@@ -14,7 +15,7 @@ export function SearchField({ value, onChange, placeholder, trailing }: { value:
       <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, height: 54, borderRadius: 18, paddingHorizontal: 16, backgroundColor: loading ? c.skeletonSoft : c.card, borderWidth: 1.5, borderColor: loading ? 'transparent' : c.line }}>
         <Icon name="search" size={20} color={c.brand} />
         <TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={c.inkFaint} returnKeyType="search"
-          style={{ flex: 1, fontFamily: font.medium, fontSize: 16, color: c.ink, textAlign: 'right', writingDirection: 'auto' }} />
+          style={{ flex: 1, fontFamily: font.medium, fontSize: 16, color: c.ink, ...dirStyle(value) }} />
         {value ? <Pressable accessibilityLabel="clear" onPress={() => onChange('')} hitSlop={8}><Icon name="x" size={18} color={c.inkFaint} /></Pressable> : null}
       </View>
       {trailing}
@@ -46,7 +47,7 @@ export function Field({ label, required, help, error, icon, multiline, ...input 
         {icon ? <Icon name={icon} size={18} color={c.inkMuted} /> : null}
         <TextInput {...input} multiline={multiline} placeholderTextColor={c.inkFaint}
           onFocus={(e) => { setFocus(true); input.onFocus?.(e); }} onBlur={(e) => { setFocus(false); input.onBlur?.(e); }}
-          style={{ flex: 1, minHeight: multiline ? 92 : 46, fontFamily: font.medium, fontSize: 16, color: c.ink, textAlignVertical: multiline ? 'top' : 'center', paddingVertical: multiline ? 10 : 0, textAlign: 'right', writingDirection: 'auto' }} />
+          style={{ flex: 1, minHeight: multiline ? 92 : 46, fontFamily: font.medium, fontSize: 16, color: c.ink, textAlignVertical: multiline ? 'top' : 'center', paddingVertical: multiline ? 10 : 0, ...dirStyle(typeof input.value === 'string' ? input.value : '') }} />
       </View>
       {error ? <Txt v="xs" color={c.brand}>{error}</Txt> : help ? <Txt v="xs" color={c.inkMuted}>{help}</Txt> : null}
     </View>
@@ -177,7 +178,7 @@ export function KV({ rows }: { rows: [string, ReactNode][] }) {
       {rows.map(([k, v], i) => (
         <Row key={k} style={{ justifyContent: 'space-between', paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: c.line }}>
           <Txt v="small" color={c.inkMuted}>{k}</Txt>
-          {typeof v === 'string' ? <Txt v="small" style={{ fontFamily: font.bold, flexShrink: 1, textAlign: 'left' }}>{v}</Txt> : v}
+          {typeof v === 'string' ? <Txt v="small" selectable style={{ fontFamily: font.bold, flexShrink: 1, textAlign: 'left' }}>{v}</Txt> : v}
         </Row>
       ))}
     </View>

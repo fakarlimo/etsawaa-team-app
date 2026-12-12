@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { dirStyle } from '../../ui/textDir';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -204,7 +205,7 @@ function StoryViewer({ me, list, initial, onClose }: { me: string; list: Story[]
           </> : (
             <HRow gap={8}>
               <TextInput value={reply} onChangeText={setReply} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)} placeholder={t('Reply to story')} placeholderTextColor="rgba(255,255,255,0.6)" maxLength={4000}
-                style={{ flex: 1, height: 46, borderRadius: 23, borderWidth: 1, borderColor: 'rgba(255,255,255,0.5)', paddingHorizontal: 16, color: '#fff', fontFamily: font.medium }} />
+                style={{ flex: 1, height: 46, borderRadius: 23, borderWidth: 1, borderColor: 'rgba(255,255,255,0.5)', paddingHorizontal: 16, color: '#fff', fontFamily: font.medium, ...dirStyle(reply) }} />
               <Pressable disabled={!reply.trim() || busy} onPress={() => void send()} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: '#D3121B', alignItems: 'center', justifyContent: 'center', opacity: reply.trim() ? 1 : 0.5 }}><Icon name="send" size={20} color="#fff" /></Pressable>
             </HRow>
           )}

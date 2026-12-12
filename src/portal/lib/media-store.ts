@@ -13,15 +13,24 @@ const HUG_URL = process.env.EXPO_PUBLIC_HUG_URL ?? "https://hug-api.etsawaa.com"
 const HUG_KEY = process.env.EXPO_PUBLIC_HUG_KEY ?? "";
 
 export function useProfilePhoto(path?: string | null) {
+  // The avatars bucket only allows an authenticated download (storage rule
+  // object.get_authenticated); signed links are refused. Download once and keep
+  // the picture as a data URL in the query cache.
   const query = useQuery({
-    queryKey: ["staff-avatar", path], enabled: !!path && !path.startsWith("http"), staleTime: 50 * 60_000, retry: false,
+    queryKey: ["staff-avatar", path], enabled: !!path && !path.startsWith("http") && !path.startsWith("data:"),
+    staleTime: 30 * 60_000, gcTime: 60 * 60_000, retry: 1,
     queryFn: async () => {
-      const { data, error } = await supabase.storage.from("avatars").createSignedUrl(path!, 3600);
-      if (error) return "";
-      return data.signedUrl;
+      const { data, error } = await supabase.storage.from("avatars").download(path!);
+      if (error || !data) return "";
+      return await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(typeof reader.result === "string" ? reader.result : "");
+        reader.onerror = () => resolve("");
+        reader.readAsDataURL(data);
+      });
     },
   });
-  if (path?.startsWith("http")) return path;
+  if (path?.startsWith("http") || path?.startsWith("data:")) return path;
   return query.data || "";
 }
 

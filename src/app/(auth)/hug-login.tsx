@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import Animated, { FadeIn, FadeInDown, SlideInDown, ZoomIn } from 'react-native-reanimated';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -64,13 +65,13 @@ export default function HugLogin() {
       <StatusBar style="light" />
       <View style={{ paddingTop: insets.top + 10, paddingHorizontal: 18, paddingBottom: 60, gap: 8 }}>
         {router.canGoBack() ? <HeaderButton icon={I18nManager.isRTL ? 'arrow-right' : 'arrow-left'} label={t('Back')} onPress={() => router.back()} /> : <View style={{ height: 42 }} />}
-        <View style={{ alignItems: 'center', gap: 4 }}>
-          <Image source={require('../../../assets/brand/hug-logo.webp')} style={{ height: 96, width: 130 }} contentFit="contain" />
+        <Animated.View entering={FadeIn.duration(320)} style={{ alignItems: 'center', gap: 4 }}>
+          <Animated.View entering={ZoomIn.springify().damping(14)}><Image source={require('../../../assets/brand/hug-logo.webp')} style={{ height: 96, width: 130 }} contentFit="contain" /></Animated.View>
           <Txt v="title" color="#fff" style={{ fontSize: 24, lineHeight: 32 }}>{t('Employee portal')}</Txt>
           <Txt v="body" color="rgba(255,255,255,0.9)">{s.mailIn ? t('auth.hugLast') : t('auth.hugSub')}</Txt>
-        </View>
+        </Animated.View>
       </View>
-      <ScrollView style={{ flex: 1, marginTop: -36, backgroundColor: c.surface, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet }}
+      <Animated.ScrollView entering={SlideInDown.springify().damping(20).stiffness(150)} style={{ flex: 1, marginTop: -36, backgroundColor: c.surface, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet }}
         contentContainerStyle={{ padding: 18, gap: 14, paddingBottom: insets.bottom + 24 }} keyboardShouldPersistTaps="handled">
         {s.mailIn ? <Note icon="circle-check" tone="ok">{t('auth.mailDoneNote')}</Note> : null}
         <View style={{ gap: 6 }}>
@@ -89,7 +90,7 @@ export default function HugLogin() {
         {error ? <Note icon="circle-alert" tone="red">{error}</Note> : null}
         <Button title={t(busy ? 'auth.signingIn' : 'Sign in')} disabled={busy || !email.trim() || !pw} onPress={() => void submit()} />
         <Txt v="xs" color={c.inkFaint} center>{t('auth.adminMfaNote')}</Txt>
-      </ScrollView>
+      </Animated.ScrollView>
       <Sheet visible={forgot} onClose={() => setForgot(false)} title={t('Forgot password?')}
         footer={<Button title={t('Send reset link')} style={{ flex: 1 }} onPress={() => void sendReset()} />}>
         <Txt v="small" color={c.inkMuted}>{t('auth.resetHelp')}</Txt>

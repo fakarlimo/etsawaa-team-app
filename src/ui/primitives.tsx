@@ -8,8 +8,8 @@ import { useSkeleton } from './Skeleton';
 
 /* ---------- text ---------- */
 type Variant = keyof typeof T;
-export function Txt({ v = 'body', color, style, children, lines, center }: {
-  v?: Variant; color?: string; style?: StyleProp<TextStyle>; children: ReactNode; lines?: number; center?: boolean;
+export function Txt({ v = 'body', color, style, children, lines, center, selectable }: {
+  v?: Variant; color?: string; style?: StyleProp<TextStyle>; children: ReactNode; lines?: number; center?: boolean; selectable?: boolean;
 }) {
   const { c, fontFallback } = useTheme();
   const { loading, pulse } = useSkeleton();
@@ -21,7 +21,7 @@ export function Txt({ v = 'body', color, style, children, lines, center }: {
       </Animated.Text>
     );
   }
-  return <Text numberOfLines={lines} style={[base, style, fontFallback && { fontFamily: undefined }]}>{children}</Text>;
+  return <Text selectable={selectable} numberOfLines={lines} style={[base, style, fontFallback && { fontFamily: undefined }]}>{children}</Text>;
 }
 
 /** A block that turns grey while the screen loads (for pictures, bars, rings). */

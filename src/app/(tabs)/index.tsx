@@ -56,7 +56,6 @@ export default function Home() {
   const cardW = width - 32;
 
   const top = (
-    <View>
       <Row gap={8} style={{ minHeight: 48 }}>
         <HeaderButton icon="menu" label={t('common.menu')} onPress={() => go('/menu')} />
         <Image source={require('../../../assets/brand/hug-logo.webp')} style={{ height: 40, width: 52 }} contentFit="contain" />
@@ -65,7 +64,10 @@ export default function Home() {
         <HeaderButton icon={dark ? 'sun' : 'moon'} label={t('common.theme')} onPress={() => setTheme(dark ? 'light' : 'dark')} />
         <HeaderButton icon="bell" label={t('common.notifications')} dot={h.unread > 0} onPress={() => go('/notifications')} />
       </Row>
-      <View style={{ marginTop: 10 }}><StoriesStrip onHero /></View>
+  );
+  const hero = (
+    <View>
+      <View><StoriesStrip onHero /></View>
       <Row style={{ marginTop: 12, justifyContent: 'space-between' }}>
         <View style={{ flex: 1 }}>
           <Txt v="title" color="#fff" style={{ fontSize: 24, lineHeight: 32 }}>{t(hour < 12 ? 'home.morning' : 'home.evening', { name: first })}</Txt>
@@ -92,7 +94,7 @@ export default function Home() {
   );
 
   return (
-    <Screen top={top} tabbed loading={h.loading} onRefresh={() => void h.refetch()} refreshing={h.refreshing}>
+    <Screen top={top} hero={hero} tabbed loading={h.loading} onRefresh={() => void h.refetch()} refreshing={h.refreshing}>
       {h.nextMeeting ? (
         <Card onPress={() => go(`/meetings/${h.nextMeeting!.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <IconBox name="video" tone="blue" />

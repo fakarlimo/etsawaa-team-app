@@ -1,4 +1,5 @@
 import { useJoin } from './useJoin';
+import { dirStyle } from '../../ui/textDir';
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, PermissionsAndroid, Platform, Pressable, TextInput, View, useWindowDimensions } from 'react-native';
 import { router, type Href } from 'expo-router';
@@ -271,10 +272,10 @@ function LiveRoomView({ meeting, access, startMic, startCamera, onLeave, onRejoi
       </HRow>
       <Sheet visible={chatOpen} onClose={() => { setChatOpen(false); setSeen(messages.length); }} title={t('Chat')}>
         {!messages.length ? <Txt v="small">{t('No messages yet.')}</Txt> : messages.map((m, i) => (
-          <View key={`${m.at}-${i}`} style={{ gap: 2 }}><Txt v="small" style={{ fontFamily: font.bold }}>{m.name || t('Guest')}</Txt><Txt v="body">{m.body}</Txt></View>
+          <View key={`${m.at}-${i}`} style={{ gap: 2 }}><Txt v="small" style={{ fontFamily: font.bold }}>{m.name || t('Guest')}</Txt><Txt v="body" selectable>{m.body}</Txt></View>
         ))}
         <HRow gap={8}>
-          <TextInput value={chatText} onChangeText={setChatText} maxLength={1000} placeholder={t('Write a message')} style={{ flex: 1, minHeight: 44, borderRadius: 22, paddingHorizontal: 14, backgroundColor: c.cardAlt, color: c.ink, fontFamily: font.medium }} placeholderTextColor={c.inkFaint} />
+          <TextInput value={chatText} onChangeText={setChatText} maxLength={1000} placeholder={t('Write a message')} style={{ flex: 1, minHeight: 44, borderRadius: 22, paddingHorizontal: 14, backgroundColor: c.cardAlt, color: c.ink, fontFamily: font.medium, ...dirStyle(chatText) }} placeholderTextColor={c.inkFaint} />
           <Button title={t('Send')} disabled={!chatText.trim()} onPress={() => void sendChat()} />
         </HRow>
       </Sheet>

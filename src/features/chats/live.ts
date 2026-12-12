@@ -4,6 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { rpc, supabase } from '../../portal/lib/api';
+import { useSession } from '../../state/session';
 import { chatIdentity, chatSaveIdentity, onChatChange, type ChatKey, type ChatSummary, type ChatUnread } from './api';
 import { createChatIdentity, decodeBytes, encodeBytes, unlockChatIdentity, type ChatKeyBackup, type ChatPrivateKey } from './crypto';
 
@@ -24,35 +25,53 @@ const saveDeviceKey = (user: string, fp: string, key: ChatPrivateKey) =>
  * secret for each user that seals the key backup, so chats open with no extra password.
  * The first time on a phone, opening the backup takes a few seconds (600 000 rounds).
  */
+/*
+ * One unlock per account and key, shared by every screen (chat list, stories, the open chat).
+ * Leaving a chat while the first unlock runs no longer throws the work away: the next screen
+ * picks up the same promise, and later opens get the key at once.
+ */
+const unlocked = new Map<string, Promise<ChatPrivateKey | null>>();
+export const forgetChatKeys = () => unlocked.clear();
+// Drop unlocked keys from memory when the signed-in account changes or signs out.
+useSession.subscribe((next, prev) => { if (next.profile?.id !== prev.profile?.id) forgetChatKeys(); });
+function openIdentity(user: string, backup: ChatKey | null, onCreated: (saved: ChatKey) => void) {
+  const id = `${user}:${backup ? fingerprint(backup) : 'none'}`;
+  let job = unlocked.get(id);
+  if (!job) {
+    job = (async () => {
+      const found = backup ? await deviceKey(user, fingerprint(backup)).catch(() => undefined) : undefined;
+      if (found) return found;
+      const secret = await rpc<string>('chat_key_secret', {});
+      if (backup) {
+        // A failed unlock must never authorize replacement of an existing identity.
+        const recovered = await unlockChatIdentity(secret, backup);
+        const persist = () => saveDeviceKey(user, fingerprint(backup), recovered);
+        await persist().catch(persist).catch(() => undefined);
+        return recovered;
+      }
+      const made = await createChatIdentity(secret);
+      const saved = await chatSaveIdentity(made.backup, null, false);
+      await saveDeviceKey(user, fingerprint(saved), made.privateKey);
+      onCreated(saved);
+      return null;
+    })();
+    unlocked.set(id, job);
+    job.catch(() => unlocked.delete(id));
+  }
+  return job;
+}
+
 export function useChatIdentity(user: string) {
   const cache = useQueryClient();
-  const key = useQuery({ queryKey: ['hug-chat', user, 'keys'], enabled: !!user, queryFn: () => chatIdentity(user) });
+  const key = useQuery({ queryKey: ['hug-chat', user, 'keys'], enabled: !!user, queryFn: () => chatIdentity(user), staleTime: 5 * 60_000 });
   const [device, setDevice] = useState<{ label: string; key: ChatPrivateKey | null; error?: boolean }>();
   const label = key.isSuccess ? `${user}:${key.data ? fingerprint(key.data) : 'none'}` : '';
   useEffect(() => {
     if (!label) return;
     let alive = true;
-    void (async () => {
-      const backup = key.data as ChatKey | null;
-      let found = backup ? await deviceKey(user, fingerprint(backup)).catch(() => undefined) : undefined;
-      if (!found) {
-        const secret = await rpc<string>('chat_key_secret', {});
-        if (backup) {
-          // A failed unlock must never authorize replacement of an existing identity.
-          found = await unlockChatIdentity(secret, backup);
-          const recovered = found;
-          const persist = () => saveDeviceKey(user, fingerprint(backup), recovered);
-          await persist().catch(persist).catch(() => undefined);
-        } else {
-          const made = await createChatIdentity(secret);
-          const saved = await chatSaveIdentity(made.backup, null, false);
-          await saveDeviceKey(user, fingerprint(saved), made.privateKey);
-          cache.setQueryData(['hug-chat', user, 'keys'], saved);
-          return;
-        }
-      }
-      if (alive) setDevice({ label, key: found });
-    })().catch(() => { if (alive) setDevice({ label, key: null, error: true }); });
+    openIdentity(user, key.data as ChatKey | null, (saved) => cache.setQueryData(['hug-chat', user, 'keys'], saved))
+      .then((found) => { if (alive && found) setDevice({ label, key: found }); })
+      .catch(() => { if (alive) setDevice({ label, key: null, error: true }); });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [label, user]);

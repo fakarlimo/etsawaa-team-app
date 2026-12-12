@@ -110,7 +110,7 @@ export function MeetingPage({ id }: { id: string }) {
       {!chat.length ? <Txt v="small" color={c.inkMuted}>{t('No messages in this meeting.')}</Txt> : [...chat].sort((a, b) => a.created_at.localeCompare(b.created_at)).map((r) => (
         <View key={r.id} style={{ gap: 2 }}>
           <HRow style={{ justifyContent: 'space-between' }}><Txt v="small" style={{ fontFamily: font.bold }}>{nameOf(r.profile_id, r.guest_label)}{r.part_no !== lastPart ? ` · ${t('Part')} ${r.part_no}` : ''}</Txt><Txt v="xs" color={c.inkMuted}>{timeText(r.created_at, i18n.language)}</Txt></HRow>
-          <Txt v="body">{r.body}</Txt>
+          <Txt v="body" selectable>{r.body}</Txt>
         </View>
       ))}
     </Card>
@@ -118,7 +118,7 @@ export function MeetingPage({ id }: { id: string }) {
   return (
     <Screen title={m.title ?? t('Meeting')} sub={meeting ? `${dateText(m.starts_at, i18n.language, true)} · ${t('{{count}} minutes', { count: m.duration_minutes })}${shop ? ` · ${shop.name}` : ''}` : undefined}
       loading={meetings.isPending} onRefresh={() => { void meetings.refetch(); void media.refetch(); void comments.refetch(); }}
-      below={meeting ? <View style={{ gap: 10 }}>
+      hero={meeting ? <View style={{ gap: 10 }}>
         <HRow gap={6}>
           <Tag tone={m.kind === 'merchant' ? 'warn' : 'blue'} text={t(m.kind === 'merchant' ? 'With a merchant' : 'With employees')} />
           {m.status === 'cancelled' ? <Tag tone="gray" text={t('Cancelled')} /> : null}
@@ -163,7 +163,7 @@ function Notes({ meetingId, note, canEdit }: { meetingId: string; note?: Row; ca
   );
   return (
     <Card>
-      {note?.body ? <Txt v="body">{note.body}</Txt> : <Txt v="small" color={c.inkMuted}>{t('No notes yet.')}</Txt>}
+      {note?.body ? <Txt v="body" selectable>{note.body}</Txt> : <Txt v="small" color={c.inkMuted}>{t('No notes yet.')}</Txt>}
       {note && canEdit ? <Txt v="xs" color={c.inkMuted}>{t('Last updated {{when}}', { when: dateText(note.updated_at, i18n.language, true) })}</Txt> : null}
       {canEdit ? <Button kind="soft" icon="pencil" title={t(note?.body ? 'Edit notes' : 'Write notes')} onPress={() => setEditing(true)} /> : null}
     </Card>
@@ -271,7 +271,7 @@ function MeetingComments({ meetingId, comments, admin, people, onChanged }: { me
     <HRow key={x.id} gap={8} style={{ alignItems: 'flex-start', marginStart: reply ? 40 : 0 }}>
       <Pressable onPress={() => router.push(`/people/${x.author_id}` as Href)}><PersonAvatar person={person(x.author_id) ?? { full_name: '—' }} size={reply ? 28 : 34} /></Pressable>
       <View style={{ flex: 1, gap: 2 }}>
-        <View style={{ backgroundColor: c.cardAlt, borderRadius: 14, padding: 10 }}><Txt v="small" style={{ fontFamily: font.bold }}>{person(x.author_id)?.full_name || '—'}</Txt><Txt v="body">{x.body}</Txt></View>
+        <View style={{ backgroundColor: c.cardAlt, borderRadius: 14, padding: 10 }}><Txt v="small" style={{ fontFamily: font.bold }}>{person(x.author_id)?.full_name || '—'}</Txt><Txt v="body" selectable>{x.body}</Txt></View>
         <HRow gap={12}>
           <Txt v="xs" color={c.inkMuted}>{dateText(x.created_at, i18n.language, true)}</Txt>
           {!reply ? <Pressable onPress={() => { setReplyTo(x); setBody(''); }}><Txt v="xs" color={c.blue}>{t('Reply')}</Txt></Pressable> : null}

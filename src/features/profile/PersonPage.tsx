@@ -187,7 +187,7 @@ function PersonContent({ person, loading, refetch, tabbed, initialTab }: { perso
   );
 
   return (
-    <Screen title={own ? t('My profile') : t('Profile')} back={!tabbed} tabbed={tabbed} loading={loading} top={undefined} below={hero}
+    <Screen title={own ? t('My profile') : t('Profile')} back={!tabbed} tabbed={tabbed} loading={loading} hero={hero}
       actions={own ? <HeaderButton icon="settings" label={t('nav.settings')} onPress={() => router.push('/app-settings' as Href)} /> : undefined}
       onRefresh={() => { void refetch(); void events.refetch(); void photos.refetch(); }}>
       {id ? <SwipeTabs key={tabs.map((x) => x.id).join()} items={items} initial={initial} /> : <View style={{ height: 300 }} />}

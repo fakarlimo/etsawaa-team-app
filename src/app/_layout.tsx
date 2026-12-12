@@ -37,10 +37,10 @@ function Shell() {
   return (
     <>
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.surface }, animation: 'default', gestureEnabled: true, fullScreenGestureEnabled: false }}>
-        <Stack.Screen name="index" />
-        <Stack.Screen name="(auth)" />
+        <Stack.Screen name="index" options={{ animation: 'none' }} />
+        <Stack.Screen name="(auth)" options={{ animation: 'fade', animationDuration: 300 }} />
         <Stack.Protected guard={allowed}>
-          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="(tabs)" options={{ animation: 'fade', animationDuration: 350 }} />
           <Stack.Screen name="announcements/[id]" />
           <Stack.Screen name="app-settings" />
           <Stack.Screen name="approvals" />

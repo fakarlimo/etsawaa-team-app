@@ -9,6 +9,7 @@ export default {
   'Password': ['Password', 'كلمة المرور'],
   'Search': ['Search', 'بحث'],
   'language': ['Language', 'اللغة'],
+  'pasteCode': ['Paste code', 'لصق الرمز'],
   'Copied': ['Copied', 'تم النسخ'],
   'Done': ['Done', 'تم'],
 } as Record<string, [string, string]>;

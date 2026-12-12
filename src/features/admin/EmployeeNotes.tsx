@@ -113,7 +113,7 @@ export function EmployeeNotes({ employeeId, userId }: { employeeId: string; user
             <View style={{ flex: 1 }}><Txt v="bodyBold">{people.find((p) => p.id === n.author_id)?.full_name || t('Administrator')}</Txt><Txt v="xs" color={c.inkMuted}>{dateText(n.created_at, i18n.language, true)}</Txt></View>
             <Pressable hitSlop={8} onPress={() => setDel(n)}><Icon name="trash-2" size={17} color={c.brand} /></Pressable>
           </HRow>
-          {n.body ? <Txt v="body">{n.body}</Txt> : null}
+          {n.body ? <Txt v="body" selectable>{n.body}</Txt> : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
             {(n.files as Row[]).filter((f) => f.kind === 'photo').map((f) => <Pressable key={f.id} onPress={() => setViewer(f.url)}><Image source={{ uri: f.url }} style={{ width: 90, height: 90, borderRadius: 12 }} contentFit="cover" /></Pressable>)}
           </View>

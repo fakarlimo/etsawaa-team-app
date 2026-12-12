@@ -1,12 +1,14 @@
 import { Redirect, Tabs } from 'expo-router';
 import { hugDone, useSession } from '../../state/session';
 import { BottomBar } from '../../ui/BottomBar';
-import { useChatUnread } from '../../features/chats/live';
+import { useChatIdentity, useChatUnread } from '../../features/chats/live';
 import { useMailboxes } from '../../features/mail/data';
 
 export default function TabsLayout() {
   const s = useSession();
   const chatUnread = useChatUnread(s.profile?.id ?? '');
+  // Prepare the chat key in the background so the first chat opens without waiting.
+  useChatIdentity(s.profile?.id ?? '');
   const boxes = useMailboxes();
   const inbox = boxes.data?.find((b) => b.role === 'inbox')?.unreadEmails ?? 0;
   if (!s.mailIn || !hugDone(s)) return <Redirect href="/welcome" />;

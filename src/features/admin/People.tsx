@@ -307,7 +307,7 @@ export function EmployeeDetailPage({ id }: { id: string }) {
           <TrainingBadge employeeId={p.id} />
         </HRow>
         {p.joined_on ? <View style={{ backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 12, padding: 8 }}><StartDate person={p} attendance={attendance} editable={profile?.role === 'administrator'} /></View> : null}
-        {canSetPassword ? <HRow><Button small kind="soft" title={t('Edit personal details')} style={{ flex: 1 }} onPress={() => setAccountOpen(true)} /><Button small kind="soft" title={t('Change password')} style={{ flex: 1 }} onPress={() => setPasswordOpen(true)} /></HRow> : null}
+        {canSetPassword ? <HRow><Button small kind="hero" title={t('Edit personal details')} style={{ flex: 1 }} onPress={() => setAccountOpen(true)} /><Button small kind="hero" title={t('Change password')} style={{ flex: 1 }} onPress={() => setPasswordOpen(true)} /></HRow> : null}
       </View> : undefined}>
       {base ? <SwipeTabs key={tabs.join()} items={tabs.map((x) => ({ key: x, label: t(x), render: () => render(x) }))} /> : <View style={{ height: 300 }} />}
       <FormSheet visible={accountOpen} onClose={() => setAccountOpen(false)} title="Edit personal details" initial={{ full_name: p.full_name, email: p.email, birth_date: p.birth_date || '', phone: p.phone || '' }}

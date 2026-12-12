@@ -340,15 +340,15 @@ export function BusinessDetail({ kind }: { kind: Kind }) {
             {r.archived ? <Tag icon="archive" text={t('Archived')} /> : null}
             {admin && kind === 'merchant' && (r.hidden || r.visible_to) ? <Tag icon={r.hidden ? 'eye-off' : 'eye'} text={r.hidden ? t('Hidden from employees') : t('Shown to {{name}}', { name: nameOf(r.visible_to) || t('Unknown person') })} tone="warn" /> : null}
           </HRow>
-          <Txt v="xs" color={c.inkMuted}>{t('Added {{date}}', { date: dateText(r.added_on, i18n.language) })} · {t('Last activity')}: {lastContact ? dateText(lastContact, i18n.language, true) : t('No activity yet')}</Txt>
+          <Txt v="xs" color="rgba(255,255,255,0.85)">{t('Added {{date}}', { date: dateText(r.added_on, i18n.language) })} · {t('Last activity')}: {lastContact ? dateText(lastContact, i18n.language, true) : t('No activity yet')}</Txt>
           <HRow gap={8} style={{ flexWrap: 'wrap' }}>
             {first ? <Button small kind="ok" icon="phone" title={t('Call')} onPress={() => void Linking.openURL(`tel:${first}`)} /> : null}
-            {first ? <Button small kind="soft" icon="message-circle" title={t('WhatsApp')} onPress={() => void Linking.openURL(`https://wa.me/${normalizePhone(first)}`)} /> : null}
-            {editable ? <Button small kind="soft" icon="message-square" title={t('Add comment')} onPress={() => setSub('comment')} /> : null}
-            {admin ? <Button small kind="soft" icon="arrow-left-right" title={t('Move to employee')} onPress={() => setSub('transfer')} /> : null}
-            {admin && kind === 'merchant' ? <Button small kind="soft" icon="eye" title={t('Choose who sees this merchant')} onPress={() => setSub('visibility')} /> : null}
-            {admin ? <Button small kind="ghost" icon="archive" title={t(r.archived ? 'Restore' : 'Archive')} onPress={() => setSub('archive')} /> : null}
-            {kind === 'merchant' && profile?.role === 'administrator' ? <Button small kind="ghost" icon="trash" title={t('Delete permanently')} onPress={() => setSub('delete')} /> : null}
+            {first ? <Button small kind="hero" icon="message-circle" title={t('WhatsApp')} onPress={() => void Linking.openURL(`https://wa.me/${normalizePhone(first)}`)} /> : null}
+            {editable ? <Button small kind="hero" icon="message-square" title={t('Add comment')} onPress={() => setSub('comment')} /> : null}
+            {admin ? <Button small kind="hero" icon="arrow-left-right" title={t('Move to employee')} onPress={() => setSub('transfer')} /> : null}
+            {admin && kind === 'merchant' ? <Button small kind="hero" icon="eye" title={t('Choose who sees this merchant')} onPress={() => setSub('visibility')} /> : null}
+            {admin ? <Button small kind="hero" icon="archive" title={t(r.archived ? 'Restore' : 'Archive')} onPress={() => setSub('archive')} /> : null}
+            {kind === 'merchant' && profile?.role === 'administrator' ? <Button small kind="hero" icon="trash" title={t('Delete permanently')} onPress={() => setSub('delete')} /> : null}
           </HRow>
         </View>
       }>

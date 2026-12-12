@@ -1,6 +1,7 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { I18nManager, Pressable, ScrollView, Text, View } from 'react-native';
-import PagerView from 'react-native-pager-view';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, { SlideInLeft, SlideInRight } from 'react-native-reanimated';
 import { useTheme } from '../theme/ThemeProvider';
 import { font } from '../theme/tokens';
 import { useSkeleton } from './Skeleton';
@@ -8,17 +9,31 @@ import { useSkeleton } from './Skeleton';
 export type TabItem = { key: string; label: string; count?: number; render: () => ReactNode };
 
 /**
- * Tabs that switch by tapping or by swiping anywhere in the content.
- * The pager takes the height of the active page, so the page scrolls as one
- * (no scrolling trapped inside a tab).
+ * Tabs that switch by tapping or by swiping sideways on the content; the new tab slides in
+ * from the side it comes from. Only the active tab is drawn, in the normal page flow, so the
+ * page scrolls as one. (The native pager used before showed an empty area on iPhone when a
+ * page opened on a later tab or when the tab height changed.)
  */
 export function SwipeTabs({ items, initial = 0, onChange }: { items: TabItem[]; initial?: number; onChange?: (i: number) => void }) {
   const { c } = useTheme();
   const { loading } = useSkeleton();
-  const [active, setActive] = useState(initial);
-  const [heights, setHeights] = useState<Record<number, number>>({});
-  const pager = useRef<PagerView>(null);
-  const go = (i: number) => { setActive(i); pager.current?.setPage(i); onChange?.(i); };
+  const [active, setActive] = useState(Math.min(Math.max(0, initial), Math.max(0, items.length - 1)));
+  const [from, setFrom] = useState<'next' | 'prev' | null>(null);
+  const go = (i: number) => {
+    if (i < 0 || i >= items.length || i === active) return;
+    setFrom(i > active ? 'next' : 'prev'); setActive(i); onChange?.(i);
+  };
+  // Swipe toward the reading start goes to the next tab (left in English, right in Arabic).
+  const swipe = Gesture.Pan().runOnJS(true).activeOffsetX([-25, 25]).failOffsetY([-14, 14])
+    .onEnd((e) => {
+      if (Math.abs(e.translationX) < 60) return;
+      const forward = I18nManager.isRTL ? e.translationX > 0 : e.translationX < 0;
+      go(active + (forward ? 1 : -1));
+    });
+  // A next tab enters from the reading end side (right in English, left in Arabic).
+  const enterFromRight = (from === 'next') !== I18nManager.isRTL;
+  const entering = from ? (enterFromRight ? SlideInRight : SlideInLeft).duration(220) : undefined;
+  const page = items[active];
   return (
     <View style={{ gap: 14 }}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false}
@@ -31,19 +46,11 @@ export function SwipeTabs({ items, initial = 0, onChange }: { items: TabItem[]; 
           </Pressable>
         ))}
       </ScrollView>
-      <PagerView ref={pager} initialPage={initial} layoutDirection={I18nManager.isRTL ? 'rtl' : 'ltr'} overdrag={false}
-        style={{ height: heights[active] ?? 400, marginHorizontal: -16 }}
-        onPageSelected={(e) => { const i = e.nativeEvent.position; setActive(i); onChange?.(i); }}>
-        {items.map((t, i) => (
-          <View key={t.key} collapsable={false}>
-            <View style={{ paddingHorizontal: 16, gap: 14 }}
-              onLayout={(e) => { const h = Math.ceil(e.nativeEvent.layout.height); setHeights((p) => (p[i] === h ? p : { ...p, [i]: h })); }}>
-              {/* only build pages near the active one, keeps big screens light */}
-              {Math.abs(i - active) <= 1 ? t.render() : null}
-            </View>
-          </View>
-        ))}
-      </PagerView>
+      <GestureDetector gesture={swipe}>
+        <View collapsable={false} style={{ minHeight: 240, overflow: 'hidden', marginHorizontal: -16, paddingHorizontal: 16 }}>
+          {page ? <Animated.View key={page.key} entering={entering} style={{ gap: 14 }}>{page.render()}</Animated.View> : null}
+        </View>
+      </GestureDetector>
     </View>
   );
 }

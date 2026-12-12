@@ -1,0 +1,118 @@
+import { useState } from 'react';
+import { I18nManager, Pressable, View } from 'react-native';
+import { router, type Href } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import { useEmployeeAccountPauses, useRows } from '../../portal/lib/api';
+import { employeeStarts, notStarted, shiftWorkDay, staffActivity, workDate, workTime, type ActivityKind } from '../../portal/lib/work-activity';
+import { useCairoDay } from '../../portal/lib/use-cairo-day';
+import { useWorkActivity } from '../../portal/lib/use-work-activity';
+import { useTheme } from '../../theme/ThemeProvider';
+import { font } from '../../theme/tokens';
+import { Button, Card, Icon, Row as HRow, Txt } from '../../ui/primitives';
+import { DateField } from '../../ui/DateField';
+import { PersonAvatar } from '../team/parts';
+
+const attendanceLabels: Record<string, string> = {
+  present: 'Present, no activity recorded', paid_leave: 'On leave', unpaid_leave: 'On leave',
+  absent: 'Absent', not_marked: 'Work attendance not recorded',
+};
+const kinds: Record<ActivityKind, { icon: string; label: string; tone: 'ok' | 'blue' | 'warn' | 'brand' }> = {
+  created: { icon: 'store', label: 'New merchant', tone: 'brand' },
+  comment: { icon: 'message-square', label: 'Activity comment', tone: 'blue' },
+  photo: { icon: 'image', label: 'Activity photo', tone: 'ok' },
+  voice: { icon: 'mic', label: 'Activity voice note', tone: 'warn' },
+};
+
+/**
+ * "Work starts today" from the website home (admins and sales managers): who started, when, on which
+ * merchant, and who has not started. Same data and helpers as the website (work activity for the day).
+ */
+export function WorkStart() {
+  const { t, i18n } = useTranslation();
+  const { c } = useTheme();
+  const today = useCairoDay();
+  const [chosen, setChosen] = useState<string | null>(null);
+  const day = chosen ?? today;
+  const setDay = (v: string) => setChosen(v === today ? null : v);
+  const activity = useWorkActivity(day);
+  const profiles = useRows('profiles'), employees = useRows('employees'), attendance = useRows('attendance_records');
+  const pauses = useEmployeeAccountPauses();
+  const rows = staffActivity(activity.data || [], profiles.data || []);
+  const started = employeeStarts(rows);
+  const idle = notStarted(day, profiles.data || [], employees.data || [], attendance.data || [], rows, pauses.data || []);
+  const person = (id: string) => profiles.data?.find((p) => p.id === id);
+  const queries = [activity, profiles, employees, attendance, pauses];
+  const loading = queries.some((q) => q.isLoading);
+  const error = queries.some((q) => q.isError);
+  const earliest = started[0];
+  const tone = (k: 'ok' | 'blue' | 'warn' | 'brand') => ({ ok: [c.okSoft, c.ok], blue: [c.blueSoft, c.blue], warn: [c.warnSoft, c.warn], brand: [c.brandSoft, c.brand] }[k]);
+  const stat = (icon: string, label: string, value: string, sub: string) => (
+    <View style={{ flex: 1, minWidth: '46%', backgroundColor: c.cardAlt, borderRadius: 16, padding: 12, gap: 2 }}>
+      <HRow gap={6}><Icon name={icon} size={15} color={c.brand} /><Txt v="xs" color={c.inkMuted}>{label}</Txt></HRow>
+      <Txt v="h2">{value}</Txt>
+      <Txt v="xs" color={c.inkMuted} lines={1}>{sub}</Txt>
+    </View>
+  );
+  return (
+    <Card style={{ gap: 12 }}>
+      <Txt v="h3">{day === today ? t('Work starts today') : t('Work starts on {{date}}', { date: workDate(day, i18n.language) })}</Txt>
+      <Txt v="xs" color={c.inkMuted}>{t('The first merchant added, comment, photo post or voice note recorded by each employee.')}</Txt>
+      <HRow gap={8} style={{ alignItems: 'flex-end' }}>
+        <Pressable accessibilityLabel={t('Previous activity day')} onPress={() => setDay(shiftWorkDay(day, -1))} style={{ width: 44, height: 48, borderRadius: 14, backgroundColor: c.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name={I18nManager.isRTL ? 'chevron-right' : 'chevron-left'} size={20} color={c.ink} />
+        </Pressable>
+        <View style={{ flex: 1 }}><DateField label="" value={day} max={today} onChange={(v) => { if (v && v <= today) setDay(v); }} /></View>
+        <Pressable accessibilityLabel={t('Next activity day')} disabled={day >= today} onPress={() => setDay(shiftWorkDay(day, 1))} style={{ width: 44, height: 48, borderRadius: 14, backgroundColor: c.cardAlt, alignItems: 'center', justifyContent: 'center', opacity: day >= today ? 0.4 : 1 }}>
+          <Icon name={I18nManager.isRTL ? 'chevron-left' : 'chevron-right'} size={20} color={c.ink} />
+        </Pressable>
+      </HRow>
+      {error ? <Button kind="ghost" icon="rotate-cw" title={t('Retry')} onPress={() => queries.forEach((q) => void q.refetch())} />
+        : loading ? <Txt v="small" color={c.inkMuted}>{t('Loading')}</Txt> : <>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {stat('users', t('Started work'), t('{{started}} of {{total}}', { started: started.length, total: started.length + idle.length }), t('{{count}} have not started', { count: idle.length }))}
+            {stat('clock-3', t('Earliest start'), earliest ? workTime(earliest.first.created_at, i18n.language) : '—', earliest ? person(earliest.author_id)?.full_name || t('Unknown person') : '—')}
+            {stat('store', t('Merchants worked on'), String(new Set(rows.map((r) => r.business_id)).size), t('{{count}} activities', { count: rows.length }))}
+          </View>
+          {!started.length && !idle.length ? <Txt v="small" color={c.inkMuted}>{t('No work activity')}</Txt> : null}
+          {started.map((s) => {
+            const p = person(s.author_id);
+            const k = kinds[s.first.kind as ActivityKind] ?? kinds.comment;
+            const [bg, fg] = tone(k.tone);
+            return (
+              <View key={s.author_id} style={{ borderRadius: 16, borderWidth: 1, borderColor: c.line, borderStartWidth: 4, borderStartColor: c.brand, padding: 12, gap: 8 }}>
+                <HRow gap={10}>
+                  <PersonAvatar person={p ?? { full_name: '' }} size={44} />
+                  <View style={{ flex: 1 }}>
+                    <Txt v="bodyBold" lines={1}>{p?.full_name || t('Unknown person')}</Txt>
+                    <Txt v="xs" color={c.inkMuted} lines={1}>{t(p?.job_title || employees.data?.find((e) => e.id === s.author_id)?.title || '')}</Txt>
+                  </View>
+                  <Txt v="bodyBold">{workTime(s.first.created_at, i18n.language)}</Txt>
+                </HRow>
+                <Txt v="xs" color={c.inkMuted}>{t('Started on merchant')}</Txt>
+                <HRow gap={8} style={{ flexWrap: 'wrap' }}>
+                  <Pressable onPress={() => router.push(`/merchants/${s.first.business_id}` as Href)}><Txt v="bodyBold" color={c.blue}>{s.first.business_name}</Txt></Pressable>
+                  <HRow gap={4} style={{ backgroundColor: bg, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 }}>
+                    <Icon name={k.icon} size={13} color={fg} /><Txt v="xs" color={fg} style={{ fontFamily: font.bold }}>{t(k.label)}</Txt>
+                  </HRow>
+                </HRow>
+                <Txt v="small" color={c.brand} style={{ fontFamily: font.bold }}>{t(day === today ? '{{count}} merchants today' : '{{count}} merchants on day', { count: s.merchantIds.size })}</Txt>
+              </View>
+            );
+          })}
+          {idle.map((p) => (
+            <View key={p.id} style={{ borderRadius: 16, borderWidth: 1, borderColor: c.line, padding: 12, gap: 8, opacity: 0.85 }}>
+              <HRow gap={10}>
+                <PersonAvatar person={p} size={44} />
+                <View style={{ flex: 1 }}>
+                  <Txt v="bodyBold" lines={1}>{p.full_name}</Txt>
+                  <Txt v="xs" color={c.inkMuted} lines={1}>{t(p.job_title || p.title || '')}</Txt>
+                </View>
+                <Txt v="small" color={c.inkMuted}>{t('Not started')}</Txt>
+              </HRow>
+              <Txt v="xs" color={c.inkMuted}>{t(attendanceLabels[p.attendance] || 'Work attendance not recorded')}</Txt>
+            </View>
+          ))}
+        </>}
+    </Card>
+  );
+}

@@ -80,14 +80,14 @@ export function Card({ children, style, tight, onPress }: { children: ReactNode;
 }
 
 /* ---------- buttons ---------- */
-type BtnKind = 'primary' | 'soft' | 'ghost' | 'blue' | 'ok';
+type BtnKind = 'primary' | 'soft' | 'ghost' | 'blue' | 'ok' | 'hero';
 export function Button({ title, icon, kind = 'primary', small, onPress, style, disabled, full }: {
   title: string; icon?: string; kind?: BtnKind; small?: boolean; onPress?: () => void; style?: StyleProp<ViewStyle>; disabled?: boolean; full?: boolean;
 }) {
   const { c, dark, fontFallback } = useTheme();
   const { loading } = useSkeleton();
   const onAccent = dark ? '#101828' : '#fff';
-  const map: Record<BtnKind, [string, string]> = { primary: [c.hero, '#fff'], soft: [c.brandSoft, c.brand], ghost: [c.cardAlt, c.ink], blue: [c.blue, onAccent], ok: [c.ok, onAccent] };
+  const map: Record<BtnKind, [string, string]> = { primary: [c.hero, '#fff'], soft: [c.brandSoft, c.brand], ghost: [c.cardAlt, c.ink], blue: [c.blue, onAccent], ok: [c.ok, onAccent], hero: ['rgba(255,255,255,0.18)', '#fff'] };
   const [bg, fg] = map[kind];
   return (
     <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled || loading}

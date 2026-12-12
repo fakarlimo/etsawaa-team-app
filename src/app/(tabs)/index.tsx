@@ -1,4 +1,5 @@
 import { useJoin } from '../../features/meetings/useJoin';
+import { WorkStart } from '../../features/home/WorkStart';
 import { AnnouncementCard, AnnouncementForm, type Announcement } from '../../features/team/announcements';
 import { useState } from 'react';
 import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
@@ -95,6 +96,7 @@ export default function Home() {
 
   return (
     <Screen top={top} hero={hero} tabbed loading={h.loading} onRefresh={() => void h.refetch()} refreshing={h.refreshing}>
+      {h.admin ? <WorkStart /> : null}
       {h.nextMeeting ? (
         <Card onPress={() => go(`/meetings/${h.nextMeeting!.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <IconBox name="video" tone="blue" />

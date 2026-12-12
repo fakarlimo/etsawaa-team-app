@@ -46,7 +46,6 @@ export function Screen({ title, sub, actions, back = true, top, below, hero, chi
   if (hero && scroll) {
     // Fade and lift the hero while it scrolls under the pinned bar.
     const fade = Animated.divide(y, heroH).interpolate({ inputRange: [0, 0.7], outputRange: [1, 0], extrapolate: 'clamp' });
-    const lift = y.interpolate({ inputRange: [0, 400], outputRange: [0, 120], extrapolate: 'clamp' });
     return (
       <View style={{ flex: 1, backgroundColor: c.hero }}>
         <StatusBar style="light" />
@@ -62,7 +61,7 @@ export function Screen({ title, sub, actions, back = true, top, below, hero, chi
             refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor="#fff" colors={[c.brand]} /> : undefined}>
             <View style={{ flexGrow: 1, backgroundColor: c.hero }}>
             <Animated.View onLayout={(e) => heroH.setValue(Math.max(1, e.nativeEvent.layout.height))}
-              style={{ paddingHorizontal: 16, paddingTop: 4, opacity: fade, transform: [{ translateY: lift }] }}>
+              style={{ paddingHorizontal: 16, paddingTop: 4, opacity: fade }}>
               {hero}
             </Animated.View>
             <View style={[{ flexGrow: 1, minHeight: height * 0.75, backgroundColor: c.surface, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, marginTop: 12 }, pad, contentStyle]}>

@@ -60,12 +60,14 @@ export function Screen({ title, sub, actions, back = true, top, below, hero, chi
             contentContainerStyle={{ flexGrow: 1 }}
             onScroll={Animated.event([{ nativeEvent: { contentOffset: { y } } }], { useNativeDriver: true })}
             refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor="#fff" colors={[c.brand]} /> : undefined}>
+            <View style={{ flexGrow: 1, backgroundColor: c.hero }}>
             <Animated.View onLayout={(e) => heroH.setValue(Math.max(1, e.nativeEvent.layout.height))}
               style={{ paddingHorizontal: 16, paddingTop: 4, opacity: fade, transform: [{ translateY: lift }] }}>
               {hero}
             </Animated.View>
             <View style={[{ flexGrow: 1, minHeight: height * 0.75, backgroundColor: c.surface, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, marginTop: 12 }, pad, contentStyle]}>
               {children}
+            </View>
             </View>
           </Animated.ScrollView>
         </SkeletonScope>

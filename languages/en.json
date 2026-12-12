@@ -1,0 +1,11 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Etsawaa",
+    "NSCameraUsageDescription": "Etsawaa uses the camera for photos and video meetings.",
+    "NSMicrophoneUsageDescription": "Etsawaa uses the microphone for voice notes and video meetings.",
+    "NSPhotoLibraryUsageDescription": "Etsawaa uses your photos to share them in chats, events and merchant records."
+  },
+  "android": {
+    "app_name": "Etsawaa"
+  }
+}

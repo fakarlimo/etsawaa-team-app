@@ -1,0 +1,58 @@
+name: iOS (Expo)
+
+on:
+  push:
+    branches: [expo]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  archive:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - name: Install packages
+        run: npm ci --legacy-peer-deps
+      - name: Write build settings
+        # The publishable key is bundled into the app, like the website. It comes from repo secrets.
+        env:
+          ETSAWAA_STAFF_URL: ${{ secrets.ETSAWAA_STAFF_URL }}
+          ETSAWAA_STAFF_KEY: ${{ secrets.ETSAWAA_STAFF_KEY }}
+        run: |
+          test -n "$ETSAWAA_STAFF_KEY" || { echo "ETSAWAA_STAFF_KEY is required"; exit 1; }
+          printf 'EXPO_PUBLIC_HUG_URL=%s\nEXPO_PUBLIC_HUG_KEY=%s\n' "${ETSAWAA_STAFF_URL:-https://hug-api.etsawaa.com}" "$ETSAWAA_STAFF_KEY" > .env.local
+      - name: Generate the iOS project
+        run: npx expo prebuild --platform ios --no-install
+      - name: Install pods
+        run: cd ios && pod install
+      - name: Archive unsigned app
+        env:
+          NODE_ENV: production
+        run: |
+          xcodebuild archive -quiet -workspace ios/Etsawaa.xcworkspace -scheme Etsawaa \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Etsawaa.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+      - name: Package IPA
+        run: |
+          version=$(node -p "require('./app.json').expo.version")
+          mkdir -p build/ipa/Payload
+          cp -R "$RUNNER_TEMP/Etsawaa.xcarchive/Products/Applications/Etsawaa.app" build/ipa/Payload/
+          test -f build/ipa/Payload/Etsawaa.app/main.jsbundle
+          cd build/ipa
+          zip -qry "../etsawaa-team-$version.ipa" Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: etsawaa-team-ios-unsigned
+          path: build/etsawaa-team-*.ipa
+          if-no-files-found: error

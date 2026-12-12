@@ -1,0 +1,59 @@
+import { I18nManager, RefreshControl, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import type { ReactNode } from 'react';
+import { useTheme } from '../theme/ThemeProvider';
+import { radius } from '../theme/tokens';
+import { SkeletonScope } from './Skeleton';
+import { HeaderButton, Row, Txt } from './primitives';
+
+export const BAR_SPACE = 110; // room under content for the floating bottom bar
+
+/**
+ * Standard page: logo-red header band, then the rounded sheet that holds the content.
+ * - `loading` paints the content as a skeleton of its own real layout.
+ * - `tabbed` leaves room for the bottom bar (tab root pages).
+ * - `top` replaces the whole header (home, selection mode).
+ * - `footer` sits under the scroll area (composer, selection bar), `fab` floats over it.
+ */
+export function Screen({ title, sub, actions, back = true, top, below, children, loading = false, tabbed, footer, fab, refreshing, onRefresh, scroll = true, contentStyle }: {
+  title?: string; sub?: string; actions?: ReactNode; back?: boolean; top?: ReactNode; below?: ReactNode; children: ReactNode;
+  loading?: boolean; tabbed?: boolean; footer?: ReactNode; fab?: ReactNode; refreshing?: boolean; onRefresh?: () => void;
+  scroll?: boolean; contentStyle?: StyleProp<ViewStyle>;
+}) {
+  const { c } = useTheme();
+  const insets = useSafeAreaInsets();
+  const canBack = back && router.canGoBack();
+  const pad = { padding: 16, paddingBottom: tabbed ? BAR_SPACE : footer ? 16 : 30 + insets.bottom, gap: 14 };
+  return (
+    <View style={{ flex: 1, backgroundColor: c.hero }}>
+      <StatusBar style="light" />
+      <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 16 }}>
+        {top ?? (
+          <Row gap={8} style={{ minHeight: 48 }}>
+            {canBack ? <HeaderButton icon={I18nManager.isRTL ? 'arrow-right' : 'arrow-left'} label="back" onPress={() => router.back()} /> : null}
+            <View style={{ flex: 1 }}>
+              <Txt v="title" color="#fff" lines={1}>{title ?? ''}</Txt>
+              {sub ? <Txt v="xs" color="rgba(255,255,255,0.85)" lines={1}>{sub}</Txt> : null}
+            </View>
+            {actions}
+          </Row>
+        )}
+        {below}
+      </View>
+      <View style={{ flex: 1, backgroundColor: c.surface, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, marginTop: 12, overflow: 'hidden' }}>
+        <SkeletonScope loading={loading}>
+          {scroll ? (
+            <ScrollView contentContainerStyle={[pad, contentStyle]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled"
+              refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={c.brand} colors={[c.brand]} /> : undefined}>
+              {children}
+            </ScrollView>
+          ) : <View style={[{ flex: 1 }, contentStyle]}>{children}</View>}
+        </SkeletonScope>
+        {footer ? <View style={{ paddingBottom: tabbed ? 0 : insets.bottom }}>{footer}</View> : null}
+        {fab}
+      </View>
+    </View>
+  );
+}

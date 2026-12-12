@@ -1,25 +1,102 @@
 {
   "expo": {
-    "name": "Etsawaa-Team-App",
-    "slug": "Etsawaa-Team-App",
+    "name": "Etsawaa",
+    "slug": "etsawaa-team",
     "version": "1.0.0",
+    "scheme": "etsawaa-team",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
+    "locales": {
+      "ar": "./languages/ar.json",
+      "en": "./languages/en.json"
+    },
     "ios": {
-      "supportsTablet": true
+      "bundleIdentifier": "com.etsawaa.team",
+      "supportsTablet": false,
+      "infoPlist": {
+        "CFBundleAllowMixedLocalizations": true,
+        "ITSAppUsesNonExemptEncryption": false,
+        "UIBackgroundModes": [
+          "audio",
+          "voip"
+        ]
+      },
+      "buildNumber": "1"
     },
     "android": {
+      "package": "com.etsawaa.mail",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#E00505",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": true,
+      "versionCode": 1
     },
-    "web": {
-      "favicon": "./assets/favicon.png"
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-secure-store",
+      "expo-sqlite",
+      "expo-image",
+      [
+        "expo-localization",
+        {
+          "supportedLocales": {
+            "ios": [
+              "ar",
+              "en"
+            ],
+            "android": [
+              "ar",
+              "en"
+            ]
+          }
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-logo.png",
+          "imageWidth": 220,
+          "resizeMode": "contain",
+          "backgroundColor": "#FFFFFF",
+          "dark": {
+            "backgroundColor": "#110D0E"
+          }
+        }
+      ],
+      "./plugins/withReleaseSigning",
+      "expo-sharing",
+      "@react-native-community/datetimepicker",
+      "expo-video",
+      "@livekit/react-native-expo-plugin",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Etsawaa uses the microphone for voice notes and video meetings."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Etsawaa uses your photos to share them in chats, events and merchant records.",
+          "cameraPermission": "Etsawaa uses the camera for photos and video meetings.",
+          "microphonePermission": "Etsawaa uses the microphone for voice notes and video meetings."
+        }
+      ],
+      [
+        "@config-plugins/react-native-webrtc",
+        {
+          "cameraPermission": "Etsawaa uses the camera for photos and video meetings.",
+          "microphonePermission": "Etsawaa uses the microphone for voice notes and video meetings."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
     }
   }
 }

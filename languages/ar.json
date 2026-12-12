@@ -1,0 +1,11 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "إتسوء",
+    "NSCameraUsageDescription": "يستخدم إتسوء الكاميرا لالتقاط الصور ولاجتماعات الفيديو.",
+    "NSMicrophoneUsageDescription": "يستخدم إتسوء الميكروفون للرسائل الصوتية ولاجتماعات الفيديو.",
+    "NSPhotoLibraryUsageDescription": "يستخدم إتسوء صورك لمشاركتها في المحادثات والمناسبات وسجلات التجار."
+  },
+  "android": {
+    "app_name": "إتسوء"
+  }
+}

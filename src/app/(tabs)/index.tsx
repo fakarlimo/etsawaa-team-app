@@ -1,0 +1,184 @@
+import { AnnouncementCard, AnnouncementForm, type Announcement } from '../../features/team/announcements';
+import { useState } from 'react';
+import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { Image } from 'expo-image';
+import { router, type Href } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import { Screen } from '../../ui/Screen';
+import { Avatar, Button, Card, Empty, HeaderButton, IconBox, Progress, Row, Section, Txt } from '../../ui/primitives';
+import { ListRow } from '../../ui/controls';
+import { SwipeTabs } from '../../ui/SwipeTabs';
+import { useTheme } from '../../theme/ThemeProvider';
+import { font, radius } from '../../theme/tokens';
+import { usePrefs } from '../../state/prefs';
+import { useSession } from '../../state/session';
+import { useHome } from '../../features/home/data';
+import { setLanguage } from '../../features/settings/LanguageSwitch';
+import { StoriesStrip } from '../../features/chats/StoriesStrip';
+import { MailRow } from '../../features/mail/MailRow';
+import { useMailboxes, useMessages } from '../../features/mail/data';
+import { dateText, money } from '../../portal/lib/domain';
+import { useProfilePhoto } from '../../portal/lib/media-store';
+import { workTime } from '../../portal/lib/work-activity';
+import { noteBody, openNotification } from '../../features/notifications/open';
+
+const go = (href: string) => router.push(href as Href);
+
+export default function Home() {
+  const { t, i18n } = useTranslation();
+  const { c, dark } = useTheme();
+  const setTheme = usePrefs((s) => s.setTheme);
+  const h = useHome();
+  const photo = useProfilePhoto(h.profile?.avatar_path);
+  const { width } = useWindowDimensions();
+  const [page, setPage] = useState(0);
+  const lang = i18n.language;
+  const egp = (n: unknown) => money(Number(n) || 0, 'EGP', lang);
+  const first = (h.profile?.full_name ?? '').split(/\s+/)[0];
+  const hour = new Date().getHours();
+
+  // Cards that slide sideways on the red header: the same items as the website home.
+  type HCard = { label: string; value: string; sub: string; progress?: number; link: string; to: string };
+  const cards: HCard[] = h.admin ? [
+    { label: t('home.workStart'), value: t('home.ofN', { a: h.starts.length, b: h.activeStaff.length }), sub: h.firstStart ? t('home.firstStart', { time: workTime(h.firstStart, lang) }) : t('home.noneStarted'), progress: h.activeStaff.length ? (h.starts.length / h.activeStaff.length) * 100 : 0, link: t('home.details'), to: '/dashboard' },
+    ...(h.unfixedPay ? [{ label: t('Pay salaries'), value: t('home.countSalaries', { count: h.unfixedPay }), sub: t('home.notFixed'), link: t('home.review'), to: '/pay-run' }] : []),
+    ...(h.unfixedReward || h.waitingReview ? [{ label: t('home.merchantsTarget'), value: t('home.countMerchants', { count: h.waitingReview || h.unfixedReward }), sub: t('home.waitingTargetReview'), link: t('home.review'), to: '/reward-run' }] : []),
+    { label: t('home.staffRequests'), value: t('home.countRequests', { count: h.pendingRequests }), sub: t('home.waitingYou'), link: t('home.openRequests'), to: '/approvals' },
+  ] : [
+    { label: t('home.todayList'), value: t('home.ofN', { a: h.workedFromList, b: h.todayList.length }), sub: t('home.workedLeft', { a: h.workedFromList, b: Math.max(0, h.todayList.length - h.workedFromList) }), progress: h.todayList.length ? (h.workedFromList / h.todayList.length) * 100 : 0, link: t('home.openList'), to: '/merchants' },
+    ...(h.hasPay ? [{ label: t('home.myEarnings'), value: egp(h.payroll?.amount ?? h.payroll?.net ?? 0), sub: h.cycle ? t('home.paidOn', { date: dateText(h.cycle.salary_due_on, lang) }) : '', link: t('home.details'), to: '/my-earnings' }] : []),
+    ...(h.reward && h.reward.pay_mode !== 'commission' ? [{ label: t('Target'), value: t('home.ofN', { a: Number(h.reward.approved_merchants) || 0, b: Number(h.reward.target) || 0 }), sub: t('home.approvedThisCycle'), progress: Number(h.reward.target) ? Math.min(100, (Number(h.reward.approved_merchants) / Number(h.reward.target)) * 100) : 0, link: t('Performance'), to: '/performance' }] : []),
+    ...(h.myTraining ? [{ label: t('home.training'), value: dateText(h.myTraining.ends_on, lang), sub: t(h.myTraining.paid ? 'home.paidTrainingUntil' : 'home.unpaidTrainingUntil', { date: dateText(h.myTraining.ends_on, lang) }), link: t('home.details'), to: '/my-earnings' }] : []),
+  ];
+  const cardW = width - 32;
+
+  const top = (
+    <View>
+      <Row gap={8} style={{ minHeight: 48 }}>
+        <HeaderButton icon="menu" label={t('common.menu')} onPress={() => go('/menu')} />
+        <Image source={require('../../../assets/brand/hug-logo.webp')} style={{ height: 40, width: 52 }} contentFit="contain" />
+        <View style={{ flex: 1 }} />
+        <HeaderButton icon="languages" label={t('common.language')} onPress={() => setLanguage(lang === 'ar' ? 'en' : 'ar', (l) => i18n.changeLanguage(l))} />
+        <HeaderButton icon={dark ? 'sun' : 'moon'} label={t('common.theme')} onPress={() => setTheme(dark ? 'light' : 'dark')} />
+        <HeaderButton icon="bell" label={t('common.notifications')} dot={h.unread > 0} onPress={() => go('/notifications')} />
+      </Row>
+      <View style={{ marginTop: 10 }}><StoriesStrip onHero /></View>
+      <Row style={{ marginTop: 12, justifyContent: 'space-between' }}>
+        <View style={{ flex: 1 }}>
+          <Txt v="title" color="#fff" style={{ fontSize: 24, lineHeight: 32 }}>{t(hour < 12 ? 'home.morning' : 'home.evening', { name: first })}</Txt>
+          <Txt v="small" color="rgba(255,255,255,0.85)">{[dateText(h.day, lang), h.admin ? t(h.profile?.role === 'administrator' ? 'Administrator' : 'Team leader') : h.profile?.job_title].filter(Boolean).join(' · ')}</Txt>
+        </View>
+        <Pressable onPress={() => go('/profile')}><Avatar uri={photo} name={h.profile?.full_name} size={54} ring="rgba(255,255,255,0.5)" /></Pressable>
+      </Row>
+      <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} style={{ marginTop: 12, marginHorizontal: -16 }}
+        onMomentumScrollEnd={(e) => setPage(Math.round(Math.abs(e.nativeEvent.contentOffset.x) / width))}>
+        {cards.map((k) => (
+          <View key={k.label} style={{ width, paddingHorizontal: 16 }}>
+            <View style={{ width: cardW, backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 22, padding: 16, gap: 6 }}>
+              <Txt v="small" color="rgba(255,255,255,0.85)" style={{ fontFamily: font.bold }}>{k.label}</Txt>
+              <Txt v="number" color="#fff">{k.value}</Txt>
+              {k.sub ? <Txt v="small" color="#fff">{k.sub}</Txt> : null}
+              {k.progress != null ? <Progress value={k.progress} onHero /> : null}
+              <Pressable onPress={() => go(k.to)} style={{ alignSelf: 'flex-start', paddingVertical: 4 }}><Txt v="small" color="#fff" style={{ fontFamily: font.heavy, textDecorationLine: 'underline' }}>{k.link}</Txt></Pressable>
+            </View>
+          </View>
+        ))}
+      </ScrollView>
+      {cards.length > 1 ? <Row gap={6} style={{ justifyContent: 'center', marginTop: 8 }}>{cards.map((k, i) => <View key={k.label} style={{ width: i === page ? 18 : 6, height: 6, borderRadius: 3, backgroundColor: i === page ? '#fff' : 'rgba(255,255,255,0.45)' }} />)}</Row> : null}
+    </View>
+  );
+
+  return (
+    <Screen top={top} tabbed loading={h.loading} onRefresh={() => void h.refetch()} refreshing={false}>
+      {h.nextMeeting ? (
+        <Card onPress={() => go(`/meetings/${h.nextMeeting!.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <IconBox name="video" tone="blue" />
+          <View style={{ flex: 1 }}>
+            <Txt v="bodyBold" lines={1}>{h.nextMeeting.title}</Txt>
+            <Txt v="xs" color={c.inkMuted}>{h.nextMeeting.status === 'live' ? t('home.liveNow') : dateText(h.nextMeeting.starts_at, lang, true)} · {t('home.minutes', { n: h.nextMeeting.duration_minutes })}</Txt>
+          </View>
+          <Button small kind="blue" title={t('home.join')} onPress={() => go(`/meetings/${h.nextMeeting!.id}/room`)} />
+        </Card>
+      ) : null}
+      <SwipeTabs items={[
+        { key: 'work', label: t('home.work'), render: () => <WorkTab h={h} /> },
+        { key: 'mail', label: t('home.mail'), render: () => <MailTabHome /> },
+      ]} />
+    </Screen>
+  );
+}
+
+function WorkTab({ h }: { h: ReturnType<typeof useHome> }) {
+  const { t, i18n } = useTranslation();
+  const { c } = useTheme();
+  const next = h.upcoming[0];
+  const a = h.announcement;
+  const isAdmin = useSession((s) => s.profile?.role === 'administrator');
+  const [announce, setAnnounce] = useState(false);
+  return (
+    <>
+      {a ? <AnnouncementCard card={a as Announcement} compact onPress={() => go(`/announcements/${a.id}`)} /> : null}
+      {isAdmin ? <Button kind="soft" icon="megaphone" title={t('Announce to the team')} onPress={() => setAnnounce(true)} /> : null}
+      <AnnouncementForm visible={announce} onClose={() => setAnnounce(false)} onSaved={() => void h.refetch()} />
+      {next ? (
+        <>
+          <Section title={t('home.nextStep')} />
+          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }} onPress={() => go(`/merchants/${next.business_id}`)}>
+            <IconBox name={next.kind === 'meeting' ? 'video' : 'phone'} tone={next.kind === 'meeting' ? 'blue' : 'brand'} />
+            <View style={{ flex: 1 }}><Txt v="bodyBold" lines={1}>{h.nameOf(next.business_id) || t('Merchant')}</Txt><Txt v="xs" color={c.inkMuted}>{t(next.kind === 'meeting' ? 'Meeting' : 'Call')} · {dateText(next.starts_at, i18n.language, true)}</Txt></View>
+          </Card>
+        </>
+      ) : null}
+      <Section title={t('Upcoming appointments')} action={t('All')} onAction={() => go('/calendar')} />
+      <Card tight>
+        {h.upcoming.length ? h.upcoming.slice(0, 4).map((ap) => (
+          <ListRow key={ap.id} leading={<IconBox name={ap.kind === 'meeting' ? 'video' : 'phone'} tone={ap.kind === 'meeting' ? 'blue' : 'brand'} size={38} />}
+            title={h.nameOf(ap.business_id) || t('Merchant')} sub={`${t(ap.kind === 'meeting' ? 'Meeting' : 'Call')} · ${dateText(ap.starts_at, i18n.language, true)}`} onPress={() => go(`/merchants/${ap.business_id}`)} />
+        )) : <Empty icon="calendar" title={t('home.noAppointments')} />}
+      </Card>
+      <Section title={t('Latest notifications')} action={t('All')} onAction={() => go('/notifications')} />
+      <Card tight>
+        {h.notes.length ? h.notes.slice(0, 3).map((n) => (
+          <ListRow key={n.id} leading={<IconBox name="bell" tone={n.read_at ? 'gray' : 'brand'} size={38} />} title={t(String(n.title))}
+            sub={noteBody(n) || dateText(n.created_at, i18n.language, true)} onPress={() => openNotification(n)} />
+        )) : <Empty icon="bell" title={t('No notifications yet')} />}
+      </Card>
+      <Section title={t('home.shortcuts')} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+        {(h.admin ? [
+          ['layout-dashboard', t('Admin dashboard'), '/dashboard'], ['briefcase', t('home.workspace'), '/workspace'],
+          ['calendar', t('Calendar'), '/calendar'], ['users', t('home.employees'), '/employees'],
+        ] : [
+          ['calendar', t('Calendar'), '/calendar'], ['wallet', t('home.myEarnings'), '/my-earnings'],
+          ['calendar-check', t('Attendance'), '/attendance'], ['file-text', t('home.myRequests'), '/approvals'],
+        ]).map(([icon, label, to]) => (
+          <Pressable key={to} onPress={() => go(to)} style={{ width: '48%', flexGrow: 1, backgroundColor: c.card, borderRadius: radius.quick, padding: 14, gap: 8 }}>
+            <IconBox name={icon} size={40} />
+            <Txt v="bodyBold">{label}</Txt>
+          </Pressable>
+        ))}
+      </View>
+    </>
+  );
+}
+
+function MailTabHome() {
+  const { t } = useTranslation();
+  const boxes = useMailboxes();
+  const inbox = boxes.data?.find((b) => b.role === 'inbox');
+  const msgs = useMessages({ mailboxId: inbox?.id });
+  const items = msgs.data?.pages[0]?.items.slice(0, 6) ?? [];
+  return (
+    <>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Section title={t('home.latestMail')} />
+        <Button small icon="pen-line" title={t('mail.compose')} onPress={() => go('/mail/compose')} />
+      </Row>
+      <Card tight style={{ overflow: 'hidden' }}>
+        {items.length ? items.map((m) => <MailRow key={m.id} m={m} onPress={() => router.push({ pathname: '/mail/[id]', params: { id: m.id } })} />)
+          : <Empty icon="inbox" title={msgs.isLoading ? t('Loading') : t('mail.empty')} />}
+      </Card>
+      <Button kind="ghost" title={t('home.openMail')} onPress={() => router.navigate('/(tabs)/mail')} />
+    </>
+  );
+}

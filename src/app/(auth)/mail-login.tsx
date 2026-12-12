@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { I18nManager, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
-import Animated, { FadeIn, SlideInDown, ZoomIn } from 'react-native-reanimated';
+import { I18nManager, KeyboardAvoidingView, Platform, TextInput, View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { StatusBar } from 'expo-status-bar';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -31,9 +31,9 @@ export default function MailLogin() {
       const r = await mail.login(user.trim().toLowerCase(), pw, Device.modelName ?? 'Phone');
       useSession.getState().setMail(r.account.email, r.account.name);
       toast(t('auth.signedInToast'));
-      // Next: Hug with the same address, unless Hug is already done.
+      // Back to the start screen; the user chooses the next sign-in themselves.
       if (hugDone(useSession.getState())) router.replace('/signed-in');
-      else router.replace({ pathname: '/hug-login', params: { email: r.account.email } });
+      else router.dismissTo('/welcome');
     } catch (e) {
       setError(e instanceof MailError && e.code === 'TOO_MANY_ATTEMPTS' ? t('auth.tooMany') : e instanceof MailError && e.status === 401 ? t('auth.badMail') : t('auth.network'));
     } finally { setBusy(false); }
@@ -43,13 +43,13 @@ export default function MailLogin() {
       <StatusBar style="light" />
       <View style={{ paddingTop: insets.top + 10, paddingHorizontal: 18, paddingBottom: 60, gap: 8 }}>
         {router.canGoBack() ? <HeaderButton icon={I18nManager.isRTL ? 'arrow-right' : 'arrow-left'} label={t('Back')} onPress={() => router.back()} /> : <View style={{ height: 42 }} />}
-        <Animated.View entering={FadeIn.duration(320)} style={{ alignItems: 'center', gap: 4 }}>
-          <Animated.View entering={ZoomIn.springify().damping(14)}><Image source={require('../../../assets/brand/etsawaa-app-icon.webp')} style={{ width: 96, height: 96 }} contentFit="contain" /></Animated.View>
+        <Animated.View entering={FadeIn.duration(250)} style={{ alignItems: 'center', gap: 4 }}>
+          <Animated.View entering={FadeIn.duration(250)}><Image source={require('../../../assets/brand/etsawaa-app-icon.webp')} style={{ width: 96, height: 96 }} contentFit="contain" /></Animated.View>
           <Txt v="title" color="#fff" style={{ fontSize: 24, lineHeight: 32 }}>{t('auth.mailTitle')}</Txt>
           <Txt v="body" color="rgba(255,255,255,0.9)">{t('auth.mailSub')}</Txt>
         </Animated.View>
       </View>
-      <Animated.ScrollView entering={SlideInDown.springify().damping(20).stiffness(150)} style={{ flex: 1, marginTop: -36, backgroundColor: c.surface, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet }}
+      <Animated.ScrollView entering={FadeIn.duration(250)} style={{ flex: 1, marginTop: -36, backgroundColor: c.surface, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet }}
         contentContainerStyle={{ padding: 18, gap: 14, paddingBottom: insets.bottom + 24 }} keyboardShouldPersistTaps="handled">
         <View style={{ gap: 14 }}>
           <View style={{ gap: 6 }}>
@@ -66,10 +66,6 @@ export default function MailLogin() {
           {error ? <Note icon="circle-alert" tone="red">{error}</Note> : null}
           <Button title={t(busy ? 'auth.signingIn' : 'Sign in')} disabled={busy || !user.trim() || !pw} onPress={() => void submit()} />
         </View>
-        <Txt v="xs" color={c.inkFaint} center>{t('auth.mailThenHug')}</Txt>
-        <Pressable onPress={() => router.push('/hug-login')} style={{ alignSelf: 'center', padding: 8 }}>
-          <Txt v="small" color={c.brand} style={{ fontFamily: font.bold }}>{t('auth.hugFirst')}</Txt>
-        </Pressable>
       </Animated.ScrollView>
     </KeyboardAvoidingView>
   );

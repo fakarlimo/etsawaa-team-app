@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { BlurView } from 'expo-blur';
-import Animated, { FadeIn, FadeOut, ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import * as Haptics from 'expo-haptics';
@@ -61,10 +61,10 @@ export function MessageSheet({ own, preview, items, mine, canReact, onReact, onA
         <Pressable accessibilityLabel="close" onPress={onClose} style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.35)' }} />
         <View pointerEvents="box-none" style={{ flex: 1, justifyContent: 'center', paddingHorizontal: 12, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 12, gap: 10 }}>
           {canReact ? (
-            <Animated.View entering={ZoomIn.springify().damping(15).stiffness(180)}
+            <Animated.View entering={FadeIn.duration(150)}
               style={{ alignSelf: side, flexDirection: 'row', gap: 4, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 999, backgroundColor: c.card, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 10 }}>
               {REACTIONS.map((r, i) => (
-                <Animated.View key={r.key} entering={ZoomIn.delay(40 + i * 35).springify().damping(12)}>
+                <Animated.View key={r.key} entering={FadeIn.duration(150)}>
                   <Pressable accessibilityLabel={t(r.label)} onPress={() => { void Haptics.selectionAsync(); onReact(r.key); onClose(); }}
                     style={({ pressed }) => ({ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: mine.includes(r.key) ? c.cardAlt : 'transparent', transform: [{ scale: pressed ? 1.25 : 1 }] })}>
                     <AnimatedEmoji code={r.code} emoji={r.emoji} size={34} />
@@ -74,7 +74,7 @@ export function MessageSheet({ own, preview, items, mine, canReact, onReact, onA
             </Animated.View>
           ) : null}
           <View pointerEvents="none" style={{ maxHeight: '45%' }}>{preview}</View>
-          <Animated.View entering={ZoomIn.delay(60).springify().damping(18).stiffness(200)}
+          <Animated.View entering={FadeIn.duration(150)}
             style={{ alignSelf: side, minWidth: 230, borderRadius: 20, backgroundColor: c.card, overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 12 }}>
             {items.map((it, i) => (
               <Pressable key={it.id} onPress={() => { onClose(); onAction(it.id); }}

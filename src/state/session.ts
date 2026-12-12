@@ -72,12 +72,12 @@ export const useSession = create<Session>((set, get) => ({
   async signOutHug() {
     revision++;
     set(signedOut);
-    await Promise.allSettled([clearRecovery(), hug.auth.signOut()]);
+    await Promise.allSettled([clearRecovery(), hug.auth.signOut({ scope: 'local' })]);
   },
   async signOutAll() {
     revision++;
     set({ ...signedOut, mailIn: false, mailEmail: null, mailName: null });
-    await Promise.allSettled([clearRecovery(), mail.logout(), hug.auth.signOut()]);
+    await Promise.allSettled([clearRecovery(), mail.logout(), hug.auth.signOut({ scope: 'local' })]);
   },
 }));
 

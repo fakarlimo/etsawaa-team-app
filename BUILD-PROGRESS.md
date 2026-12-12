@@ -17,7 +17,7 @@ scratchpad `proto/` (p2..p7.js hold every screen, sheet and popup to copy).
 - [x] 6 Meetings (LiveKit)
 - [x] 7 Staff self-service (menu pages)
 - [x] 8 Admin pages (dashboard, workspace, staff, announcements, settings)
-- [ ] 9 Finish: tsc + lint clean, release APK (scripts/build-android.ps1), iOS IPA via GitHub Actions, publish
+- [x] 9 Finish: tsc + lint clean, release APK, iOS IPA via GitHub Actions, publish
 
 ## Log
 - 2026-12-12: phase 0 done; tsc and lint pass; first gradle release build started to check native setup.
@@ -37,3 +37,8 @@ scratchpad `proto/` (p2..p7.js hold every screen, sheet and popup to copy).
 - Phase 9 in progress (2026-12-12): gen-icons (195), check-strings 0 missing, tsc clean, lint 0 errors (React Compiler advice rules set to warn; compiler is off). Android: prebuild --clean done, low-RAM gradle (2 GB, 2 workers) via plugins/withReleaseSigning.js; build-android.ps1 running -> dist-apk/etsawaa-team.apk. iOS: committed locally (master) and pushed to fakarlimo/etsawaa-team-app branch `expo`; workflow .github/workflows/ios.yml builds an unsigned IPA (artifact etsawaa-team-ios-unsigned). NEXT: download IPA, publish to apps.etsawaa.com (see memory team-app-ios), send APK + IPA to owner, delete cron 907d4c5e, gh auth switch back to cofutureway-alt.
 - iOS 3.0.0 (build 9) IPA built (run 48945092925) and published 2026-12-12 to apps.etsawaa.com: same apps row 775f6678 (com.etsawaa.team), file /data/ipas/fb3bf84d-….ipa, DB backup /data/etsawaa-backup-before-3.0.0.sqlite. Publish script piped via `docker exec -i … node --input-type=module -` (container rootfs is read-only). min iOS 16.4.
 - Android build fixes: NDK pinned to 27.0.12077973 (27.1 download broken, disk H: ~4 GB free); long paths -> build-android.ps1 maps W: to the parent folder (subst) so C++ builds stay under 260 chars.
+- Phase 9 DONE 2026-12-12. Version 3.0.0 (build/versionCode 9; old app was 2.3.0/8).
+  - Android: local Windows build fails (C++ object paths > 260 chars; LongPathsEnabled=0 and changing it needs the owner's OK). So the APK is built on GitHub (.github/workflows/android.yml, run 48950290534, artifact etsawaa-team-android-unsigned) and signed locally with scripts/sign-apk.ps1 -> dist-apk/etsawaa-team.apk (cert SHA-256 cb91fd0b...dd4c). scripts/build-android.ps1 only works if long paths get enabled.
+  - iOS: .github/workflows/ios.yml (run 48945092925) -> dist-ipa/etsawaa-team-3.0.0.ipa, published on apps.etsawaa.com.
+  - Repo: local master pushed to fakarlimo/etsawaa-team-app branch `expo` (both workflows run on push to expo).
+  - Leftover: H:\eta (hard-link copy + build output from the failed local build) could not be removed by Claude; the owner can delete it.

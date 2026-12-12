@@ -12,6 +12,11 @@ type Ask = {
 };
 const useAsk = create<{ ask: Ask | null }>(() => ({ ask: null }));
 
+export function cancelConfirmation() {
+  useAsk.getState().ask?.resolve(null);
+  useAsk.setState({ ask: null });
+}
+
 /** Ask a yes/no question. Strings are English keys; they are translated here. */
 export function confirmAction(o: Omit<Ask, 'resolve' | 'input'>): Promise<boolean> {
   return new Promise((resolve) => useAsk.setState({ ask: { ...o, resolve: (v) => resolve(v === true) } }));

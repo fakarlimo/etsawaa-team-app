@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryOptions } from "@tanstack/react-query";
+import { useProfile } from "../../state/session";
 import { randomUUID } from "expo-crypto";
 import i18n from "./i18n";
 import { toast } from "../../ui/Overlays";
@@ -103,6 +104,8 @@ export async function readRows(
   table: keyof DatabaseRows,
   signal?: AbortSignal,
   filter?: { column: string; values: string[] },
+  columns = "*",
+  activeOn?: string,
 ): Promise<Row[]> {
   if (filter && !filter.values.length) return [];
   const rows: Row[] = [];
@@ -126,28 +129,29 @@ export async function readRows(
   let cursor: string | undefined;
   let offset = 0;
   for (;;) {
-    let query = supabase.from(table).select("*").limit(1000);
+    let query = supabase.from(table).select(columns).limit(1000);
     for (const column of order) query = query.order(column);
     // One unique column can use a keyset cursor; a composite key pages by offset.
     if (order.length === 1 && cursor) query = query.gt(order[0], cursor);
     if (order.length > 1) query = query.range(offset, offset + 999);
+    if (activeOn) query = query.lte("starts_on", activeOn).gte("ends_on", activeOn);
     if (filter) query = query.in(filter.column, filter.values);
     const { data, error } = await (signal ? query.abortSignal(signal) : query);
     if (error) throw error;
-    rows.push(...data);
+    rows.push(...data as Row[]);
     if (data.length < 1000) break;
-    cursor = String(data.at(-1)?.[order[0]]);
+    cursor = String(rows.at(-1)?.[order[0]]);
     offset += 1000;
   }
   return rows;
 }
 export function useRows(
   table: keyof DatabaseRows,
-  options: { enabled?: boolean; filter?: { column: string; values: string[] }; refetchInterval?: UseQueryOptions<Row[]>["refetchInterval"] } = {},
+  options: { enabled?: boolean; columns?: string; activeOn?: string; filter?: { column: string; values: string[] }; refetchInterval?: UseQueryOptions<Row[]>["refetchInterval"] } = {},
 ) {
   return useQuery({
-    queryKey: ["rows", table, isDemo() ? "sample" : "live", ...(options.filter ? [options.filter] : [])],
-    queryFn: ({ signal }) => readRows(table, signal, options.filter),
+    queryKey: ["rows", table, isDemo() ? "sample" : "live", useProfile()?.id, options.columns, options.activeOn, ...(options.filter ? [options.filter] : [])],
+    queryFn: ({ signal }) => readRows(table, signal, options.filter, options.columns, options.activeOn),
     refetchInterval: options.refetchInterval,
     enabled: options.enabled,
     staleTime: 30000,
@@ -259,6 +263,44 @@ export async function serverCommand<T = Row>(
 }
 const QUIET_ACTIONS = new Set(["ensure_cycle", "calculate_statement", "check_duplicate", "read_business_thread", "send_business_thread_message"]);
 
+// Include related summaries and detail queries, while keeping unrelated domains fresh.
+function invalidateCommand(cache: ReturnType<typeof useQueryClient>, action: string) {
+  if (["calculate_statement", "check_duplicate"].includes(action)) return;
+  const keys = new Set(["notes"]);
+  const tables = new Set(["notifications"]);
+  const add = (names: string) => names.split(" ").forEach((name) => tables.add(name));
+  if (/appointment|meeting/.test(action)) {
+    add("appointments appointment_outcomes meetings meeting_invitees meeting_notes meeting_chat meeting_comments meeting_media meeting_parts meeting_recordings meeting_sessions");
+  }
+  if (/business|merchant|shipping|packaging|duplicate|comment|appointment|reassign|work_list|daily_list|filter|visibility|transfer|added_by|rename_status/.test(action)) {
+    add("business_records contact_numbers business_comments business_list_meta shipping_companies shipping_offers packaging_suppliers packaging_products packaging_prices work_list_items daily_list_items business_thread_messages business_threads workspace_actions duplicate_reviews business_status_changes business_links business_photos business_voice_notes admin_filter_members target_credits status_filter_visibility employee_filter_visibility admin_filters");
+    for (const key of ["business-history", "business-timeline", "merchant-tab-counts", "saved-filters", "work-list-progress", "credit-business-details"]) keys.add(key);
+    keys.add("work-activity");
+  }
+  if (/rating|star|attendance|adjustment|advance|compensation|salary|pay|statement|credit|cycle|received|request|training|employment|start_date|level|settlement/.test(action)) {
+    add("work_cycles employees employee_training_periods statements target_credits approval_requests daily_ratings rating_reviews attendance_records employee_adjustments employee_cycle_terms compensation_rules statement_items advances payments financial_obligations");
+    for (const key of ["rating-summary", "advances", "advance-limit", "advance-cycles", "staff-in-training", "dashboard-performance", "credit-business-details"]) keys.add(key);
+    add("settlements");
+    keys.add("estimate");
+  }
+  if (/expense|subscription|payment|transfer/.test(action)) add("expenses subscriptions subscription_occurrences payments financial_obligations settlements transfer_items transfer_requests");
+  if (/profile|user|employee|employment|job_title|team|request|level/.test(action)) {
+    add("profiles employees teams team_memberships job_titles manager_permissions identity_documents");
+    for (const key of ["team", "directory", "team-directory", "people-names", "employee-account-pauses", "job-titles", "team-profile", "staff-identity"]) keys.add(key);
+  }
+  if (/setting|lookup/.test(action)) add("system_settings lookup_values");
+  if (/job/.test(action)) add("job_queue");
+  if (/request|payment|received/.test(action)) add("payout_methods employee_notes employee_note_files");
+  if (/appointment|meeting|work_list|business/.test(action)) add("appointments meetings");
+  if (/meeting/.test(action)) { keys.add("meeting-media"); keys.add("meeting-recording"); }
+  if (/shipping/.test(action)) add("shipping_coverage");
+  if (/credit|business|merchant/.test(action)) keys.add("estimate");
+  if (/thread/.test(action)) keys.add("business-thread");
+  if (/payout|request/.test(action)) { keys.add("payout-methods"); add("payout_methods"); }
+  void cache.invalidateQueries({ predicate: ({ queryKey: [root, table] }) =>
+    keys.has(String(root)) || (root === "rows" && (table === 'audit_logs' || tables.has(String(table)))) });
+}
+
 export function useCommand() {
   const cache = useQueryClient();
   return useMutation({
@@ -272,7 +314,7 @@ export function useCommand() {
       key?: string;
     }) => command(action, payload, key),
     onSuccess: (_data, { action }) => {
-      void cache.invalidateQueries();
+      invalidateCommand(cache, action);
       // Opening a cycle or running a calculation saves nothing the user typed.
       if (!QUIET_ACTIONS.has(action)) toast(i18n.t("Saved successfully"));
     },
@@ -304,7 +346,7 @@ export function useRatingMutation() {
   return useMutation({
     mutationFn: ({ name, args }: { name: string; args: Row }) => rpc(name, args),
     onSuccess: () => {
-      void cache.invalidateQueries();
+      invalidateCommand(cache, 'rating');
       toast(i18n.t("Saved successfully"));
     },
     onError: (error) => toast(errorText(error)),
@@ -334,7 +376,7 @@ export function useDeleteMerchants() {
   return useMutation({
     mutationFn: deleteMerchants,
     onSuccess: (result) => {
-      void cache.invalidateQueries();
+      invalidateCommand(cache, 'delete_merchants');
       toast(i18n.t("{{count}} merchants deleted permanently", { count: result.deleted }));
       if (result.skipped) toast(i18n.t("{{count}} merchants were kept because they count toward a target. Archive them instead.", { count: result.skipped }));
     },

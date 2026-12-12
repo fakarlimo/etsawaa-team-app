@@ -30,6 +30,10 @@ const toLocal = (iso: string) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'A
 
 /** Book a staff meeting, or a meeting with a merchant (which also creates an appointment). */
 export function MeetingForm({ visible, onClose, businessId }: { visible: boolean; onClose: () => void; businessId?: string }) {
+  return visible ? <NewMeeting key={businessId} visible onClose={onClose} businessId={businessId} /> : null;
+}
+
+function NewMeeting({ visible, onClose, businessId }: { visible: boolean; onClose: () => void; businessId?: string }) {
   const { t } = useTranslation();
   const profile = useSession((s) => s.profile);
   const mutation = useCommand();

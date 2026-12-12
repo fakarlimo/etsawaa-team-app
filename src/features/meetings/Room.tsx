@@ -1,3 +1,4 @@
+import { useJoin } from './useJoin';
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, PermissionsAndroid, Platform, Pressable, TextInput, View, useWindowDimensions } from 'react-native';
 import { router, type Href } from 'expo-router';
@@ -31,6 +32,7 @@ export function MeetingRoomPage({ id }: { id: string }) {
   const meetings = useRows('meetings', { filter: { column: 'id', values: [id] }, refetchInterval: 5000 });
   const parts = useRows('meeting_parts', { filter: { column: 'meeting_id', values: [id] }, refetchInterval: 5000 }).data ?? [];
   const meeting = meetings.data?.[0];
+  const join = useJoin(meeting);
   const latest = parts.reduce<Row | undefined>((p, r) => (!p || r.part_no > p.part_no ? r : p), undefined);
   const [access, setAccess] = useState<RoomAccess | null>(null);
   const [joining, setJoining] = useState(false);
@@ -39,10 +41,12 @@ export function MeetingRoomPage({ id }: { id: string }) {
   const [mic, setMic] = useState(true);
   const [camera, setCamera] = useState(true);
   const enter = async () => {
+    if (!join.canEnter()) return;
     setJoining(true); setError('');
     try {
+      const access = await meetingRoomToken(id);
       if (!(await askDevices())) throw new Error(t('Allow the microphone to join the meeting.'));
-      setAccess(await meetingRoomToken(id));
+      setAccess(access);
       setJoined(true);
     } catch (e) { setError(errorText(e)); } finally { setJoining(false); }
   };
@@ -71,7 +75,7 @@ export function MeetingRoomPage({ id }: { id: string }) {
       </View>
       <HRow gap={6}><Icon name="circle" size={10} color={c.brand} /><Txt v="small">{t('This meeting is recorded')}</Txt></HRow>
       {error ? <Txt v="small" color={c.brand}>{error}</Txt> : null}
-      <Button icon="video" title={t(joining ? 'Connecting…' : 'Join the meeting')} disabled={joining} onPress={() => void enter()} />
+      {join.wait ? <Txt>{join.wait}</Txt> : join.allowed ? <Button icon="video" title={t(joining ? 'Connecting…' : 'Join the meeting')} disabled={joining} onPress={() => void enter()} /> : null}
       <Txt v="xs" color={c.inkMuted}>{t('Joining is only from the portal. The merchant joins with their guest link.')}</Txt>
     </Screen>
   );

@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { isWebUrl } from './webUrl';
 import { useTranslation } from 'react-i18next';
 import { errorText } from '../portal/lib/api';
 import type { Row } from '../portal/lib/domain';
@@ -27,6 +28,10 @@ function useFormState(fields: FormField[], onSubmit: (v: Row) => Promise<unknown
   const submit = async () => {
     const missing = fields.find((f) => f.required && (!f.show || f.show(v)) && f.type !== 'checkbox' && (v[f.name] === undefined || v[f.name] === null || String(v[f.name]).trim() === ''));
     if (missing) { setError(t('{{field}} is required.', { field: t(missing.label) })); return false; }
+    if (fields.some((f) => f.name === 'meeting_url' && v[f.name] && !isWebUrl(v[f.name]))) {
+      setError(t('invalidMeetingUrl'));
+      return false;
+    }
     setSaving(true); setError('');
     try {
       const out: Row = { ...v };

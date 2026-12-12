@@ -11,7 +11,7 @@ type Variant = keyof typeof T;
 export function Txt({ v = 'body', color, style, children, lines, center }: {
   v?: Variant; color?: string; style?: StyleProp<TextStyle>; children: ReactNode; lines?: number; center?: boolean;
 }) {
-  const { c } = useTheme();
+  const { c, fontFallback } = useTheme();
   const { loading, pulse } = useSkeleton();
   const base: TextStyle = { ...T[v], color: color ?? c.ink, textAlign: center ? 'center' : 'auto', writingDirection: 'auto' };
   if (loading) {
@@ -21,7 +21,7 @@ export function Txt({ v = 'body', color, style, children, lines, center }: {
       </Animated.Text>
     );
   }
-  return <Text numberOfLines={lines} style={[base, style]}>{children}</Text>;
+  return <Text numberOfLines={lines} style={[base, style, fontFallback && { fontFamily: undefined }]}>{children}</Text>;
 }
 
 /** A block that turns grey while the screen loads (for pictures, bars, rings). */
@@ -84,15 +84,16 @@ type BtnKind = 'primary' | 'soft' | 'ghost' | 'blue' | 'ok';
 export function Button({ title, icon, kind = 'primary', small, onPress, style, disabled, full }: {
   title: string; icon?: string; kind?: BtnKind; small?: boolean; onPress?: () => void; style?: StyleProp<ViewStyle>; disabled?: boolean; full?: boolean;
 }) {
-  const { c } = useTheme();
+  const { c, dark, fontFallback } = useTheme();
   const { loading } = useSkeleton();
-  const map: Record<BtnKind, [string, string]> = { primary: [c.hero, '#fff'], soft: [c.brandSoft, c.brand], ghost: [c.cardAlt, c.ink], blue: [c.blue, '#fff'], ok: [c.ok, '#fff'] };
+  const onAccent = dark ? '#101828' : '#fff';
+  const map: Record<BtnKind, [string, string]> = { primary: [c.hero, '#fff'], soft: [c.brandSoft, c.brand], ghost: [c.cardAlt, c.ink], blue: [c.blue, onAccent], ok: [c.ok, onAccent] };
   const [bg, fg] = map[kind];
   return (
     <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled || loading}
       style={({ pressed }) => [{ minHeight: small ? 38 : 48, borderRadius: small ? 12 : radius.button, paddingHorizontal: small ? 14 : 18, backgroundColor: loading ? c.skeleton : bg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, opacity: disabled ? 0.5 : pressed ? 0.85 : 1, alignSelf: full ? 'stretch' : undefined }, style]}>
       {icon ? <Icon name={icon} size={small ? 16 : 18} color={loading ? 'transparent' : fg} /> : null}
-      <Text style={{ fontFamily: font.heavy, fontSize: small ? 13.5 : 15, color: loading ? 'transparent' : fg }}>{title}</Text>
+      <Text style={{ fontFamily: fontFallback ? undefined : font.heavy, fontSize: small ? 13.5 : 15, color: loading ? 'transparent' : fg }}>{title}</Text>
     </Pressable>
   );
 }

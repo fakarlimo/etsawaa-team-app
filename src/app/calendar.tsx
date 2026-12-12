@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Linking, Pressable, View } from 'react-native';
+import { isWebUrl } from '../ui/webUrl';
+import { I18nManager, Linking, Pressable, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useCommand, useDirectory, useRows } from '../portal/lib/api';
@@ -16,6 +17,7 @@ import { Picker } from '../ui/Picker';
 import { Popup, Sheet } from '../ui/Overlays';
 import { AppointmentSheet } from '../features/business/Detail';
 
+const emptyRows: Row[] = [];
 const cairoDay = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(iso));
 const cairoTime = (iso: string, lang: string) => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 type Ev = { id: string; day: string; at?: string; title: string; tone: 'red' | 'blue' | 'ok' | 'violet' | 'warn'; kind: 'appt' | 'meeting' | 'payment'; row: Row };
@@ -27,12 +29,12 @@ export default function CalendarPage() {
   const profile = useSession((s) => s.profile);
   const admin = isAdminRole(profile?.role);
   const query = useRows('appointments');
-  const meetings = useRows('meetings').data ?? [];
-  const business = useRows('business_records').data ?? [];
-  const outcomes = useRows('appointment_outcomes').data ?? [];
-  const obligations = useRows('financial_obligations', { enabled: admin }).data ?? [];
-  const payments = useRows('payments', { enabled: admin }).data ?? [];
-  const people = useDirectory().data ?? [];
+  const meetings = useRows('meetings').data ?? emptyRows;
+  const business = useRows('business_records').data ?? emptyRows;
+  const outcomes = useRows('appointment_outcomes').data ?? emptyRows;
+  const obligations = useRows('financial_obligations', { enabled: admin }).data ?? emptyRows;
+  const payments = useRows('payments', { enabled: admin }).data ?? emptyRows;
+  const people = useDirectory().data ?? emptyRows;
   const mutation = useCommand();
   const [employee, setEmployee] = useState('');
   const [kind, setKind] = useState('');
@@ -43,14 +45,19 @@ export default function CalendarPage() {
   const [cancel, setCancel] = useState<Row | null>(null);
   const [filters, setFilters] = useState(false);
 
-  const rows = (query.data ?? []).filter((a) => (!employee || a.employee_id === employee) && (!kind || a.kind === kind)).map<Row>((a) => ({
-    ...a, name: business.find((b) => b.id === a.business_id)?.name || t('Merchants'), employee: people.find((p) => p.id === a.employee_id)?.full_name || '—',
-  }));
+  const rows = useMemo(() => {
+    const businesses = new Map(business.map((b) => [b.id, b.name]));
+    const employees = new Map(people.map((p) => [p.id, p.full_name]));
+    return (query.data ?? []).filter((a) => (!employee || a.employee_id === employee) && (!kind || a.kind === kind)).map<Row>((a) => ({
+    ...a, name: businesses.get(a.business_id) || t('Merchants'), employee: employees.get(a.employee_id) || '—',
+    }));
+  }, [query.data, employee, kind, business, people, t]);
+  const paid = useMemo(() => new Set(payments.map((p) => p.obligation_id)), [payments]);
   const events: Ev[] = useMemo(() => [
     ...rows.filter((a) => a.status !== 'cancelled').map<Ev>((a) => ({ id: a.id, day: cairoDay(a.starts_at), at: a.starts_at, title: `${a.name} · ${t(label(a.kind))}`, tone: a.status === 'resolved' ? 'ok' : a.kind === 'meeting' ? 'blue' : 'red', kind: 'appt', row: a })),
     ...meetings.filter((m) => m.status !== 'cancelled').map<Ev>((m) => ({ id: `meeting:${m.id}`, day: cairoDay(m.starts_at), at: m.starts_at, title: `${m.title} · ${t('Meeting')}`, tone: 'violet', kind: 'meeting', row: m })),
-    ...(admin ? obligations.filter((o) => !o.voided && !payments.some((p) => p.obligation_id === o.id)).map<Ev>((o) => ({ id: `payment:${o.id}`, day: o.due_on, title: `${o.label} · ${money(o.amount, o.currency, i18n.language)}`, tone: 'warn', kind: 'payment', row: o })) : []),
-  ], [rows, meetings, obligations, payments, admin, t, i18n.language]);
+    ...(admin ? obligations.filter((o) => !o.voided && !paid.has(o.id)).map<Ev>((o) => ({ id: `payment:${o.id}`, day: o.due_on, title: `${o.label} · ${money(o.amount, o.currency, i18n.language)}`, tone: 'warn', kind: 'payment', row: o })) : []),
+  ], [rows, meetings, obligations, paid, admin, t, i18n.language]);
   const toneColor = { red: c.brand, blue: c.blue, ok: c.ok, violet: '#6D28D9', warn: '#B45309' } as const;
   const byDay = useMemo(() => { const m = new Map<string, Ev[]>(); for (const e of events) m.set(e.day, [...(m.get(e.day) ?? []), e]); return m; }, [events]);
 
@@ -70,7 +77,7 @@ export default function CalendarPage() {
         <Txt v="bodyBold" lines={2}>{e.title}</Txt>
         <Txt v="xs" color={c.inkMuted}>{e.at ? cairoTime(e.at, i18n.language) : t('All day')}{e.kind === 'appt' && admin ? ` · ${e.row.employee}` : ''}</Txt>
       </View>
-      <Icon name="chevron-left" size={18} color={c.inkFaint} />
+      <Icon name={I18nManager.isRTL ? 'chevron-left' : 'chevron-right'} size={18} color={c.inkFaint} />
     </Pressable>
   ));
 
@@ -78,11 +85,11 @@ export default function CalendarPage() {
     <View style={{ gap: 12 }}>
       <Card>
         <HRow style={{ justifyContent: 'space-between' }}>
-          <Pressable hitSlop={10} onPress={() => setMonth(new Date(y, mo - 1, 1))}><Icon name="chevron-right" size={22} color={c.ink} /></Pressable>
+          <Pressable hitSlop={10} onPress={() => setMonth(new Date(y, mo - 1, 1))}><Icon name={I18nManager.isRTL ? 'chevron-right' : 'chevron-left'} size={22} color={c.ink} /></Pressable>
           <Pressable onPress={() => { const d = new Date(); setMonth(new Date(d.getFullYear(), d.getMonth(), 1)); setDay(todayIso); }}>
             <Txt v="h3">{new Intl.DateTimeFormat(i18n.language === 'ar' ? 'ar-EG' : 'en-GB', { month: 'long', year: 'numeric' }).format(month)}</Txt>
           </Pressable>
-          <Pressable hitSlop={10} onPress={() => setMonth(new Date(y, mo + 1, 1))}><Icon name="chevron-left" size={22} color={c.ink} /></Pressable>
+          <Pressable hitSlop={10} onPress={() => setMonth(new Date(y, mo + 1, 1))}><Icon name={I18nManager.isRTL ? 'chevron-left' : 'chevron-right'} size={22} color={c.ink} /></Pressable>
         </HRow>
         <View style={{ flexDirection: 'row' }}>{weekdays.map((w, i) => <Txt key={i} v="xs" color={c.inkMuted} center style={{ flex: 1 }}>{w}</Txt>)}</View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
@@ -128,7 +135,7 @@ export default function CalendarPage() {
             [t('Employee'), s.employee], [t('Status'), <Tag key="s" text={t(label(s.status))} />], [t('Notes'), s.notes || '—'],
             [t('Outcome'), t(outcome?.outcome === 'contacted' ? 'Successfully contacted' : outcome?.outcome === 'no_answer' ? 'Contacted — no answer' : outcome ? 'I did not contact the merchant' : '—')],
           ]} />
-          {s.meeting_url ? <Button kind="soft" icon="external-link" title={t('Meeting URL')} onPress={() => void Linking.openURL(s.meeting_url)} /> : null}
+          {s.meeting_url && isWebUrl(s.meeting_url) ? <Button kind="soft" icon="external-link" title={t('Meeting URL')} onPress={() => void Linking.openURL(s.meeting_url)} /> : null}
           {s.status === 'scheduled' && (admin || s.employee_id === profile?.id) ? (
             <HRow><Button kind="soft" title={t('Reschedule')} style={{ flex: 1 }} onPress={() => { setForm(s); setSelected(null); }} /><Button kind="ghost" title={t('Cancel')} style={{ flex: 1 }} onPress={() => { setCancel(s); setSelected(null); }} /></HRow>
           ) : null}

@@ -1,11 +1,9 @@
 import i18n from '../../portal/lib/i18n';
 import { router, type Href } from 'expo-router';
-import { command } from '../../portal/lib/api';
 import type { Row } from '../../portal/lib/domain';
 
-/** Marks a notification read and opens its page (app paths mirror the website paths). */
+/** Open the destination. The shared read hook handles the optimistic update. */
 export function openNotification(n: Row) {
-  if (!n.read_at) void command('read_notifications', { id: n.id }).catch(() => undefined);
   const href = String(n.href || '/notifications');
   const path = href.startsWith('http') ? new URL(href).pathname + new URL(href).search : href;
   router.push((path === '/' ? '/(tabs)' : path) as Href);

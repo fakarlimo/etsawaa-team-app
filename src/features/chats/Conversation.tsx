@@ -46,6 +46,7 @@ export function Conversation({ me, room, rooms, identity, storyReply, ring }: { 
   const [find, setFind] = useState(false);
   const [search, setSearch] = useState('');
   const [queued, setQueued] = useState<Queued[]>([]);
+  const decrypted = useRef(new Map<string, { identity: ChatPrivateKey; revision: string; value: Promise<ChatPayload> }>());
   const [opened, setOpened] = useState<Open[]>([]);
   const [attach, setAttach] = useState(false);
   const [progress, setProgress] = useState<number>();
@@ -70,10 +71,21 @@ export function Conversation({ me, room, rooms, identity, storyReply, ring }: { 
   useEffect(() => { drafts.set(key, text); }, [text, key]);
   useEffect(() => {
     let current = true;
+    const memo = decrypted.current;
+    const ids = new Set(rows.map((row) => row.id));
+    for (const id of memo.keys()) if (!ids.has(id)) memo.delete(id);
     void Promise.all(rows.map(async (row): Promise<Open> => {
       const w = wraps[row.id];
       if (!row.ciphertext || !row.iv || !row.ephemeral_public_key || !w) return { row };
-      try { return { row, payload: await decryptChatMessage(row.id, { ciphertext: row.ciphertext, iv: row.iv, ephemeral_public_key: row.ephemeral_public_key }, me, w, identity) }; } catch { return { row }; }
+      const revision = JSON.stringify([me, row.ciphertext, row.iv, row.ephemeral_public_key, w]);
+      let entry = memo.get(row.id);
+      if (!entry || entry.identity !== identity || entry.revision !== revision) {
+        const value = decryptChatMessage(row.id, { ciphertext: row.ciphertext, iv: row.iv, ephemeral_public_key: row.ephemeral_public_key }, me, w, identity);
+        entry = { identity, revision, value };
+        memo.set(row.id, entry);
+      }
+      try { return { row, payload: await entry.value }; }
+      catch { if (memo.get(row.id) === entry) memo.delete(row.id); return { row }; }
     })).then((m) => { if (current) setOpened(m); });
     return () => { current = false; };
   }, [rows, wraps, me, identity]);
@@ -193,7 +205,7 @@ export function Conversation({ me, room, rooms, identity, storyReply, ring }: { 
       ) : null}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <FlatList ref={list} inverted data={data} keyExtractor={(m) => m.row.id} contentContainerStyle={{ padding: 10, gap: 4 }}
-          onEndReached={() => { if (query.hasNextPage && !query.isFetching && !search) void query.fetchNextPage(); }} onEndReachedThreshold={0.3}
+          onEndReached={() => { if (query.hasNextPage && !query.isFetching && !query.isError && !search) void query.fetchNextPage(); }} onEndReachedThreshold={0.3}
           onScrollToIndexFailed={() => {}}
           ListHeaderComponent={!search ? <View style={{ gap: 6 }}>{queued.map((q) => (
             <View key={q.draft.id} style={{ alignSelf: 'flex-end', maxWidth: '82%', backgroundColor: c.brandSoft, borderRadius: 18, padding: 10, gap: 4 }}>
@@ -204,10 +216,12 @@ export function Conversation({ me, room, rooms, identity, storyReply, ring }: { 
             </View>
           ))}</View> : undefined}
           ListFooterComponent={<View style={{ alignItems: 'center', padding: 12, gap: 6 }}>
+            {query.isError && <><Txt>{t('Something went wrong')}</Txt><Button title={t('Retry')} onPress={() => void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())} /></>}
+            {query.isPending && <Txt>{t('Loading')}</Txt>}
             {query.isFetchingNextPage ? <Txt v="xs" color={c.inkMuted}>{t('Loading')}</Txt> : null}
             {!query.hasNextPage ? <HRow gap={6}><Icon name="lock-keyhole" size={14} color={c.inkMuted} /><Txt v="xs" color={c.inkMuted} center>{t('Messages are encrypted from device to device.')}</Txt></HRow> : null}
           </View>}
-          ListEmptyComponent={!query.isPending ? <Txt v="small" center color={c.inkMuted} style={{ padding: 30 }}>{t(search ? 'No matching messages' : 'No messages yet')}</Txt> : undefined}
+          ListEmptyComponent={query.isSuccess && (!rows.length || opened.length) ? <Txt v="small" center color={c.inkMuted} style={{ padding: 30 }}>{t(search ? 'No matching messages' : 'No messages yet')}</Txt> : undefined}
           renderItem={({ item, index }) => {
             const older = data[index + 1];
             const showDate = !older || dateKey(older.row.created_at) !== dateKey(item.row.created_at);

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Sharing from 'expo-sharing';
@@ -97,7 +97,7 @@ export default function MailRead() {
             injectedJavaScript={measure} onMessage={(e) => { const h = Number(e.nativeEvent.data); if (h > 0) setHeight(Math.min(h + 8, 20000)); }}
             onShouldStartLoadWithRequest={(r) => { if (r.url.startsWith('http') || r.url.startsWith('mailto:')) { void Linking.openURL(r.url); return false; } return true; }}
             javaScriptEnabled setSupportMultipleWindows={false} />
-        ) : <Txt v="body">{'Loading the body of the message.\nLoading the second line.'}</Txt>}
+        ) : q.isLoading ? <ActivityIndicator accessibilityLabel={t('Loading')} color={c.brand} /> : null}
       </View>
       {m?.attachments.length ? (
         <Card style={{ gap: 4 }}>

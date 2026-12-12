@@ -47,7 +47,7 @@ export const MailRow = memo(function MailRow({ m, selecting, selected, onPress, 
     <ReanimatedSwipeable friction={2} overshootFriction={8} rightThreshold={60} leftThreshold={60}
       renderLeftActions={onArchive ? () => action('archive', t('mail.archive'), c.blue) : undefined}
       renderRightActions={onDelete ? () => action('trash', t('Delete'), c.brand) : undefined}
-      onSwipeableOpen={(dir) => { if (dir === 'left') onArchive?.(); else onDelete?.(); }}>
+      onSwipeableOpen={(dir) => { if (dir === 'right') onArchive?.(); else onDelete?.(); }}>
       {row}
     </ReanimatedSwipeable>
   );

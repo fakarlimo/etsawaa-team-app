@@ -1,5 +1,9 @@
 // key: [English, Arabic] — general app words the portal does not have.
 export default {
+  'screenBack': ['Back', 'رجوع'],
+  'profileUnavailable': ['Your account has not been provisioned. Contact your administrator.', 'لم يتم إعداد حسابك بعد. تواصل مع المسؤول.'],
+  'joinWait': ['Join in {{minutes}} min', 'يمكنك الانضمام بعد {{minutes}} دقيقة'],
+  'invalidMeetingUrl': ['Enter a valid HTTPS meeting link.', 'أدخل رابط اجتماع صالحًا يبدأ بـ HTTPS.'],
   'Choose': ['Choose', 'اختر'],
   'More': ['More', 'المزيد'],
   'Password': ['Password', 'كلمة المرور'],

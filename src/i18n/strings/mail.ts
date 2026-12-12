@@ -1,5 +1,8 @@
 // key: [English, Arabic]
 export default {
+  'mail.multiFolder': ['Select only messages that belong to a single folder to move them.', 'لنقل الرسائل، اختر فقط الرسائل الموجودة في مجلد واحد لكل منها.'],
+  'mail.confirmPermanent': ['Permanently delete {{total}} messages? This cannot be undone.', 'هل تريد حذف الرسائل نهائيًا؟ عدد الرسائل {{total}}. لا يمكن التراجع عن الحذف.'],
+  'mail.saveFailed': ['Draft could not be saved. Try again before closing.', 'تعذر حفظ المسودة. حاول مرة أخرى قبل الإغلاق.'],
   'mail.inbox': ['Inbox', 'الوارد'], 'mail.drafts': ['Drafts', 'المسودات'], 'mail.sent': ['Sent', 'المرسل'],
   'mail.archive': ['Archive', 'الأرشيف'], 'mail.junk': ['Spam', 'البريد العشوائي'], 'mail.trash': ['Trash', 'المحذوفات'],
   'mail.archived': ['Moved to the archive', 'نُقلت إلى الأرشيف'],

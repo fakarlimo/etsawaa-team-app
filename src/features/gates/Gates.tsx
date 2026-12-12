@@ -33,18 +33,21 @@ function OutcomeGate() {
   const isAdmin = profile?.role === 'administrator';
   const statusRules = useRows('status_filter_visibility').data ?? [];
   const statuses = employeeStatusOptions('merchant', statusRules, isAdminRole(profile?.role));
-  const appointments = useRows('appointments', { enabled: !!profile && !isAdmin }).data ?? [];
-  const meetings = useRows('meetings', { enabled: !!profile && !isAdmin }).data ?? [];
+  const appointments = useRows('appointments', { enabled: !!profile && !isAdmin, columns: 'id,employee_id,status,starts_at,meeting_id,duration_minutes,business_id,kind', filter: { column: 'employee_id', values: [profile?.id ?? ''] } }).data ?? [];
+  const linked = appointments.filter((a) => a.status === 'scheduled' && a.meeting_id).map((a) => a.meeting_id);
+  const meetingQuery = useRows('meetings', { enabled: !!linked.length, columns: 'id,status', filter: { column: 'id', values: linked } });
+  const meetings = meetingQuery.data ?? [];
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 15000); return () => clearInterval(id); }, []);
   const due = appointments.filter((a) => a.employee_id === profile?.id && a.status === 'scheduled' && Date.parse(a.starts_at) <= now && (() => {
     if (!a.meeting_id) return true;
+    if (meetingQuery.isLoading) return false;
     const m = meetings.find((x) => x.id === a.meeting_id);
     if (!m || ['ended', 'cancelled'].includes(m.status)) return true;
     return now > Date.parse(a.starts_at) + Number(a.duration_minutes || 30) * 60000 + 15 * 60000;
   })()).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
-  const business = useRows('business_records', { enabled: due.length > 0 }).data ?? [];
-  const contacts = useRows('contact_numbers', { enabled: due.length > 0 }).data ?? [];
+  const business = useRows('business_records', { enabled: !!due[0]?.business_id, filter: { column: 'id', values: [due[0]?.business_id] } }).data ?? [];
+  const contacts = useRows('contact_numbers', { columns: 'id,business_id,number', enabled: !!due[0]?.business_id, filter: { column: 'business_id', values: [due[0]?.business_id] } }).data ?? [];
   const mutation = useCommand();
   const appt = due[0];
   const merchant = business.find((b) => b.id === appt?.business_id);

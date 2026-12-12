@@ -63,6 +63,7 @@ const useToastStore = create<{ text: string | null; action: ToastAction | null; 
   hide: () => set({ text: null, action: null }),
 }));
 /** Short message at the bottom. Pass an action for an "Undo" button. */
+export const clearToast = () => useToastStore.getState().hide();
 export const toast = (t: string, action?: ToastAction) => useToastStore.getState().show(t, action);
 
 export function ToastHost() {

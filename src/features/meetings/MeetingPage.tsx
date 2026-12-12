@@ -1,3 +1,4 @@
+import { useJoin } from './useJoin';
 import { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, View, useWindowDimensions } from 'react-native';
 import { router, type Href } from 'expo-router';
@@ -37,6 +38,7 @@ export function MeetingPage({ id }: { id: string }) {
   const only = { column: 'meeting_id', values: id ? [id] : [] };
   const meetings = useRows('meetings', { filter: { column: 'id', values: [id] }, enabled: !!id, refetchInterval: 5000 });
   const meeting = meetings.data?.[0];
+  const join = useJoin(meeting);
   const invites = useRows('meeting_invitees', { filter: only }).data ?? [];
   const parts = useRows('meeting_parts', { filter: only }).data ?? [];
   const sessions = useRows('meeting_sessions', { filter: only }).data ?? [];
@@ -46,7 +48,7 @@ export function MeetingPage({ id }: { id: string }) {
   const comments = useRows('meeting_comments', { filter: only });
   const chat = useRows('meeting_chat', { filter: only }).data ?? [];
   const people = useTeamDirectory().data ?? [];
-  const business = useRows('business_records').data ?? [];
+  const business = useRows('business_records', { enabled: meeting?.kind === 'merchant' && !!meeting.business_id, columns: 'id,name', filter: { column: 'id', values: [meeting?.business_id] } }).data ?? [];
   const names = usePeopleNames().data ?? [];
   const admin = isAdminRole(profile?.role);
   if (!meetings.isPending && !meeting) return <Screen title={t('Meeting')}><Empty icon="video-off" title={t('Meeting not found')} text={t('It may have been cancelled, or you are not invited.')} /></Screen>;
@@ -122,7 +124,7 @@ export function MeetingPage({ id }: { id: string }) {
           {m.status === 'cancelled' ? <Tag tone="gray" text={t('Cancelled')} /> : null}
           {m.status === 'live' ? <Tag icon="circle" tone="red" text={t('Live now')} /> : null}
         </HRow>
-        {['scheduled', 'live'].includes(m.status) ? <Button icon="play" title={t('Join')} onPress={() => router.push(`/meetings/${id}/room` as Href)} /> : null}
+        {join.wait ? <Txt>{join.wait}</Txt> : join.allowed ? <Button icon="play" title={t('Join')} onPress={() => router.push(`/meetings/${id}/room` as Href)} /> : null}
       </View> : undefined}>
       {meeting ? <SwipeTabs items={[
         { key: 'recording', label: t('The recording'), render: () => recordingTab },

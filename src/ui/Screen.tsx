@@ -1,5 +1,6 @@
 import { I18nManager, RefreshControl, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import type { ReactNode } from 'react';
@@ -24,6 +25,7 @@ export function Screen({ title, sub, actions, back = true, top, below, children,
 }) {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
+  const { t } = useTranslation();
   const canBack = back && router.canGoBack();
   const pad = { padding: 16, paddingBottom: tabbed ? BAR_SPACE : footer ? 16 : 30 + insets.bottom, gap: 14 };
   return (
@@ -32,7 +34,7 @@ export function Screen({ title, sub, actions, back = true, top, below, children,
       <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 16 }}>
         {top ?? (
           <Row gap={8} style={{ minHeight: 48 }}>
-            {canBack ? <HeaderButton icon={I18nManager.isRTL ? 'arrow-right' : 'arrow-left'} label="back" onPress={() => router.back()} /> : null}
+            {canBack ? <HeaderButton icon={I18nManager.isRTL ? 'arrow-right' : 'arrow-left'} label={t('screenBack')} onPress={() => router.back()} /> : null}
             <View style={{ flex: 1 }}>
               <Txt v="title" color="#fff" lines={1}>{title ?? ''}</Txt>
               {sub ? <Txt v="xs" color="rgba(255,255,255,0.85)" lines={1}>{sub}</Txt> : null}

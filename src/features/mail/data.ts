@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSession } from '../../state/session';
 import { mail } from '../../api/mail';
 
 export type Addr = { name: string | null; email: string };
@@ -27,8 +28,9 @@ export const GROUP_COLORS: Record<string, string> = {
 export const ROLE_ICON: Record<string, string> = { inbox: 'inbox', drafts: 'file-pen', sent: 'send', archive: 'archive', junk: 'shield-alert', trash: 'trash' };
 export const ROLE_LABEL: Record<string, string> = { inbox: 'mail.inbox', drafts: 'mail.drafts', sent: 'mail.sent', archive: 'mail.archive', junk: 'mail.junk', trash: 'mail.trash' };
 
+const useMailboxOwner = () => useSession((s) => s.mailEmail);
 export const useMailboxes = () => useQuery({
-  queryKey: ['mail', 'boxes'],
+  queryKey: ['mail', 'boxes', useMailboxOwner()],
   queryFn: async () => (await mail.mailboxes()).mailboxes as Mailbox[],
   staleTime: 20_000,
   refetchInterval: 60_000,
@@ -37,7 +39,7 @@ export const useMailboxes = () => useQuery({
 export const PAGE = 40;
 export function useMessages(params: { mailboxId?: string; q?: string; filter?: string }) {
   return useInfiniteQuery({
-    queryKey: ['mail', 'list', params],
+    queryKey: ['mail', 'list', useMailboxOwner(), params],
     enabled: !!params.mailboxId || !!params.q,
     initialPageParam: 0,
     queryFn: async ({ pageParam }) => {
@@ -51,14 +53,14 @@ export function useMessages(params: { mailboxId?: string; q?: string; filter?: s
 }
 
 export const useMessage = (id: string, showImages = false) => useQuery({
-  queryKey: ['mail', 'msg', id, showImages],
+  queryKey: ['mail', 'msg', useMailboxOwner(), id, showImages],
   queryFn: async () => (await mail.message(id, showImages)).message as FullMessage,
   staleTime: 5 * 60_000,
 });
 
-export const useMailSettings = () => useQuery({ queryKey: ['mail', 'settings'], queryFn: () => mail.settings() as Promise<MailSettings> });
+export const useMailSettings = () => useQuery({ queryKey: ['mail', 'settings', useMailboxOwner()], queryFn: () => mail.settings() as Promise<MailSettings> });
 export const useDirectory = () => useQuery({
-  queryKey: ['mail', 'directory'], staleTime: 10 * 60_000,
+  queryKey: ['mail', 'directory', useMailboxOwner()], staleTime: 10 * 60_000,
   queryFn: async () => ((await mail.directory()).people ?? []) as { name: string; email: string }[],
 });
 

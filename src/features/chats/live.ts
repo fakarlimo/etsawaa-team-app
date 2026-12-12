@@ -34,15 +34,18 @@ export function useChatIdentity(user: string) {
     let alive = true;
     void (async () => {
       const backup = key.data as ChatKey | null;
-      let found = backup ? await deviceKey(user, fingerprint(backup)) : undefined;
+      let found = backup ? await deviceKey(user, fingerprint(backup)).catch(() => undefined) : undefined;
       if (!found) {
         const secret = await rpc<string>('chat_key_secret', {});
         if (backup) {
-          try { found = await unlockChatIdentity(secret, backup); await saveDeviceKey(user, fingerprint(backup), found); } catch { found = undefined; }
-        }
-        if (!found) {
+          // A failed unlock must never authorize replacement of an existing identity.
+          found = await unlockChatIdentity(secret, backup);
+          const recovered = found;
+          const persist = () => saveDeviceKey(user, fingerprint(backup), recovered);
+          await persist().catch(persist).catch(() => undefined);
+        } else {
           const made = await createChatIdentity(secret);
-          const saved = await chatSaveIdentity(made.backup, backup?.rotated_at ?? null, !!backup);
+          const saved = await chatSaveIdentity(made.backup, null, false);
           await saveDeviceKey(user, fingerprint(saved), made.privateKey);
           cache.setQueryData(['hug-chat', user, 'keys'], saved);
           return;

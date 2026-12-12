@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,6 +15,12 @@ import { Popup, toast } from '../../ui/Overlays';
 import { sizeText, useDirectory, useMailSettings, type Addr, type Attachment, type FullMessage } from '../../features/mail/data';
 
 const EMAIL = /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[^\s@<>(),;:"]+$/;
+function messageText(message: FullMessage) {
+  if (message.textBody?.trim()) return message.textBody;
+  return (message.editableHtml || '').replace(/<br\s*\/?>|<\/(p|div|li)>/gi, '\n')
+    .replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').trim();
+}
 const MAX = 25 * 1024 * 1024;
 type Field = 'to' | 'cc' | 'bcc';
 
@@ -37,11 +43,15 @@ export default function Compose() {
   const [files, setFiles] = useState<(Attachment & { uploading?: boolean })[]>([]);
   const [quote, setQuote] = useState<{ head: string; text: string; html: string } | null>(null);
   const [thread, setThread] = useState<{ inReplyTo: string; references: string[] }>({ inReplyTo: '', references: [] });
-  const [draftId, setDraftId] = useState<string | null>(p.draft ?? null);
+  const draft = useRef<string | null>(null);
+  const [ready, setReady] = useState(!p.draft && !p.from);
+  const [failed, setFailed] = useState(false);
+  const [attempt, retry] = useState(0);
   const [sending, setSending] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [discard, setDiscard] = useState(false);
-  const dirty = useRef(false);
+  const [revision, setRevision] = useState(0);
   const loaded = useRef(false);
   const bodySel = useRef({ start: 0, end: 0 });
 
@@ -50,18 +60,22 @@ export default function Compose() {
     if (loaded.current) return;
     const id = p.draft || p.from;
     if (!id) { loaded.current = true; return; }
+    let active = true;
     void mail.message(id).then((r) => {
+      if (!active) return;
       const m = r.message as FullMessage;
-      loaded.current = true;
       if (p.draft) {
+        if (!m.keywords?.$draft) throw new Error('NOT_DRAFT');
+        draft.current = id;
+        setSavedRevision(0);
         setRcpt({ to: m.to ?? [], cc: m.cc ?? [], bcc: m.bcc ?? [] }); setShowCc(!!(m.cc?.length || m.bcc?.length));
-        setSubject(m.subject ?? ''); setBody(m.textBody ?? ''); setFiles(m.attachments);
+        setSubject(m.subject ?? ''); setBody(messageText(m)); setFiles(m.attachments);
         setThread({ inReplyTo: m.inReplyTo, references: m.references });
         return;
       }
       const from = m.replyTo?.length ? m.replyTo : (m.from ?? []);
       const head = t('mail.quoteHead', { date: new Date(m.receivedAt).toLocaleString(i18n.language === 'ar' ? 'ar-EG' : 'en-GB'), name: m.from?.[0]?.name || m.from?.[0]?.email || '' });
-      setQuote({ head, text: m.textBody, html: m.editableHtml });
+      setQuote({ head, text: messageText(m), html: m.editableHtml });
       if (p.mode === 'forward') {
         { const sj = m.subject ?? ''; setSubject(/^fwd?:/i.test(sj) ? sj : `Fwd: ${sj}`); }
         setFiles(m.attachments);
@@ -71,36 +85,78 @@ export default function Compose() {
         setRcpt({ to: from, cc: others, bcc: [] }); setShowCc(!!others.length);
         setThread({ inReplyTo: m.headerMessageId, references: [...m.references, m.headerMessageId].filter(Boolean) });
       }
-    }).catch(() => { loaded.current = true; });
-  }, [p.draft, p.from, p.mode, me, t, i18n.language]);
+    }).then(() => { if (active) { loaded.current = true; setReady(true); } })
+      .catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [attempt, p.draft, p.from, p.mode, me, t, i18n.language]);
 
   // Signature once for new messages.
   useEffect(() => {
-    if (!p.draft && settings.data?.signature && !body && !dirty.current) setBody(`\n\n-- \n${settings.data.signature}`);
-  }, [settings.data, p.draft, body]);
+    if (!p.draft && settings.data?.signature && !body && !revision) setBody(`\n\n-- \n${settings.data.signature}`);
+  }, [settings.data, p.draft, body, revision]);
 
+  const recipientsFor = (field: Field) => {
+    const addresses = new Map(rcpt[field].map((a) => [a.email.toLowerCase(), a]));
+    for (const part of typing[field].split(/[,;\s،]+/).filter(Boolean)) {
+      const email = part.includes('@') ? part : `${part}@etsawaa.com`;
+      if (!addresses.has(email.toLowerCase())) addresses.set(email.toLowerCase(), { email, name: null });
+    }
+    return [...addresses.values()];
+  };
   const payload = () => ({
-    to: rcpt.to, cc: rcpt.cc, bcc: rcpt.bcc, subject, textBody: body,
+    to: recipientsFor('to'), cc: recipientsFor('cc'), bcc: recipientsFor('bcc'), subject, textBody: body,
     inReplyTo: thread.inReplyTo || undefined, references: thread.references,
     attachments: files.filter((f) => !f.uploading).map(({ blobId, name, type, size }) => ({ blobId, name, type, size })),
   });
 
-  // Save the draft by itself a few seconds after each change.
+  const queue = useRef(Promise.resolve());
+  const saved = useRef(0);
+  const locked = useRef(false);
+  const [finished, setFinished] = useState(false);
+  const [savedRevision, setSavedRevision] = useState(0);
+  const save = () => {
+    const version = revision;
+    const data = payload();
+    const write = queue.current.then(async () => {
+      if (saved.current >= version) return;
+      const textBody = quote ? [data.textBody, quote.head, quote.text.split('\n').map((line) => '> ' + line).join('\n')].join('\n\n') : data.textBody;
+      const result = await mail.saveDraft({ ...data, textBody, replaceServerDraftId: draft.current });
+      draft.current = result.serverDraftId;
+      saved.current = version;
+      setSavedRevision(version);
+      setError('');
+      void qc.invalidateQueries({ queryKey: ['mail', 'list'] });
+    });
+    queue.current = write.catch(() => setError(t('mail.saveFailed')));
+    return write;
+  };
   useEffect(() => {
-    if (!dirty.current) return;
-    const id = setTimeout(() => {
-      void mail.saveDraft({ ...payload(), replaceServerDraftId: draftId }).then((r) => { setDraftId(r.serverDraftId); void qc.invalidateQueries({ queryKey: ['mail', 'list'] }); }).catch(() => undefined);
-    }, 4000);
+    if (!ready || !revision || busy || finished || files.some((f) => f.uploading)) return;
+    const id = setTimeout(() => { if (!locked.current) void save().catch(() => undefined); }, 4000);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rcpt, subject, body, files]);
-  const change = <T,>(fn: (v: T) => void) => (v: T) => { dirty.current = true; fn(v); };
+  }, [revision, ready, busy, finished, files]);
+  const begin = () => {
+    if (!ready || locked.current) return false;
+    if (files.some((f) => f.uploading)) { toast(t('mail.waitUpload')); return false; }
+    locked.current = true;
+    setBusy(true);
+    return true;
+  };
+  const unlock = () => { locked.current = false; setSending(false); setBusy(false); };
+  const disable = usePreventRemove(ready && !finished && (busy || revision > savedRevision || files.some((f) => f.uploading)), ({ repeat }) => {
+    if (!begin()) return;
+    void save().then(() => { setFinished(true); repeat(); }).catch(unlock);
+  });
+  const leave = () => { setFinished(true); disable(); router.back(); };
+  const markDirty = () => setRevision((v) => v + 1);
+  const change = <T,>(fn: (v: T) => void) => (v: T) => { markDirty(); fn(v); };
 
   const addAddr = (f: Field, raw: string) => {
     const parts = raw.split(/[,;\s،]+/).map((s) => s.trim()).filter(Boolean);
     if (!parts.length) return;
     const next = parts.map((s) => (s.includes('@') ? s : `${s}@etsawaa.com`));
-    dirty.current = true;
+    markDirty();
     setRcpt((r) => ({ ...r, [f]: [...r[f], ...next.filter((e) => !r[f].some((a) => a.email === e)).map((email) => ({ name: dir.data?.find((d) => d.email === email)?.name ?? null, email }))] }));
     setTyping((x) => ({ ...x, [f]: '' }));
   };
@@ -121,37 +177,45 @@ export default function Compose() {
       setFiles((x) => [...x, { blobId: temp, name: a.name, type: a.mimeType ?? 'application/octet-stream', size: a.size ?? 0, uploading: true }]);
       try {
         const up = await mail.upload(a.uri, a.name, a.mimeType ?? 'application/octet-stream');
-        dirty.current = true;
+        markDirty();
         setFiles((x) => x.map((f) => (f.blobId === temp ? up : f)));
       } catch { setFiles((x) => x.filter((f) => f.blobId !== temp)); toast(t('mail.uploadFailed')); }
     }
   };
 
   const send = async () => {
-    const all = [...rcpt.to, ...rcpt.cc, ...rcpt.bcc];
-    (['to', 'cc', 'bcc'] as Field[]).forEach((f) => typing[f] && addAddr(f, typing[f]));
+    const message = payload();
+    const all = [...message.to, ...message.cc, ...message.bcc];
     const bad = all.find((a) => !EMAIL.test(a.email));
     if (bad) { setError(t('mail.badAddress', { email: bad.email })); return; }
-    if (!all.length && !typing.to.trim()) { setError(t('mail.needRecipient')); return; }
+    if (!all.length) { setError(t('mail.needRecipient')); return; }
     if (files.some((f) => f.uploading)) { toast(t('mail.waitUpload')); return; }
-    setSending(true); setError('');
+    if (!begin()) return;
+    setSending(true);
+    setError('');
+    await queue.current;
     try {
-      await mail.send({ ...payload(), quoteHead: quote?.head, quoteText: quote?.text, quoteHtml: quote?.html, draftIdToDelete: draftId });
+      await mail.send({ ...message, quoteHead: quote?.head, quoteText: quote?.text, quoteHtml: quote?.html, draftIdToDelete: draft.current });
       await qc.invalidateQueries({ queryKey: ['mail'] });
-      toast(t('mail.sentToast')); router.back();
+      toast(t('mail.sentToast')); leave();
     } catch (e) {
       setError(e instanceof MailError ? (e.code === 'TOO_LARGE' ? t('mail.tooLarge') : e.code === 'BAD_ADDRESS' ? e.message : t('mail.sendFailed')) : t('mail.sendFailed'));
-    } finally { setSending(false); }
+      unlock();
+    }
   };
   const doDiscard = async () => {
     setDiscard(false);
-    if (draftId) await mail.deleteDraft(draftId).catch(() => undefined);
-    await qc.invalidateQueries({ queryKey: ['mail'] });
-    router.back();
+    if (!begin()) return;
+    await queue.current;
+    try {
+      if (draft.current) await mail.deleteDraft(draft.current);
+      await qc.invalidateQueries({ queryKey: ['mail'] });
+      leave();
+    } catch { setError(t('Something went wrong')); unlock(); }
   };
   const insert = (text: string) => {
     const { start, end } = bodySel.current;
-    dirty.current = true;
+    markDirty();
     setBody((b) => b.slice(0, start) + text + b.slice(end));
   };
 
@@ -160,13 +224,13 @@ export default function Compose() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
         <Txt v="small" color={c.inkMuted} style={{ width: 44 }}>{label}</Txt>
         {rcpt[f].map((a) => (
-          <Pressable key={a.email} onPress={() => { dirty.current = true; setRcpt((r) => ({ ...r, [f]: r[f].filter((x) => x.email !== a.email) })); }}
+          <Pressable key={a.email} onPress={() => { markDirty(); setRcpt((r) => ({ ...r, [f]: r[f].filter((x) => x.email !== a.email) })); }}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: EMAIL.test(a.email) ? c.blueSoft : c.brandSoft, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
             <Txt v="xs" color={EMAIL.test(a.email) ? c.blue : c.brand} style={{ fontFamily: font.bold }}>{a.name || a.email}</Txt>
             <Icon name="x" size={12} color={c.inkMuted} />
           </Pressable>
         ))}
-        <TextInput value={typing[f]} onChangeText={(v) => { if (/[,;\s،]$/.test(v)) addAddr(f, v); else setTyping((x) => ({ ...x, [f]: v })); }}
+        <TextInput editable={!busy} value={typing[f]} onChangeText={(v) => { markDirty(); if (/[,;\s،]$/.test(v)) addAddr(f, v); else setTyping((x) => ({ ...x, [f]: v })); }}
           onFocus={() => setFocus(f)} onBlur={() => { if (typing[f]) addAddr(f, typing[f]); }} onSubmitEditing={() => addAddr(f, typing[f])}
           autoCapitalize="none" autoCorrect={false} keyboardType="email-address" placeholder={rcpt[f].length ? '' : t('mail.rcptHint')} placeholderTextColor={c.inkFaint}
           style={{ flex: 1, minWidth: 120, fontFamily: font.medium, fontSize: 15, color: c.ink, paddingVertical: 4, textAlign: 'left' }} />
@@ -185,14 +249,21 @@ export default function Compose() {
     </View>
   );
 
+  if (!ready) return (
+    <View style={{ flex: 1, justifyContent: 'center', padding: 24, gap: 16, backgroundColor: c.surface }}>
+      <Txt>{failed ? t('Something went wrong') : t('Loading')}</Txt>
+      {failed && <Button title={t('Retry')} onPress={() => { setFailed(false); retry((v) => v + 1); }} />}
+      <Button kind="ghost" title={t('Close')} onPress={() => router.back()} />
+    </View>
+  );
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: c.surface }}>
+    <KeyboardAvoidingView pointerEvents={busy ? 'none' : 'auto'} behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: c.surface }}>
       <View style={{ backgroundColor: c.hero, paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 12 }}>
         <Row gap={8}>
           <HeaderButton icon="x" label={t('Close')} onPress={() => router.back()} />
           <Txt v="title" color="#fff" style={{ flex: 1 }}>{t(p.mode === 'forward' ? 'mail.forward' : p.from ? 'mail.reply' : 'mail.compose')}</Txt>
           <HeaderButton icon="trash" label={t('mail.discard')} onPress={() => setDiscard(true)} />
-          <Button small kind="ghost" icon="send" title={t(sending ? 'mail.sending' : 'mail.send')} disabled={sending} onPress={() => void send()} />
+          <Button small kind="ghost" icon="send" title={t(sending ? 'mail.sending' : 'mail.send')} disabled={busy} onPress={() => void send()} />
         </Row>
       </View>
       <ScrollView contentContainerStyle={{ padding: 16, gap: 4, paddingBottom: insets.bottom + 30 }} keyboardShouldPersistTaps="handled">
@@ -200,7 +271,7 @@ export default function Compose() {
         {recipients('to', t('mail.to'))}
         {showCc ? recipients('cc', t('mail.cc')) : null}
         {showCc ? recipients('bcc', t('mail.bcc')) : null}
-        <TextInput value={subject} onChangeText={change(setSubject)} placeholder={t('mail.subject')} placeholderTextColor={c.inkFaint}
+        <TextInput editable={!busy} value={subject} onChangeText={change(setSubject)} placeholder={t('mail.subject')} placeholderTextColor={c.inkFaint}
           style={{ fontFamily: font.bold, fontSize: 16, color: c.ink, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: c.line, textAlign: 'auto' }} />
         <Row gap={6} style={{ paddingVertical: 8 }}>
           <Button small kind="ghost" icon="paperclip" title={t('mail.attach')} onPress={() => void attach()} />
@@ -211,15 +282,15 @@ export default function Compose() {
           <Row key={f.blobId} gap={10} style={{ backgroundColor: c.card, borderRadius: 14, padding: 10 }}>
             <Icon name={f.uploading ? 'loader' : 'file'} size={18} color={c.blue} />
             <View style={{ flex: 1 }}><Txt v="small" lines={1} style={{ fontFamily: font.bold }}>{f.name}</Txt><Txt v="xs" color={c.inkMuted}>{f.uploading ? t('mail.uploading') : sizeText(f.size)}</Txt></View>
-            <Pressable onPress={() => { dirty.current = true; setFiles((x) => x.filter((y) => y.blobId !== f.blobId)); }} hitSlop={8}><Icon name="x" size={18} color={c.inkMuted} /></Pressable>
+            <Pressable onPress={() => { markDirty(); setFiles((x) => x.filter((y) => y.blobId !== f.blobId)); }} hitSlop={8}><Icon name="x" size={18} color={c.inkMuted} /></Pressable>
           </Row>
         ))}
-        <TextInput value={body} onChangeText={change(setBody)} multiline placeholder={t('mail.bodyHint')} placeholderTextColor={c.inkFaint}
+        <TextInput editable={!busy} value={body} onChangeText={change(setBody)} multiline placeholder={t('mail.bodyHint')} placeholderTextColor={c.inkFaint}
           onSelectionChange={(e) => { bodySel.current = e.nativeEvent.selection; }}
           style={{ minHeight: 260, fontFamily: font.regular, fontSize: 16, lineHeight: 24, color: c.ink, textAlignVertical: 'top', textAlign: 'auto', paddingTop: 8 }} />
         {quote ? <View style={{ borderStartWidth: 3, borderStartColor: c.line, paddingStart: 10, gap: 4 }}><Txt v="xs" color={c.inkMuted}>{quote.head}</Txt><Txt v="xs" color={c.inkMuted} lines={8}>{quote.text}</Txt></View> : null}
         {error ? <Note icon="circle-alert" tone="red">{error}</Note> : null}
-        {draftId ? <Txt v="xs" color={c.inkFaint}>{t('mail.draftSaved')}</Txt> : null}
+        {savedRevision === revision && (revision > 0 || p.draft) ? <Txt v="xs" color={c.inkFaint}>{t('mail.draftSaved')}</Txt> : null}
       </ScrollView>
       <Popup visible={discard} onClose={() => setDiscard(false)}>
         <Txt v="h2">{t('mail.discardTitle')}</Txt>

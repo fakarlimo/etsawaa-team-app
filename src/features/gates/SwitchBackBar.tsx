@@ -1,3 +1,4 @@
+import { useProfile } from '../../state/session';
 import { useEffect } from 'react';
 import { Pressable, View } from 'react-native';
 import { router, type Href } from 'expo-router';
@@ -14,8 +15,9 @@ export function SwitchBackBar() {
   const info = useSwitchBack((s) => s.info);
   const load = useSwitchBack((s) => s.load);
   const cache = useQueryClient();
-  useEffect(() => { void load(); }, [load]);
-  if (!info) return null;
+  const profile = useProfile();
+  useEffect(() => { if (profile) void load(profile.id); }, [load, profile]);
+  if (!info || info.target_id !== profile?.id) return null;
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', top: insets.top + 6, start: 12, end: 12, alignItems: 'center' }}>
       <Pressable onPress={async () => { await switchBack(); cache.clear(); router.replace('/users' as Href); }}

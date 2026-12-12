@@ -1,5 +1,6 @@
 import { randomUUID } from 'expo-crypto';
-import { File, Paths } from 'expo-file-system';
+import { chatFiles as memo, privateDirectory } from '../../state/private-files';
+import { File } from 'expo-file-system';
 import { fetch as expoFetch } from 'expo/fetch';
 import { rpc, supabase } from '../../portal/lib/api';
 import type { DatabaseRows } from '../../portal/types/database.generated';
@@ -109,15 +110,16 @@ export async function downloadChatBytes(bucket: Bucket, path: string): Promise<U
 }
 
 /** Download, decrypt and keep a chat file in the cache; returns a file:// address for images, audio and video. */
-const memo = new Map<string, Promise<string>>();
 export function chatFileUri(bucket: Bucket, path: string, media?: Pick<ChatMedia, 'key' | 'iv' | 'path' | 'mime' | 'name'>) {
+  const directory = privateDirectory();
   const key = `${bucket}/${path}`;
   if (!memo.has(key)) {
     memo.set(key, (async () => {
       const ext = (media?.name?.split('.').pop() || media?.mime?.split('/')[1] || 'bin').replace(/[^a-z0-9]/gi, '').slice(0, 5);
-      const file = new File(Paths.cache, `chat-${path.replace(/[^a-z0-9]/gi, '_').slice(-80)}.${ext}`);
+      const file = new File(directory(), `chat-${path.replace(/[^a-z0-9]/gi, '_').slice(-80)}.${ext}`);
       if (!file.exists) {
         const bytes = await downloadChatBytes(bucket, path);
+        directory();
         file.create({ overwrite: true });
         file.write(media ? decryptChatBytes(bytes, media) : bytes);
       }

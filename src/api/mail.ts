@@ -1,3 +1,4 @@
+import { privateDirectory } from '../state/private-files';
 import { secure } from '../state/storage';
 
 /**
@@ -24,44 +25,71 @@ async function raw(path: string, init: RequestInit & { token?: string } = {}) {
   return body;
 }
 
+let generation = 0;
 let refreshing: Promise<string | null> | null = null;
 async function accessToken(): Promise<string | null> {
+  const start = generation;
   const [tok, exp] = await Promise.all([secure.get(K.access), secure.get(K.exp)]);
-  if (tok && exp && Date.parse(exp) - Date.now() > 60_000) return tok;
-  if (!refreshing) refreshing = refresh().finally(() => { refreshing = null; });
+  if (start !== generation) return null;
+  if (tok && exp && Number(exp) - Date.now() > 60_000) return tok;
+  return refreshOnce();
+}
+function refreshOnce() {
+  const start = generation;
+  if (!refreshing) refreshing = refresh(start).finally(() => { if (start === generation) refreshing = null; });
   return refreshing;
 }
 
-async function refresh(): Promise<string | null> {
+async function refresh(start: number): Promise<string | null> {
   const rt = await secure.get(K.refresh);
-  if (!rt) return null;
+  if (!rt || start !== generation) return null;
   try {
     const b = await raw('auth/refresh', { method: 'POST', body: JSON.stringify({ refreshToken: rt }) });
+    if (start !== generation) return null;
     await save(b);
-    return b.accessToken;
+    return start === generation ? b.accessToken : null;
   } catch (e) {
-    if (e instanceof MailError && e.status === 401) { await clear(); onRevoked?.(); }
+    if (start === generation && e instanceof MailError && e.status === 401) await revoke();
     return null;
   }
 }
 
-async function save(b: { accessToken: string; refreshToken: string; expiresAt: string }) {
+async function save(b: { accessToken: string; refreshToken: string; expiresAt: number }) {
   await Promise.all([secure.set(K.access, b.accessToken), secure.set(K.refresh, b.refreshToken), secure.set(K.exp, String(b.expiresAt))]);
 }
-async function clear() { await Promise.all(Object.values(K).map((k) => secure.del(k))); }
+async function clear() {
+  generation++;
+  refreshing = null;
+  await Promise.all(Object.values(K).map((k) => secure.del(k)));
+}
+async function revoke() {
+  onRevoked?.();
+  await clear();
+}
 
 /** Authenticated call; one retry after a refresh on 401. */
 export async function mailApi<T = any>(path: string, init: RequestInit = {}): Promise<T> {
+  const start = generation;
   let tok = await accessToken();
   if (!tok) throw new MailError('NO_SESSION', 'Not signed in', 401);
   try {
-    return await raw(path, { ...init, token: tok });
+    const response = await raw(path, { ...init, token: tok });
+    if (start !== generation) throw new MailError('NO_SESSION', 'Not signed in', 401);
+    return response;
   } catch (e) {
-    if (e instanceof MailError && e.code === 'ACCOUNT_REVOKED') { await clear(); onRevoked?.(); throw e; }
+    if (start !== generation) throw e;
+    if (e instanceof MailError && e.code === 'ACCOUNT_REVOKED') { await revoke(); throw e; }
     if (e instanceof MailError && e.status === 401) {
-      tok = await refresh();
-      if (!tok) throw e;
-      return raw(path, { ...init, token: tok });
+      tok = await refreshOnce();
+      if (!tok || start !== generation) throw e;
+      try {
+        const response = await raw(path, { ...init, token: tok });
+        if (start !== generation) throw e;
+        return response;
+      } catch (retry) {
+        if (start === generation && retry instanceof MailError && retry.status === 401) await revoke();
+        throw retry;
+      }
     }
     throw e;
   }
@@ -71,17 +99,19 @@ export const mail = {
   /** A bare name gets @etsawaa.com added by the server. */
   async login(email: string, password: string, deviceName: string) {
     const b = await raw('auth/login', { method: 'POST', body: JSON.stringify({ email, password, deviceName }) });
+    generation++;
+    refreshing = null;
     await save(b);
     await secure.set(K.email, b.account.email);
     return b as { account: MailAccount; mailboxes: unknown[]; pushConfigured: boolean };
   },
   async logout() {
-    const tok = await secure.get(K.access);
-    await raw('auth/logout', { method: 'POST', token: tok ?? undefined }).catch(() => undefined);
+    const tok = await secure.get(K.access).catch(() => null);
     await clear();
+    if (tok) await raw('auth/logout', { method: 'POST', token: tok }).catch(() => undefined);
   },
   /** Keep the new tokens the server returns after a password change. */
-  adoptTokens: (b: { accessToken: string; refreshToken: string; expiresAt: string }) => save(b),
+  adoptTokens: (b: { accessToken: string; refreshToken: string; expiresAt: number }) => save(b),
   signedInEmail: () => secure.get(K.email),
   hasSession: async () => !!(await secure.get(K.refresh)),
   bootstrap: () => mailApi('bootstrap'),
@@ -111,13 +141,15 @@ export const mail = {
   },
   /** Download an attachment to the cache folder and return its local uri. */
   async download(blobId: string, name: string, type: string) {
+    const directory = privateDirectory();
     const tok = await accessToken();
-    const { File, Paths } = await import('expo-file-system');
+    const { File } = await import('expo-file-system');
     const { fetch: efetch } = await import('expo/fetch');
     const res = await efetch(`${BASE}/attachments/${encodeURIComponent(blobId)}?name=${encodeURIComponent(name)}&type=${encodeURIComponent(type)}`, { headers: { Authorization: `Bearer ${tok}` } });
     if (!res.ok) throw new MailError('DOWNLOAD_FAILED', 'Download failed', res.status);
-    const file = new File(Paths.cache, `${Date.now()}-${name.replace(/[\\/:*?"<>|]/g, '_')}`);
-    file.write(new Uint8Array(await res.arrayBuffer()));
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    const file = new File(directory(), `${Date.now()}-${name.replace(/[\\/:*?"<>|]/g, '_')}`);
+    file.write(bytes);
     return file.uri;
   },
   settings: () => mailApi('settings'),

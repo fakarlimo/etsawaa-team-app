@@ -1,3 +1,4 @@
+import { useJoin } from '../../features/meetings/useJoin';
 import { AnnouncementCard, AnnouncementForm, type Announcement } from '../../features/team/announcements';
 import { useState } from 'react';
 import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
@@ -20,7 +21,8 @@ import { useMailboxes, useMessages } from '../../features/mail/data';
 import { dateText, money } from '../../portal/lib/domain';
 import { useProfilePhoto } from '../../portal/lib/media-store';
 import { workTime } from '../../portal/lib/work-activity';
-import { noteBody, openNotification } from '../../features/notifications/open';
+import { useOpenNotification } from '../../features/notifications/data';
+import { noteBody } from '../../features/notifications/open';
 
 const go = (href: string) => router.push(href as Href);
 
@@ -29,6 +31,7 @@ export default function Home() {
   const { c, dark } = useTheme();
   const setTheme = usePrefs((s) => s.setTheme);
   const h = useHome();
+  const join = useJoin(h.nextMeeting);
   const photo = useProfilePhoto(h.profile?.avatar_path);
   const { width } = useWindowDimensions();
   const [page, setPage] = useState(0);
@@ -89,7 +92,7 @@ export default function Home() {
   );
 
   return (
-    <Screen top={top} tabbed loading={h.loading} onRefresh={() => void h.refetch()} refreshing={false}>
+    <Screen top={top} tabbed loading={h.loading} onRefresh={() => void h.refetch()} refreshing={h.refreshing}>
       {h.nextMeeting ? (
         <Card onPress={() => go(`/meetings/${h.nextMeeting!.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <IconBox name="video" tone="blue" />
@@ -97,7 +100,7 @@ export default function Home() {
             <Txt v="bodyBold" lines={1}>{h.nextMeeting.title}</Txt>
             <Txt v="xs" color={c.inkMuted}>{h.nextMeeting.status === 'live' ? t('home.liveNow') : dateText(h.nextMeeting.starts_at, lang, true)} · {t('home.minutes', { n: h.nextMeeting.duration_minutes })}</Txt>
           </View>
-          <Button small kind="blue" title={t('home.join')} onPress={() => go(`/meetings/${h.nextMeeting!.id}/room`)} />
+          {join.wait ? <Txt v="xs">{join.wait}</Txt> : join.allowed ? <Button small kind="blue" title={t('home.join')} onPress={() => go(`/meetings/${h.nextMeeting!.id}/room`)} /> : null}
         </Card>
       ) : null}
       <SwipeTabs items={[
@@ -109,6 +112,7 @@ export default function Home() {
 }
 
 function WorkTab({ h }: { h: ReturnType<typeof useHome> }) {
+  const openNotification = useOpenNotification();
   const { t, i18n } = useTranslation();
   const { c } = useTheme();
   const next = h.upcoming[0];

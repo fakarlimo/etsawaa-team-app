@@ -46,3 +46,4 @@ yarn-error.*
 dist-apk/
 /reference
 dist-ipa/
+_review/

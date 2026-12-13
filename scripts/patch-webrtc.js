@@ -19,3 +19,12 @@ for (const [file, from, to] of edits) {
   fs.writeFileSync(p, s.replace(from, to));
   console.log(`patch-webrtc: patched ${file}`);
 }
+
+// iPhone background blur: compile native/ios/LKRNEtsawaaBlur.m with the WebRTC pod and link Vision.
+const blur = path.join(__dirname, '..', 'native', 'ios', 'LKRNEtsawaaBlur.m');
+if (fs.existsSync(dir)) fs.copyFileSync(blur, path.join(dir, 'videoEffects', 'LKRNEtsawaaBlur.m'));
+const spec = path.join(dir, '..', '..', 'livekit-react-native-webrtc.podspec');
+if (fs.existsSync(spec)) {
+  const s = fs.readFileSync(spec, 'utf8');
+  if (!s.includes("'Vision'")) fs.writeFileSync(spec, s.replace("'VideoToolbox'", "'VideoToolbox', 'Vision', 'CoreImage'"));
+}

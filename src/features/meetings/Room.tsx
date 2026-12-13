@@ -164,6 +164,7 @@ function LiveRoomView({ meeting, access, startMic, startCamera, onLeave, onRejoi
   const [chatText, setChatText] = useState('');
   const [askStop, setAskStop] = useState(false);
   const pickerRef = useRef(null);
+  const [blur, setBlur] = useState(false);
 
   const refresh = () => {
     const live = roomRef.current;
@@ -210,7 +211,13 @@ function LiveRoomView({ meeting, access, startMic, startCamera, onLeave, onRejoi
   const host = access.host;
   const local = roomRef.current?.localParticipant;
   const toggleMic = async () => { const n = !mic; setMic(n); await local?.setMicrophoneEnabled(n); refresh(); };
-  const toggleCamera = async () => { const n = !camera; setCamera(n); await local?.setCameraEnabled(n).catch(() => setCamera(false)); refresh(); };
+  const toggleCamera = async () => { const n = !camera; setCamera(n); if (!n) setBlur(false); await local?.setCameraEnabled(n).catch(() => setCamera(false)); refresh(); };
+  // Background blur runs on the phone (Vision on iPhone, ML Kit on Android) as a WebRTC video effect.
+  const toggleBlur = () => {
+    const media = local?.getTrackPublication(Track.Source.Camera)?.track?.mediaStreamTrack as unknown as { _setVideoEffects?: (names: string[]) => void } | undefined;
+    if (!camera || !media?._setVideoEffects) { toast(t('Turn the camera on first.')); return; }
+    try { media._setVideoEffects(blur ? [] : ['etsawaa-blur']); setBlur(!blur); } catch { toast(t('Background blur is not supported on this device.')); }
+  };
   const flip = async () => {
     const track = local?.getTrackPublication(Track.Source.Camera)?.track as unknown as { mediaStreamTrack?: { _switchCamera?: () => void } } | undefined;
     track?.mediaStreamTrack?._switchCamera?.(); setFront(!front);
@@ -275,6 +282,7 @@ function LiveRoomView({ meeting, access, startMic, startCamera, onLeave, onRejoi
           <HRow gap={5}><Icon name="circle" size={9} color={meeting.recording_status === 'failed' ? '#9CA3AF' : '#EF4444'} /><Txt v="xs" color="rgba(255,255,255,0.8)">{t(meeting.recording_status === 'failed' ? 'Recording failed' : 'Recording')}</Txt>{phase === 'connecting' ? <Txt v="xs" color="rgba(255,255,255,0.8)"> · {t('Connecting…')}</Txt> : null}</HRow>
           {access.silent ? <HRow gap={5}><Icon name="eye-off" size={11} color="#fff" /><Txt v="xs" color="#fff">{t('Silent: nobody sees you')}</Txt></HRow> : null}
         </View>
+        {!access.silent ? <Pressable accessibilityLabel={t('Background blur')} onPress={toggleBlur} style={{ padding: 8, borderRadius: 14, backgroundColor: blur ? '#2563EB' : 'rgba(255,255,255,0.12)' }}><Icon name="wand-sparkles" size={18} color="#fff" /></Pressable> : null}
         <Pressable onPress={() => setSpeakerMode(!speakerMode)} style={{ padding: 8, borderRadius: 14, backgroundColor: speakerMode ? '#2563EB' : 'rgba(255,255,255,0.12)' }}><Icon name="volume-2" size={18} color="#fff" /></Pressable>
         <Pressable onPress={() => { setChatOpen(true); setSeen(messages.length); }} style={{ padding: 8, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.12)' }}>
           <Icon name="message-square" size={18} color="#fff" />

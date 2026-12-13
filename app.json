@@ -110,7 +110,8 @@
           "microphonePermission": "Etsawaa uses the microphone for voice notes and video meetings."
         }
       ],
-      "@bacons/apple-targets"
+      "@bacons/apple-targets",
+      "./plugins/withBackgroundBlur"
     ],
     "experiments": {
       "typedRoutes": true

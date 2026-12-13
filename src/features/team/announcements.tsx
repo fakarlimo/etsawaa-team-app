@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { SuspendedToggle, useStaffPicker } from '../staff/SuspendedToggle';
 import { router, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { errorText, rpc, useCommand, useTeamDirectory } from '../../portal/lib/api';
@@ -91,8 +92,9 @@ export function AnnouncementForm({ visible, onClose, onSaved }: { visible: boole
   const { t } = useTranslation();
   const command = useCommand();
   const people = useTeamDirectory().data ?? [];
-  const [kind, setKind] = useState<Announcement['kind']>('promotion');
   const [person, setPerson] = useState<Row | null>(null);
+  const picker = useStaffPicker(people, person ? [String(person.id)] : []);
+  const [kind, setKind] = useState<Announcement['kind']>('promotion');
   const [newTitle, setNewTitle] = useState('');
   const [message, setMessage] = useState('');
   const [setTitle, setSetTitle] = useState(false);
@@ -120,7 +122,8 @@ export function AnnouncementForm({ visible, onClose, onSaved }: { visible: boole
       <AnnouncementCard card={preview} />
       <Sheet visible={pick} onClose={() => setPick(false)} title={t('Choose a colleague')}>
         <SearchField value={q} onChange={setQ} placeholder={t('Search colleagues')} />
-        {people.filter((p) => String(p.full_name).toLowerCase().includes(q.toLowerCase())).slice(0, 40).map((p) => (
+        <SuspendedToggle count={picker.count} show={picker.show} onToggle={picker.onToggle} />
+        {picker.people.filter((p) => String(p.full_name).toLowerCase().includes(q.toLowerCase())).slice(0, 40).map((p) => (
           <Pressable key={p.id} onPress={() => { setPerson(p); setPick(false); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 8 }}><PersonAvatar person={p} size={36} /><Txt v="body">{p.full_name}</Txt></Pressable>
         ))}
       </Sheet>

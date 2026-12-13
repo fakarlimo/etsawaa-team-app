@@ -17,6 +17,7 @@ import { SearchField } from '../../ui/controls';
 import { Popup } from '../../ui/Overlays';
 import { chatFileUri, type Bucket, type ChatPerson, type ChatSummary } from './api';
 import type { ChatMedia } from './crypto';
+import { SuspendedToggle, useStaffPicker } from '../staff/SuspendedToggle';
 
 export function useChatPeople(me: string): ChatPerson[] {
   const dir = useTeamDirectory().data ?? [];
@@ -174,7 +175,9 @@ export function PeoplePicker({ people, ids, onChange, single }: { people: ChatPe
   const { t } = useTranslation();
   const { c } = useTheme();
   const [q, setQ] = useState('');
-  const options = people.filter((p) => p.full_name.toLocaleLowerCase().includes(q.trim().toLocaleLowerCase())).slice(0, 40);
+  // Suspended colleagues are hidden until "Show suspended" is pressed; chosen people stay.
+  const picker = useStaffPicker(people, ids, (p) => p.user_id);
+  const options = picker.people.filter((p) => p.full_name.toLocaleLowerCase().includes(q.trim().toLocaleLowerCase())).slice(0, 40);
   return (
     <View style={{ gap: 8 }}>
       {ids.length && !single ? (
@@ -187,6 +190,7 @@ export function PeoplePicker({ people, ids, onChange, single }: { people: ChatPe
         </ScrollView>
       ) : null}
       <SearchField value={q} onChange={setQ} placeholder={t('Search colleagues')} />
+      <SuspendedToggle count={picker.count} show={picker.show} onToggle={picker.onToggle} />
       {options.map((p) => {
         const on = ids.includes(p.user_id);
         return (

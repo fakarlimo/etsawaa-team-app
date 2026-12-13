@@ -367,7 +367,7 @@ export function TeamsPage() {
       <FormSheet key={typeof form === 'object' && form ? form.id : 'new'} visible={!!form} onClose={() => setForm(null)} title="Teams" initial={form === true || !form ? {} : form}
         fields={[
           { name: 'name', label: 'Arabic name', required: true }, { name: 'name_en', label: 'English name', required: true },
-          { name: 'leader_id', label: 'Sales manager', required: true, options: profiles.filter((p) => isAdminRole(p.role) && p.active).map((p) => ({ value: p.id, label: p.full_name })) },
+          { name: 'leader_id', label: 'Sales manager', required: true, options: profiles.filter((p) => isAdminRole(p.role) && p.active && (!awayToday(p) || (form && form !== true && form.leader_id === p.id))).map((p) => ({ value: p.id, label: p.full_name })) },
         ]}
         onSubmit={async (v) => { await mutation.mutateAsync({ action: 'save_team', payload: { ...v, icon } }); setForm(null); }}>
         <GroupIconPicker value={icon} onChange={setIcon} />

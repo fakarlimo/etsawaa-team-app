@@ -2,7 +2,9 @@ import { useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { randomUUID } from 'expo-crypto';
 import { useTranslation } from 'react-i18next';
-import { command, errorText, useRows } from '../../portal/lib/api';
+import { command, errorText, useEmployeeAccountPauses, useRows } from '../../portal/lib/api';
+import { hideAway, staffSuspended } from '../../portal/lib/staff-visibility';
+import { SuspendedToggle, useStaffDirectory } from './SuspendedToggle';
 import { cycleFor, dateText, today, type Row } from '../../portal/lib/domain';
 import { ratingDays } from '../../portal/lib/ratings';
 import { useCycleStars, useStaffCommand, useStarHistory, type StarCyclePerson } from '../../portal/features/staff/StaffGrowthApi';
@@ -32,14 +34,21 @@ export function StarsPage() {
   const cycle: Row = cycles.data?.find((x) => x.id === chosen) || cycles.data?.find((x) => x.starts_on <= now && x.ends_on >= now) || cycleFor(now);
   const query = useCycleStars(cycle.id);
   const days = ratingDays(cycle.starts_on, cycle.ends_on);
-  const people = (query.data ?? []).filter((p) => p.full_name.toLowerCase().includes(search.trim().toLowerCase()));
+  const pauses = useEmployeeAccountPauses().data ?? [];
+  const staff = new Map((useStaffDirectory().data ?? []).map((p) => [String(p.id), p]));
+  const [showAway, setShowAway] = useState(false);
+  // Like the website: suspended in this cycle (status today for the current cycle, pauses for others) is hidden
+  // unless they already have stars in it.
+  const visible = hideAway(query.data ?? [], { show: showAway, hasRecords: (p) => p.rated_days > 0,
+    away: (p) => staffSuspended({ ...staff.get(p.id), ...p, active: staff.get(p.id)?.active }, pauses, now, cycle) });
+  const people = visible.shown.filter((p) => p.full_name.toLowerCase().includes(search.trim().toLowerCase()));
   const selected = cell && query.data?.find((p) => p.id === cell.id);
   const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
   const go = async (day: string) => { try { const next = await command('ensure_cycle', { day }); await cycles.refetch(); setChosen(next.id); } catch (e) { toast(errorText(e)); } };
   return (
     <Screen title={t('Stars')} sub={t('Give stars to each person for their work on the day. Select any cell to add or deduct stars, including earlier days of the cycle.')}
       loading={cycles.isPending} onRefresh={() => void query.refetch()}
-      top={<View style={{ gap: 8 }}><CycleNav cycle={cycle} onGo={(d) => void go(d)} /><SearchField value={search} onChange={setSearch} placeholder={t('Search by name')} /></View>}>
+      top={<View style={{ gap: 8 }}><CycleNav cycle={cycle} onGo={(d) => void go(d)} /><SearchField value={search} onChange={setSearch} placeholder={t('Search by name')} /><SuspendedToggle count={visible.count} show={showAway} onToggle={() => setShowAway(!showAway)} /></View>}>
       <HRow gap={6} style={{ flexWrap: 'wrap' }}>
         <Tag tone="ok" text={t('Stars added')} /><Tag tone="red" text={t('Stars deducted')} /><Tag tone="warn" text={t('Additions equal deductions')} /><Tag tone="gray" text={t('Empty: no stars can be given')} />
       </HRow>

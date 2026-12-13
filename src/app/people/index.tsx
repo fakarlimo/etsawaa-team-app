@@ -9,6 +9,7 @@ import { Screen } from '../../ui/Screen';
 import { Empty, Icon, Txt } from '../../ui/primitives';
 import { SearchField } from '../../ui/controls';
 import { PersonAvatar } from '../../features/team/parts';
+import { SuspendedToggle, useStaffPicker } from '../../features/staff/SuspendedToggle';
 
 /** All colleagues; a tap opens the profile. */
 export default function People() {
@@ -16,9 +17,10 @@ export default function People() {
   const { c } = useTheme();
   const q = useTeamDirectory();
   const [search, setSearch] = useState('');
-  const rows = (q.data ?? []).filter((p) => !search.trim() || `${p.full_name} ${p.job_title ?? ''} ${p.team ?? ''}`.toLowerCase().includes(search.trim().toLowerCase()));
+  const picker = useStaffPicker(q.data ?? [], []);
+  const rows = picker.people.filter((p) => !search.trim() || `${p.full_name} ${p.job_title ?? ''} ${p.team ?? ''}`.toLowerCase().includes(search.trim().toLowerCase()));
   return (
-    <Screen title={t('menu.colleagues')} loading={q.isPending} scroll={false} top={<SearchField value={search} onChange={setSearch} placeholder={t('Search colleagues')} />}>
+    <Screen title={t('menu.colleagues')} loading={q.isPending} scroll={false} top={<View style={{ gap: 6 }}><SearchField value={search} onChange={setSearch} placeholder={t('Search colleagues')} /><SuspendedToggle count={picker.count} show={picker.show} onToggle={picker.onToggle} /></View>}>
       <FlashList data={rows} keyExtractor={(p) => p.id} contentContainerStyle={{ paddingBottom: 40 }}
         ListEmptyComponent={q.isPending ? null : <Empty icon="users" title={t('No results')} />}
         renderItem={({ item }) => (

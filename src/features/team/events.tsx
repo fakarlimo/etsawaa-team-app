@@ -5,6 +5,7 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { randomUUID } from 'expo-crypto';
+import { createVideoPlayer } from 'expo-video';
 import { useTranslation } from 'react-i18next';
 import { errorText, rpc, useTeamDirectory } from '../../portal/lib/api';
 import { dateText, today, type Row } from '../../portal/lib/domain';
@@ -42,6 +43,20 @@ export async function pickMedia(limit: number, t: (k: string) => string): Promis
   return out;
 }
 
+/** A still frame (about one second in) saved as JPG, for the video's poster. Null when the phone cannot make one. */
+async function videoPoster(uri: string): Promise<{ uri: string; width: number; height: number } | null> {
+  const player = createVideoPlayer(uri);
+  try {
+    const [frame] = await Promise.race([
+      player.generateThumbnailsAsync([1], { maxWidth: 1200 }),
+      new Promise<never>((_, no) => setTimeout(() => no(new Error('timeout')), 15000)),
+    ]);
+    if (!frame) return null;
+    const img = await (await ImageManipulator.manipulate(frame).renderAsync()).saveAsync({ format: SaveFormat.JPEG, compress: 0.8 });
+    return { uri: img.uri, width: img.width, height: img.height };
+  } catch { return null; } finally { player.release(); }
+}
+
 export async function uploadMedia(eventId: string, userId: string, draft: Draft[], setDraft: (fn: (d: Draft[]) => Draft[]) => void) {
   const media: Row[] = [];
   for (const f of draft) {
@@ -50,7 +65,14 @@ export async function uploadMedia(eventId: string, userId: string, draft: Draft[
     if (f.video) {
       const path = teamPath(eventId, userId, id, VIDEO_EXT[f.mime ?? ''] || 'mp4');
       await uploadFile(VIDEO_BUCKET, path, f.uri, f.mime ?? 'video/mp4', set);
-      media.push({ id, storage_path: path, width: f.width, height: f.height, media_type: 'video', duration_seconds: Math.min(3600, Math.max(1, Math.round(f.duration ?? 1))), poster_path: null });
+      // The poster goes to team-photos under the same <item>/<me>/ folder, before the RPC checks it exists.
+      const poster = await videoPoster(f.uri);
+      let posterPath: string | null = null;
+      if (poster) {
+        posterPath = teamPath(eventId, userId, randomUUID(), 'jpg');
+        try { await uploadFile(BUCKET, posterPath, poster.uri, 'image/jpeg', () => undefined); } catch { posterPath = null; }
+      }
+      media.push({ id, storage_path: path, width: poster?.width ?? f.width, height: poster?.height ?? f.height, media_type: 'video', duration_seconds: Math.min(3600, Math.max(1, Math.round(f.duration ?? 1))), poster_path: posterPath });
     } else {
       const path = teamPath(eventId, userId, id, 'webp');
       await uploadFile(BUCKET, path, f.uri, 'image/webp', set);

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useStaffDirectory } from '../staff/SuspendedToggle';
 import { Pressable, View, useWindowDimensions } from 'react-native';
 import { router, type Href } from 'expo-router';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
@@ -105,6 +106,7 @@ export function DashboardPage() {
   const businesses = useRows('business_records');
   const employees = useRows('employees').data ?? [];
   const people = useDirectory().data ?? [];
+  const staffToday = new Map((useStaffDirectory().data ?? []).map((p) => [String(p.id), p]));
   const appointments = useRows('appointments').data ?? [];
   const requests = useRows('approval_requests').data ?? [];
   const obligations = useRows('financial_obligations').data ?? [];
@@ -137,7 +139,7 @@ export function DashboardPage() {
     return Object.entries(map).sort(([a], [b]) => a.localeCompare(b)).map(([d, n]) => ({ day: dateText(d, i18n.language), count: (sum += n) }));
   }, [merchants, active, i18n.language]);
   const metrics: { label: string; value: string | number; icon: string; to: string; detail: string }[] = [
-    { label: admin ? 'Active employees' : 'Total merchants', value: admin ? employees.filter((e) => (!e.ended_on || e.ended_on >= today()) && people.some((p) => p.id === e.id)).length : merchants.length, icon: admin ? 'users' : 'store', to: admin ? '/employees' : '/merchants', detail: admin ? 'Staff directory' : 'Merchant pipeline' },
+    { label: admin ? 'Active employees' : 'Total merchants', value: admin ? employees.filter((e) => (!e.ended_on || e.ended_on >= today()) && people.some((p) => p.id === e.id && p.active !== false && !staffToday.get(String(p.id))?.paused_today && staffToday.get(String(p.id))?.active !== false)).length : merchants.length, icon: admin ? 'users' : 'store', to: admin ? '/employees' : '/merchants', detail: admin ? 'Staff directory' : 'Merchant pipeline' },
     { label: 'Merchants onboarded', value: onboarded.length, icon: 'store', to: '/merchants?status=onboarded', detail: 'Current cycle' },
     { label: admin ? 'Pending requests' : 'Appointments', value: admin ? pending.length : upcoming.length, icon: admin ? 'clipboard-check' : 'calendar-days', to: admin ? '/approvals' : '/calendar', detail: admin ? 'Needs your attention' : 'Upcoming' },
     { label: admin ? 'Upcoming payments' : 'Achievement', value: admin ? outstanding.length : `${Math.round((count / Math.max(1, target)) * 100)}%`, icon: 'wallet', to: admin ? '/finance' : '/performance', detail: admin ? 'Outstanding' : 'Your cycle progress' },

@@ -14,6 +14,7 @@ import { errorText, rpc, supabase, useCommand, useTeamDirectory } from '../../po
 import { dateText, type Row } from '../../portal/lib/domain';
 import { useProfilePhoto } from '../../portal/lib/media-store';
 import { BUCKET, photoUrls, useTeam, videoUrls } from '../../portal/features/team/team-api';
+import { useAwayToday } from '../staff/SuspendedToggle';
 import { commentSegments, LEGACY_REACTIONS, mentionedIds, reactionMeta, summarizeReactions, type Reaction, type ReactionRow } from '../../portal/lib/team';
 import { useSession } from '../../state/session';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -121,10 +122,11 @@ export function CommentBox({ kind, itemId, onSaved, dark }: { kind: 'photo' | 'a
   const { c } = useTheme();
   const command = useCommand();
   const people = useTeamDirectory().data ?? [];
+  const awayToday = useAwayToday();
   const [value, setValue] = useState('');
   const [picked, setPicked] = useState<Row[]>([]);
   const q = value.match(/@([^@\n]{0,40})$/)?.[1];
-  const options = q !== undefined ? people.filter((p) => String(p.full_name).toLowerCase().includes(q.toLowerCase())).slice(0, 5) : [];
+  const options = q !== undefined ? people.filter((p) => !awayToday(p) && String(p.full_name).toLowerCase().includes(q.toLowerCase())).slice(0, 5) : [];
   const send = () => {
     const body = value.trim();
     if (!body || body.length > 1000) return;
@@ -159,6 +161,7 @@ export function PhotoView({ photoId, photos, onClose, onMove, onChanged }: { pho
   const item = useTeam<Row>('team_item', { p_kind: 'photo', p_id: photoId }, !!photoId);
   const tags = (item.data?.people ?? []) as Row[];
   const people = useTeamDirectory().data ?? [];
+  const awayToday = useAwayToday();
   const [tagging, setTagging] = useState(false);
   const [q, setQ] = useState('');
   const [confirm, setConfirm] = useState(false);
@@ -222,7 +225,7 @@ export function PhotoView({ photoId, photos, onClose, onMove, onChanged }: { pho
       </View>
       <Sheet visible={tagging} onClose={() => setTagging(false)} title={t('Tag a colleague')}>
         <SearchField value={q} onChange={setQ} placeholder={t('Search colleagues')} />
-        {people.filter((p) => !tags.some((x) => x.id === p.id) && String(p.full_name).toLowerCase().includes(q.toLowerCase())).slice(0, 30).map((p) => (
+        {people.filter((p) => !tags.some((x) => x.id === p.id) && !awayToday(p) && String(p.full_name).toLowerCase().includes(q.toLowerCase())).slice(0, 30).map((p) => (
           <Pressable key={p.id} onPress={() => { setTagging(false); void run(() => rpc('team_photo_tag', { p_photo: photoId, p_profile: p.id })); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 8 }}>
             <PersonAvatar person={p} size={36} /><Txt v="body">{p.full_name}</Txt>
           </Pressable>

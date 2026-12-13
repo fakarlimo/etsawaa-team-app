@@ -8,6 +8,8 @@ export type RoomAccess = {
   token: string;
   url?: string;
   room: string;
+  /** An administrator watching without being seen: no camera, microphone or chat. */
+  silent?: boolean;
   part_no: number;
   host: boolean;
   recording: boolean;

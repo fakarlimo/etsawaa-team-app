@@ -1399,6 +1399,11 @@ Object.assign(ar, {
 Object.assign(ar, {
   "Write an Egyptian mobile number of 11 digits, for example 01001234567.": "اكتب رقم هاتف محمول مصري من 11 رقمًا، مثل 01001234567.",
   "Write the number without the country code.": "اكتب الرقم بدون رمز الدولة.",
+  "Join silently": "دخول خفي",
+  "Screen sharing did not start. Try again.": "لم تبدأ مشاركة الشاشة. حاول مرة أخرى.",
+  "Silent: nobody sees you": "دخول خفي: لا أحد يراك",
+  "You can join silently once the meeting starts.": "يمكنك الدخول الخفي بعد بدء الاجتماع.",
+  "You join silently: nobody in the meeting sees or hears you, and you are not counted as attending. You can watch and listen only.": "ستدخل بشكل خفي: لن يراك أو يسمعك أحد في الاجتماع، ولن تُحسب ضمن الحضور. يمكنك المشاهدة والاستماع فقط.",
   "Write the phone number in international format, for example +201001234567.": "اكتب رقم الهاتف بالصيغة الدولية، مثل ‎+201001234567.",
 });
 // Lead follow-up.

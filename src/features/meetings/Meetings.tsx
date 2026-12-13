@@ -5,7 +5,7 @@ import { fromZonedTime } from 'date-fns-tz';
 import { useTranslation } from 'react-i18next';
 import { errorText, useCommand, useRows, useTeamDirectory } from '../../portal/lib/api';
 import { dateText, isAdminRole, type Row } from '../../portal/lib/domain';
-import { canJoinMeeting, meetingState, recordingText, untilParts, visibleMeetings } from '../../portal/lib/meetings';
+import { canJoinMeeting, meetingState, recordingText, silentWatcher, untilParts, visibleMeetings } from '../../portal/lib/meetings';
 import { useSession } from '../../state/session';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Button, Card, Empty, Icon, Row as HRow, Tag, Txt } from '../../ui/primitives';
@@ -123,7 +123,8 @@ export function MeetingsList() {
   const card = (m: Row) => {
     const state = meetingState(m, now);
     const host = m.created_by === profile?.id;
-    const canJoin = canJoinMeeting(m, { host, admin, now });
+    const silent = silentWatcher(m, invites, profile);
+    const canJoin = silent ? m.status === 'live' : canJoinMeeting(m, { host, admin, now });
     const guests = (by.invitesOf.get(m.id) || []).map((i) => by.peopleById.get(i.profile_id)).filter(Boolean) as Row[];
     const invited = by.invitesOf.get(m.id) || [];
     const ids = by.presentOf.get(m.id) || new Set();
@@ -147,7 +148,7 @@ export function MeetingsList() {
           <Tag tone={m.recording_status === 'ready' ? 'ok' : m.recording_status === 'failed' ? 'red' : 'warn'} text={t(m.recording_status === 'ready' ? 'Recording ready' : m.recording_status === 'failed' ? 'Recording failed' : 'Recording is being prepared')} />
         </HRow> : null}
         {canJoin || (dropped && host) ? <HRow>
-          {canJoin ? <Button icon="play" title={t('Join')} style={{ flex: 1 }} onPress={() => router.push(`/meetings/${m.id}/room` as Href)} /> : null}
+          {canJoin ? <Button icon={silent ? 'eye-off' : 'play'} title={t(silent ? 'Join silently' : 'Join')} style={{ flex: 1 }} onPress={() => router.push(`/meetings/${m.id}/room` as Href)} /> : null}
           {dropped && host ? <Button kind="ghost" title={t('Return to the meeting')} onPress={() => router.push(`/meetings/${m.id}/room` as Href)} /> : null}
         </HRow> : null}
       </Card>

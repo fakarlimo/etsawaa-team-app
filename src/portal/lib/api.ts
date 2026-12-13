@@ -38,6 +38,7 @@ const messages: Record<string, string> = {
   MICROPHONE_NOT_PUBLISHED: "This participant has no active microphone.",
   ROOM_CLOSE_FAILED: "Closing the room will be retried. Try again in a moment.",
   MEETING_NOT_OPEN: "The meeting room opens 15 minutes before the start.",
+  MEETING_NOT_LIVE: "You can join silently once the meeting starts.",
   TOKEN_FAILED: "The meeting could not be opened. Try again.",
   CONTROL_FAILED: "The action did not work. Try again.",
   ANSWER_INVALID: "The recovery answer is incorrect. Try again.",

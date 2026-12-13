@@ -104,7 +104,7 @@ export default function Home() {
             <Txt v="bodyBold" lines={1}>{h.nextMeeting.title}</Txt>
             <Txt v="xs" color={c.inkMuted}>{h.nextMeeting.status === 'live' ? t('home.liveNow') : dateText(h.nextMeeting.starts_at, lang, true)} · {t('home.minutes', { n: h.nextMeeting.duration_minutes })}</Txt>
           </View>
-          {join.wait ? <Txt v="xs">{join.wait}</Txt> : join.allowed ? <Button small kind="blue" title={t('home.join')} onPress={() => go(`/meetings/${h.nextMeeting!.id}/room`)} /> : null}
+          {join.wait ? <Txt v="xs">{join.wait}</Txt> : join.allowed ? <Button small kind="blue" title={join.silent ? t('Join silently') : t('home.join')} onPress={() => go(`/meetings/${h.nextMeeting!.id}/room`)} /> : null}
         </Card>
       ) : null}
       <SwipeTabs items={[

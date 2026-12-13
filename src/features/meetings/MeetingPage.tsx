@@ -124,7 +124,7 @@ export function MeetingPage({ id }: { id: string }) {
           {m.status === 'cancelled' ? <Tag tone="gray" text={t('Cancelled')} /> : null}
           {m.status === 'live' ? <Tag icon="circle" tone="red" text={t('Live now')} /> : null}
         </HRow>
-        {join.wait ? <Txt>{join.wait}</Txt> : join.allowed ? <Button icon="play" title={t('Join')} onPress={() => router.push(`/meetings/${id}/room` as Href)} /> : null}
+        {join.wait ? <Txt>{join.wait}</Txt> : join.allowed ? <Button icon={join.silent ? 'eye-off' : 'play'} title={t(join.silent ? 'Join silently' : 'Join')} onPress={() => router.push(`/meetings/${id}/room` as Href)} /> : null}
       </View> : undefined}>
       {meeting ? <SwipeTabs items={[
         { key: 'recording', label: t('The recording'), render: () => recordingTab },

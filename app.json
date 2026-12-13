@@ -2,7 +2,7 @@
   "expo": {
     "name": "Etsawaa",
     "slug": "etsawaa-team",
-    "version": "3.0.9",
+    "version": "3.1.0",
     "scheme": "etsawaa-team",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -22,7 +22,12 @@
           "voip"
         ]
       },
-      "buildNumber": "18"
+      "buildNumber": "19",
+      "entitlements": {
+        "com.apple.security.application-groups": [
+          "group.com.etsawaa.team"
+        ]
+      }
     },
     "android": {
       "package": "com.etsawaa.mail",
@@ -33,7 +38,11 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": true,
-      "versionCode": 18
+      "versionCode": 19,
+      "permissions": [
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"
+      ]
     },
     "plugins": [
       "expo-router",
@@ -72,7 +81,14 @@
       "expo-sharing",
       "@react-native-community/datetimepicker",
       "expo-video",
-      "@livekit/react-native-expo-plugin",
+      [
+        "@livekit/react-native-expo-plugin",
+        {
+          "android": {
+            "enableScreenShareService": true
+          }
+        }
+      ],
       [
         "expo-audio",
         {
@@ -93,7 +109,8 @@
           "cameraPermission": "Etsawaa uses the camera for photos and video meetings.",
           "microphonePermission": "Etsawaa uses the microphone for voice notes and video meetings."
         }
-      ]
+      ],
+      "@bacons/apple-targets"
     ],
     "experiments": {
       "typedRoutes": true

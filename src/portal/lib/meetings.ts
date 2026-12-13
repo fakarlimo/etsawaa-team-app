@@ -92,3 +92,12 @@ export function recordingText(status: string) {
           : status === "pending" ? "Recording will start with the meeting"
             : "Recording is being prepared";
 }
+
+/**
+ * An administrator who is not invited and did not book the meeting joins silently: hidden
+ * from everyone, watch and listen only, and only while it is live (same rule as meet-token).
+ */
+export function silentWatcher(m: Row, invites: Row[], me?: { id?: string; role?: string } | null) {
+  if (!me?.id || me.role !== "administrator" || m.created_by === me.id) return false;
+  return !invites.some((i) => i.meeting_id === m.id && i.profile_id === me.id);
+}

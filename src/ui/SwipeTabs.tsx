@@ -14,7 +14,7 @@ export type TabItem = { key: string; label: string; count?: number; render: () =
  * page scrolls as one. (The native pager used before showed an empty area on iPhone when a
  * page opened on a later tab or when the tab height changed.)
  */
-export function SwipeTabs({ items, initial = 0, onChange }: { items: TabItem[]; initial?: number; onChange?: (i: number) => void }) {
+export function SwipeTabs({ items, initial = 0, onChange, segmented }: { items: TabItem[]; initial?: number; onChange?: (i: number) => void; segmented?: boolean }) {
   const { c } = useTheme();
   const { loading } = useSkeleton();
   const [active, setActive] = useState(Math.min(Math.max(0, initial), Math.max(0, items.length - 1)));
@@ -37,14 +37,21 @@ export function SwipeTabs({ items, initial = 0, onChange }: { items: TabItem[]; 
   return (
     <View style={{ gap: 14 }}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ backgroundColor: loading ? c.skeletonSoft : c.card, borderRadius: 18, padding: 5, gap: 6, flexGrow: 1 }}>
-        {items.map((t, i) => (
-          <Pressable key={t.key} onPress={() => go(i)} accessibilityRole="tab" accessibilityState={{ selected: i === active }}
-            style={{ flexGrow: 1, borderRadius: 14, paddingVertical: 9, paddingHorizontal: 14, backgroundColor: i === active ? c.hero : 'transparent', flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ fontFamily: font.heavy, fontSize: 14, color: loading ? 'transparent' : i === active ? '#fff' : c.inkMuted }}>{t.label}</Text>
+        contentContainerStyle={{ backgroundColor: loading ? c.skeletonSoft : segmented ? c.cardAlt : c.card, borderRadius: segmented ? 14 : 18, padding: segmented ? 4 : 5, gap: segmented ? 2 : 6, flexGrow: 1 }}>
+        {items.map((t, i) => {
+          // Segmented: a grey track with the active tab as a raised card-coloured pill, never brand red.
+          const on = i === active;
+          const bg = on ? (segmented ? c.card : c.hero) : 'transparent';
+          const fg = loading ? 'transparent' : on ? (segmented ? c.ink : '#fff') : c.inkMuted;
+          return (
+          <Pressable key={t.key} onPress={() => go(i)} accessibilityRole="tab" accessibilityState={{ selected: on }}
+            style={({ pressed }) => ({ flexGrow: 1, borderRadius: segmented ? 10 : 14, paddingVertical: segmented ? 8 : 9, paddingHorizontal: 14, backgroundColor: !on && pressed && segmented ? c.line : bg, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center',
+              ...(on && segmented ? { shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 1 } : null) })}>
+            <Text style={{ fontFamily: font.heavy, fontSize: 14, color: fg }}>{t.label}</Text>
             {t.count ? <Text style={{ fontFamily: font.bold, fontSize: 11, color: '#fff', backgroundColor: c.badge, borderRadius: 9, paddingHorizontal: 6, overflow: 'hidden' }}>{t.count}</Text> : null}
           </Pressable>
-        ))}
+          );
+        })}
       </ScrollView>
       <GestureDetector gesture={swipe}>
         <View collapsable={false} style={{ minHeight: 240, overflow: 'hidden', marginHorizontal: -16, paddingHorizontal: 16 }}>

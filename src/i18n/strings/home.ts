@@ -44,7 +44,7 @@ export default {
   'home.mail': ['Mail', 'البريد'],
   'menu.links': ['Links', 'روابط'],
   'menu.search': ['Search merchants, companies and colleagues', 'ابحث في التجار والشركات والزملاء'],
-  'menu.events': ['Team events', 'فعاليات الفريق'],
+  'menu.events': ['Posts', 'المنشورات'],
   'menu.colleagues': ['Colleagues', 'الزملاء'],
   'menu.appSettings': ['App settings', 'إعدادات التطبيق'],
   'menu.hugWeb': ['Hug on the web', 'Hug على الويب'],

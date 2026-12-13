@@ -31,7 +31,7 @@ export default function Notifications() {
     <Screen title={t('Notifications')} scroll={false}
       actions={<HeaderButton icon="check-check" label={t('Mark all read')} onPress={() => void readAll()} />}>
       <Chips bleed={false} value={tab} onChange={setTab} items={[{ key: 'all', label: t('All'), count: all.data?.pages[0]?.count }, { key: 'unread', label: t('notes.unread'), count: unread.data?.pages[0]?.count }]} />
-      <FlatList data={shown} keyExtractor={(n) => n.id} refreshing={q.isRefetching} onRefresh={() => void q.refetch()}
+      <FlatList style={{ flex: 1 }} data={shown} keyExtractor={(n) => n.id} refreshing={q.isRefetching} onRefresh={() => void q.refetch()}
         onEndReached={() => { if (q.hasNextPage && !q.isFetching && !q.isError) void q.fetchNextPage(); }}
         ListFooterComponent={q.isError ? <Button title={t('Retry')} onPress={() => void q.refetch()} /> : undefined}
         ListEmptyComponent={q.isError ? undefined : <Empty icon="bell" title={q.isLoading ? t('Loading') : t('No notifications yet')} />}

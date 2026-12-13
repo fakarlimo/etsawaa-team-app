@@ -54,7 +54,7 @@ const messages: Record<string, string> = {
   IDEMPOTENCY_CONFLICT: "This change was already submitted with different details. Refresh the page.",
   CANNOT_RATE_SELF: "CANNOT_RATE_SELF",
   NOT_ALLOWED: "You do not have permission to perform this action.",
-  INVALID_PHONE: "Write the phone number in international format, for example +201001234567.",
+  INVALID_PHONE: "Write an Egyptian mobile number of 11 digits, for example 01001234567.",
   INVALID_SESSION: "The Instance ID must start with ses_.",
   DUPLICATE_RECORD: "A matching record already exists.",
   RECORD_ALREADY_EXISTS: "This record already exists.",

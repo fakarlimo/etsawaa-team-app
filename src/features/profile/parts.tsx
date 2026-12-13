@@ -6,7 +6,7 @@ import { randomUUID } from 'expo-crypto';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { errorText, rpc, serverCommand, supabase, useCommand, useRows, usePrimaryAdmin } from '../../portal/lib/api';
-import { dateText, isAdminRole, money, normalizePhone, today, type Row } from '../../portal/lib/domain';
+import { dateText, isAdminRole, money, normalizePhone, staffPhone, localPhone, today, type Row } from '../../portal/lib/domain';
 import { uploadFile } from '../../portal/lib/media-store';
 import { detectProvider, payoutName, payoutProviders, validatePayout, walletPhone, type PayoutMethod } from '../../portal/lib/payout';
 import { displayPct, outcomeFor, ratingDays, scoreTone, type RatingSettings } from '../../portal/lib/ratings';
@@ -193,12 +193,12 @@ export function ProfileDetails({ person, own, onSaved }: { person: Row; own: boo
       {own ? <Button kind="soft" icon="pencil" title={t('Edit')} onPress={() => setEdit(true)} /> : null}
       <Card><Txt v="h3">{t('Basic information')}</Txt><KV rows={[[t('Full name'), person.full_name], [t('Staff number'), person.staff_number || '—'], [t('Date of birth'), date(person.birth_date)]]} /></Card>
       <Card><Txt v="h3">{t('Work')}</Txt><KV rows={[[t('Job title'), person.job_title ? t(person.job_title) : '—'], [t('Team'), person.team || '—'], [t('Hiring date'), date(person.joined_on)], ...(person.joined_on ? [[t('Training'), <TrainingStatus key="tr" employeeId={person.id} />] as [string, ReactNode]] : [])]} /></Card>
-      <Card><Txt v="h3">{t('Contact information')}</Txt><KV rows={[[t('Email'), person.email || '—'], [t('Phone'), person.phone || '—']]} /></Card>
-      <FormSheet visible={edit} onClose={() => setEdit(false)} title="Edit personal details" initial={{ full_name: person.full_name, birth_date: person.birth_date || '', phone: person.phone || '' }}
-        fields={[{ name: 'full_name', label: 'Full name', required: true }, { name: 'birth_date', label: 'Date of birth', type: 'date' }, { name: 'phone', label: 'Phone number for WhatsApp and SMS', type: 'tel' }]}
+      <Card><Txt v="h3">{t('Contact information')}</Txt><KV rows={[[t('Email'), person.email || '—'], [t('Phone'), localPhone(person.phone) || '—']]} /></Card>
+      <FormSheet visible={edit} onClose={() => setEdit(false)} title="Edit personal details" initial={{ full_name: person.full_name, birth_date: person.birth_date || '', phone: localPhone(person.phone) }}
+        fields={[{ name: 'full_name', label: 'Full name', required: true }, { name: 'birth_date', label: 'Date of birth', type: 'date' }, { name: 'phone', label: 'Phone number for WhatsApp and SMS', type: 'tel', help: 'Write the number without the country code.' }]}
         onSubmit={async (v) => {
           if (v.birth_date && v.birth_date > today()) throw new Error('INVALID_INPUT');
-          await mutation.mutateAsync({ action: 'save_profile', payload: { full_name: v.full_name, birth_date: v.birth_date, phone: normalizePhone(v.phone ?? '') } });
+          await mutation.mutateAsync({ action: 'save_profile', payload: { full_name: v.full_name, birth_date: v.birth_date, phone: staffPhone(v.phone ?? '') } });
           await onSaved(); setEdit(false);
         }} />
     </View>

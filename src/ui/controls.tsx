@@ -69,7 +69,7 @@ export function Chips<T extends string>({ items, value, onChange, bleed = true }
   const { c } = useTheme();
   const { loading } = useSkeleton();
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={bleed ? { marginHorizontal: -16 } : undefined} contentContainerStyle={{ gap: 8, paddingHorizontal: bleed ? 16 : 0 }}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[{ flexGrow: 0, flexShrink: 0 }, bleed ? { marginHorizontal: -16 } : null]} contentContainerStyle={{ gap: 8, paddingHorizontal: bleed ? 16 : 0, alignItems: 'center' }}>
       {items.map((it) => {
         const on = it.key === value;
         return (

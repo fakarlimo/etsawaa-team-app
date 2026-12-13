@@ -136,6 +136,18 @@ export function normalizePhone(value: string) {
   else if (n.length >= 9 && n.length <= 11 && n.startsWith("0")) n = `2${n}`;
   return n;
 }
+/** Staff phone: an Egyptian mobile typed without the country code (01001234567); saved as +201001234567. */
+export function staffPhone(value: string) {
+  let n = String(value ?? "").replace(/[\u0660-\u0669]/g, (c) => String(c.charCodeAt(0) - 0x660)).replace(/[\u06F0-\u06F9]/g, (c) => String(c.charCodeAt(0) - 0x6f0)).replace(/\D/g, "");
+  if (!n) return "";
+  if (n.startsWith("0020")) n = n.slice(4);
+  else if (n.startsWith("20") && n.length === 12) n = n.slice(2);
+  if (n.length === 10 && n.startsWith("1")) n = `0${n}`;
+  if (!/^01[0125]\d{8}$/.test(n)) throw new Error("INVALID_PHONE");
+  return `+2${n}`;
+}
+/** Shows a saved +20 number the way people type it (01001234567). */
+export const localPhone = (value?: string | null) => (value ? String(value).replace(/^\+?20(?=1\d{9}$)/, "0") : "");
 export const normalizeUrl = (value: string) => {
   if (!value.trim()) return "";
   try {

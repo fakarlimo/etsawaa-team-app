@@ -48,7 +48,7 @@ export default function MailRead() {
     catch { toast(t('Something went wrong')); }
   };
   const reply = (mode: 'reply' | 'all' | 'forward') => router.push({ pathname: '/mail/compose', params: { from: m?.id, mode } });
-  const css = `body{margin:0;padding:0;font-family:-apple-system,Roboto,sans-serif;font-size:15px;line-height:1.55;color:${dark ? '#F4EEEE' : '#1B1416'};background:transparent;word-wrap:break-word}img{max-width:100%;height:auto}a{color:${c.blue}}table{max-width:100%}pre{white-space:pre-wrap}`;
+  const css = `body{margin:0;padding:0;font-family:-apple-system,Roboto,sans-serif;font-size:15px;line-height:1.55;color:${dark ? '#F2F2F3' : '#1B1416'};background:transparent;word-wrap:break-word}img{max-width:100%;height:auto}a{color:${c.blue}}table{max-width:100%}pre{white-space:pre-wrap}`;
   const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}</style></head><body dir="auto">${m?.html ?? ''}</body></html>`;
   const measure = `(function(){function s(){window.ReactNativeWebView.postMessage(String(document.documentElement.scrollHeight))}s();new ResizeObserver(s).observe(document.body);window.addEventListener('load',s)})();true;`;
   return (

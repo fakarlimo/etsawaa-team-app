@@ -1397,6 +1397,8 @@ Object.assign(ar, {
   "Leads are waiting for follow-up": "ليدز في انتظار المتابعة",
 });
 Object.assign(ar, {
+  "Write an Egyptian mobile number of 11 digits, for example 01001234567.": "اكتب رقم هاتف محمول مصري من 11 رقمًا، مثل 01001234567.",
+  "Write the number without the country code.": "اكتب الرقم بدون رمز الدولة.",
   "Write the phone number in international format, for example +201001234567.": "اكتب رقم الهاتف بالصيغة الدولية، مثل ‎+201001234567.",
 });
 // Lead follow-up.

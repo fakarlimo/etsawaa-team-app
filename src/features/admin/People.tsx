@@ -4,7 +4,7 @@ import { router, type Href } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { errorText, rpc, serverCommand, useCommand, useDirectory, usePrimaryAdmin, useRows } from '../../portal/lib/api';
-import { cycleFor, dateText, isAdminRole, money, normalizePhone, teamName, today, type Row } from '../../portal/lib/domain';
+import { cycleFor, dateText, isAdminRole, money, normalizePhone, staffPhone, localPhone, teamName, today, type Row } from '../../portal/lib/domain';
 import { label } from '../../portal/lib/i18n';
 import { trainingInput } from '../../portal/lib/training';
 import { useSession } from '../../state/session';
@@ -310,9 +310,9 @@ export function EmployeeDetailPage({ id }: { id: string }) {
         {canSetPassword ? <HRow><Button small kind="hero" title={t('Edit personal details')} style={{ flex: 1 }} onPress={() => setAccountOpen(true)} /><Button small kind="hero" title={t('Change password')} style={{ flex: 1 }} onPress={() => setPasswordOpen(true)} /></HRow> : null}
       </View> : undefined}>
       {base ? <SwipeTabs key={tabs.join()} items={tabs.map((x) => ({ key: x, label: t(x), render: () => render(x) }))} /> : <View style={{ height: 300 }} />}
-      <FormSheet visible={accountOpen} onClose={() => setAccountOpen(false)} title="Edit personal details" initial={{ full_name: p.full_name, email: p.email, birth_date: p.birth_date || '', phone: p.phone || '' }}
-        fields={[{ name: 'full_name', label: 'Full name', required: true }, { name: 'email', label: 'Email', type: 'email', required: true }, { name: 'birth_date', label: 'Date of birth', type: 'date' }, { name: 'phone', label: 'Phone number for WhatsApp and SMS', type: 'tel' }]}
-        onSubmit={async (v) => { await serverCommand('update_account', { id: p.id, ...v, phone: normalizePhone(v.phone ?? '') }); await cache.invalidateQueries(); toast(t('Saved successfully')); setAccountOpen(false); }} />
+      <FormSheet visible={accountOpen} onClose={() => setAccountOpen(false)} title="Edit personal details" initial={{ full_name: p.full_name, email: p.email, birth_date: p.birth_date || '', phone: localPhone(p.phone) }}
+        fields={[{ name: 'full_name', label: 'Full name', required: true }, { name: 'email', label: 'Email', type: 'email', required: true }, { name: 'birth_date', label: 'Date of birth', type: 'date' }, { name: 'phone', label: 'Phone number for WhatsApp and SMS', type: 'tel', help: 'Write the number without the country code.' }]}
+        onSubmit={async (v) => { await serverCommand('update_account', { id: p.id, ...v, phone: staffPhone(v.phone ?? '') }); await cache.invalidateQueries(); toast(t('Saved successfully')); setAccountOpen(false); }} />
       <FormSheet visible={passwordOpen} onClose={() => setPasswordOpen(false)} title="Change password" submitLabel="Change password" fields={[{ name: 'password', label: 'New password', type: 'password', required: true, help: 'At least 6 characters' }]}
         onSubmit={async (v) => { if (String(v.password).length < 6) throw new Error('INVALID_INPUT'); await serverCommand('set_password', { id: p.id, password: v.password }); toast(t('Password changed')); setPasswordOpen(false); }} />
       <FormSheet visible={edit} onClose={() => setEdit(false)} title="Employment"

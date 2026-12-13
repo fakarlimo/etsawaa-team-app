@@ -18,9 +18,11 @@ import { Field, Note, SearchField, ToggleRow } from '../../ui/controls';
 import { Picker } from '../../ui/Picker';
 import { DateField } from '../../ui/DateField';
 import type { Kind } from './ListScreen';
+import { useAwayToday } from '../../features/staff/SuspendedToggle';
 
 /** Add or edit a merchant / shipping company / packaging supplier: the website form, field for field. */
 export function BusinessForm({ kind, visible, onClose, record, onSaved }: { kind: Kind; visible: boolean; onClose: () => void; record?: Row; onSaved?: () => void }) {
+  const awayToday = useAwayToday();
   const { t, i18n } = useTranslation();
   const { c } = useTheme();
   const profile = useSession((s) => s.profile);
@@ -97,7 +99,7 @@ export function BusinessForm({ kind, visible, onClose, record, onSaved }: { kind
     <Sheet visible={visible} onClose={onClose} title={title}
       footer={<Button title={t('Save')} style={{ flex: 1 }} disabled={mutation.isPending} onPress={() => void submit()} />}>
       <Field label={t(nameLabel)} required value={v.name ?? ''} onChangeText={f('name')} />
-      {admin ? <Picker label={t('Owner')} required value={v.owner_id} onChange={f('owner_id')} options={directory.map((x) => ({ value: x.id, label: x.full_name }))} /> : null}
+      {admin ? <Picker label={t('Owner')} required value={v.owner_id} onChange={f('owner_id')} options={directory.filter((x) => !awayToday(x) || x.id === v.owner_id).map((x) => ({ value: x.id, label: x.full_name }))} /> : null}
       <Picker label={t('Business type')} value={v.business_type} onChange={f('business_type')} options={[{ value: 'trader', label: t('Trader') }, { value: 'brand', label: t('Brand') }, { value: 'company', label: t('Company') }]} />
       {kind === 'merchant' ? <>
         <Picker label={t('Source')} value={v.source} onChange={f('source')} options={options('source')} />

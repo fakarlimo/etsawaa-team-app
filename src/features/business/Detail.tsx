@@ -25,6 +25,7 @@ import { FormSheet, type FormField } from '../../ui/RecordForm';
 import { BusinessForm, StorePicker } from './BusinessForm';
 import { PhotoPosts, VoiceNotes } from './Media';
 import type { Kind } from './ListScreen';
+import { useAwayToday } from '../../features/staff/SuspendedToggle';
 
 type Anchor = 'status' | 'photo' | 'voice' | 'contacts' | 'appointment' | 'general';
 const threadTitle: Record<Anchor, string> = {
@@ -422,13 +423,14 @@ function ThreadSheet({ title, businessId, type, anchorId, thread, messages, view
 }
 
 function TransferOne({ visible, id, onClose }: { visible: boolean; id: string; onClose: () => void }) {
+  const awayToday = useAwayToday();
   const people = useDirectory().data ?? [];
   const mutation = useCommand();
   const { t } = useTranslation();
   return (
     <FormSheet visible={visible} onClose={onClose} title="Move to employee" submitLabel="Move to employee" initial={{ appointment_action: 'reassign' }}
       fields={[
-        { name: 'to_id', label: 'Move to', required: true, options: people.filter((p) => p.active !== false && p.role !== 'administrator').map((p) => ({ value: p.id, label: p.full_name })) },
+        { name: 'to_id', label: 'Move to', required: true, options: people.filter((p) => p.active !== false && p.role !== 'administrator' && !awayToday(p)).map((p) => ({ value: p.id, label: p.full_name })) },
         { name: 'appointment_action', label: 'Appointment handling', required: true, options: [{ value: 'reassign', label: 'Reassign appointments' }, { value: 'cancel', label: 'Cancel appointments' }] },
       ]}
       onSubmit={async (v) => { const r = await mutation.mutateAsync({ action: 'admin_transfer', payload: { ...v, business_ids: [id] } }); toast(t('{{count}} records moved', { count: (r as Row)?.moved ?? 1 })); onClose(); }}>

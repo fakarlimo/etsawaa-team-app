@@ -19,6 +19,7 @@ import { Badge, DataCards, type Column } from '../../ui/data';
 import { DateField } from '../../ui/DateField';
 import { Picker } from '../../ui/Picker';
 import { Sheet, toast } from '../../ui/Overlays';
+import { useAwayToday } from '../../features/staff/SuspendedToggle';
 
 /** All rows the workspace pages need. */
 export function useSalesData() {
@@ -126,6 +127,7 @@ export function applyMerchantFilters(rows: Row[], { f }: MerchantFilters, workIt
 }
 
 export function MerchantFilterBar({ filters, people, rows }: { filters: MerchantFilters; people: Row[]; rows: Row[] }) {
+  const awayToday = useAwayToday();
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const { f, set } = filters;
@@ -147,7 +149,7 @@ export function MerchantFilterBar({ filters, people, rows }: { filters: Merchant
       {open ? <Card>
         <Picker label={t('Status')} value={f.status} onChange={set('status')} options={[all, ...sortStatuses('merchant', []).map((v) => ({ value: v, label: t(label(v)) }))]} />
         <Picker label={t('Original owner (who added it first)')} value={f.originalOwner} onChange={set('originalOwner')} options={[all, ...originals]} />
-        <Picker label={t('Current owner')} value={f.owner} onChange={set('owner')} options={[all, ...staff.map((p) => ({ value: p.id, label: p.full_name }))]} />
+        <Picker label={t('Current owner')} value={f.owner} onChange={set('owner')} options={[all, ...staff.filter((p) => !awayToday(p) || p.id === f.owner).map((p) => ({ value: p.id, label: p.full_name }))]} />
         <Picker label={t('Who sees it now')} value={f.visibleTo} onChange={set('visibleTo')} options={[{ value: '', label: t('Everyone') }, { value: 'owner', label: t('Shown to the owner') }, { value: 'hidden', label: t('Hidden from employees') }, ...staff.filter((p) => rows.some((r) => r.visible_to === p.id)).map((p) => ({ value: p.id, label: `${t('Shown to a specific employee')}: ${p.full_name}` }))]} />
         <Picker label={t('Work list filter')} value={f.workList} onChange={set('workList')} options={[all, { value: 'now', label: t('On a list now') }, { value: 'worked', label: t('Worked on it') }, { value: 'pending', label: t('Not worked on yet') }, { value: 'expired', label: t('The period ended without work') }, { value: 'none', label: t('Not on a list') }]} />
         <Picker label={t('Last worked on')} value={f.lastWork} onChange={set('lastWork')} options={[{ value: '', label: t('Any time') }, ...lastWorkChoices.map((v) => ({ value: v, label: t(LAST_WORK_LABELS[v]) }))]} />
@@ -204,6 +206,7 @@ export function MerchantPicker({ selected, onClose, onDone, busy = false }: { se
 /* ------------------------------------------------ distribution schedule */
 
 export function AssignSheet({ employeeId, selectedIds, onClose, onDone }: { employeeId?: string; selectedIds?: string[]; onClose: () => void; onDone?: () => void }) {
+  const awayToday = useAwayToday();
   const { t } = useTranslation();
   const { c } = useTheme();
   const data = useSalesData();
@@ -250,7 +253,7 @@ export function AssignSheet({ employeeId, selectedIds, onClose, onDone }: { empl
       <Card tight style={{ borderWidth: 1.5, borderColor: c.blue }}><HRow gap={8} style={{ alignItems: 'flex-start' }}><Icon name="layout-list" size={18} color={c.blue} /><View style={{ flex: 1 }}><Txt v="bodyBold">{t('Distribution schedule')}</Txt><Txt v="xs" color={c.inkMuted}>{t("The distribution schedule puts merchants on an employee's list for a number of days, then returns them as they were before.")}</Txt></View></HRow></Card>
       <Card tight style={{ backgroundColor: c.warnSoft }}><HRow gap={8} style={{ alignItems: 'flex-start' }}><Icon name="triangle-alert" size={17} color={c.warn} /><Txt v="xs" style={{ flex: 1 }}>{t("Warning: when the period ends these merchants disappear from the employee's list and go back to how they were before the distribution. The merchants they did not work on appear in the day history marked «Not worked on».")}</Txt></HRow></Card>
       <Txt v="xs" color={c.inkMuted}>{t('Any comment, voice note, photo or status change counts as work on the merchant.')}</Txt>
-      <Picker label={t('Employee')} value={employee} onChange={setEmployee} options={staff.map((p) => ({ value: p.id, label: p.full_name }))} />
+      <Picker label={t('Employee')} value={employee} onChange={setEmployee} options={staff.filter((p) => !awayToday(p) || p.id === employee).map((p) => ({ value: p.id, label: p.full_name }))} />
       <Txt v="bodyBold">{t('Period')}</Txt>
       <Chips bleed={false} items={periodChoices.map((v) => ({ key: v, label: t(periodChipLabel(v)) }))} value={choice} onChange={(v) => { setChoice(v); setEndsOn(periodEnd(startsOn, v, endsOn)); }} />
       <HRow gap={8}>

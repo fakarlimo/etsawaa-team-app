@@ -26,6 +26,8 @@ import { PersonAvatar } from '../team/parts';
 import { useStaffGrowthBadges } from '../../portal/features/staff/StaffGrowthApi';
 import { ruleFor } from '../staff/Attendance';
 import { EmployeeNotes } from './EmployeeNotes';
+import { SuspendedToggle, useAwayToday } from '../staff/SuspendedToggle';
+import { hideAway } from '../../portal/lib/staff-visibility';
 import { TrainingSection, trainingFields } from './Training';
 
 const ICONS: Record<string, [string, string]> = {
@@ -132,6 +134,8 @@ export function PeoplePage({ users = false }: { users?: boolean }) {
   const [search, setSearch] = useState('');
   const [toggle, setToggle] = useState<Row | null>(null);
   const [switching, setSwitching] = useState<Row | null>(null);
+  const [showAway, setShowAway] = useState(false);
+  const awayToday = useAwayToday();
   const day = today();
   const cycle = cycles.find((x) => x.starts_on <= day && x.ends_on >= day);
   const achievedFor = (id: string) => (cycle ? credits.filter((x) => { if (x.employee_id !== id || x.cycle_id !== cycle.id || x.excluded) return false; const b = business.find((y) => y.id === x.business_id); return !b || (b.status === 'onboarded' && !b.archived); }).length : 0);
@@ -139,11 +143,14 @@ export function PeoplePage({ users = false }: { users?: boolean }) {
   const rows = (query.data ?? []).filter((p) => users || p.role !== 'administrator')
     .map<Row>((p) => ({ ...p, ...employees.find((e) => e.id === p.id), target: employees.some((e) => e.id === p.id) ? targetFor(p.id) : null, achieved: employees.some((e) => e.id === p.id) ? achievedFor(p.id) : null }))
     .filter((p) => !search.trim() || `${p.full_name} ${p.email}`.toLowerCase().includes(search.trim().toLowerCase()));
+  // Deactivated or suspended accounts are hidden by default; the button shows them again.
+  const awayList = hideAway(rows, { show: showAway, away: awayToday });
   return (
     <Screen title={t(users ? 'Users' : 'Employees')} sub={t('Staff directory')} loading={query.isPending} onRefresh={() => void query.refetch()}
       top={<SearchField value={search} onChange={setSearch} placeholder={t('Search by name')} />}
       fab={admin ? <Fab tabbed={false} icon="user-plus" label={t(users ? 'Create account' : 'Add employee')} onPress={() => setCreate(true)} /> : undefined}>
-      <DataCards rows={rows} error={query.isError} retry={() => void query.refetch()} onRow={(r) => router.push(`/employees/${r.id}${users ? '?users=1' : ''}` as Href)} columns={[
+      <SuspendedToggle count={awayList.count} show={showAway} onToggle={() => setShowAway(!showAway)} />
+      <DataCards rows={awayList.shown} error={query.isError} retry={() => void query.refetch()} onRow={(r) => router.push(`/employees/${r.id}${users ? '?users=1' : ''}` as Href)} columns={[
         { key: 'full_name', label: 'Full name', render: (r) => (
           <HRow gap={10}><PersonAvatar person={r} size={42} /><View style={{ flex: 1, gap: 1 }}><HRow gap={6}><Txt v="bodyBold">{r.full_name}</Txt><StaffGroupIcon profileId={r.id} /></HRow>{r.job_title || r.title ? <Txt v="xs" color={c.inkMuted}>{t(r.job_title || r.title)}</Txt> : null}<SiteAccount person={r} /></View></HRow>
         ) },
@@ -154,7 +161,7 @@ export function PeoplePage({ users = false }: { users?: boolean }) {
           { key: 'achieved', label: 'Target achieved', render: (r: Row) => { if (r.target == null) return '—'; const pct = r.target ? Math.round((r.achieved / r.target) * 100) : 0; return <View style={{ gap: 3, alignSelf: 'stretch' }}><Txt v="small" style={{ fontFamily: font.bold }}>{r.achieved}{r.target ? ` (${pct}%)` : ''}</Txt>{r.target ? <Progress value={Math.min(100, pct) / 100} tone={pct >= 100 ? 'ok' : 'brand'} /> : null}</View>; } },
         ]),
         { key: 'joined_on', label: 'Hiring date', render: (r) => (r.joined_on ? dateText(r.joined_on, i18n.language) : '—') },
-        { key: 'active', label: 'Status', render: (r) => <HRow gap={6}>{r.active ? <Badge value="active" /> : <Tag tone="warn" text={t('Suspended')} />}<TrainingBadge employeeId={r.id} /></HRow> },
+        { key: 'active', label: 'Status', render: (r) => <HRow gap={6}>{!awayToday(r) ? <Badge value="active" /> : <Tag tone="warn" text={t('Suspended')} />}<TrainingBadge employeeId={r.id} /></HRow> },
         ...(admin ? [{ key: 'action', label: 'Actions', render: (r: Row) => (r.id !== profile?.id && r.id !== primary ? <HRow gap={6}>
           {users && r.active && r.role === 'employee' ? <Button small kind="soft" icon="log-in" title={t('Switch to this account')} onPress={() => setSwitching(r)} /> : null}
           <Button small kind={r.active ? 'ghost' : 'soft'} title={t(r.active ? 'Disable account' : 'Enable account')} onPress={() => setToggle(r)} />
@@ -336,6 +343,7 @@ export function EmployeeDetailPage({ id }: { id: string }) {
 
 export function TeamsPage() {
   const { t } = useTranslation();
+  const awayToday = useAwayToday();
   const profile = useSession((s) => s.profile);
   const query = useRows('teams');
   const directory = useDirectory().data ?? [];
@@ -366,7 +374,7 @@ export function TeamsPage() {
       </FormSheet>
       <FormSheet visible={assignment} onClose={() => setAssignment(false)} title="Assign team" initial={{ started_on: today() }}
         fields={[
-          { name: 'employee_id', label: 'Employee', required: true, options: directory.map((p) => ({ value: p.id, label: p.full_name })) },
+          { name: 'employee_id', label: 'Employee', required: true, options: directory.filter((p) => !awayToday(p)).map((p) => ({ value: p.id, label: p.full_name })) },
           { name: 'team_id', label: 'Teams', options: [{ value: '', label: 'No team' }, ...rows.map((r) => ({ value: r.id, label: r.label }))] },
           { name: 'started_on', label: 'Effective on', type: 'date', required: true },
         ]}

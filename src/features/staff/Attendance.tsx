@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { useCommand, useEmployeeAccountPauses, usePrimaryAdmin, useRows } from '../../portal/lib/api';
 import { cycleFor, dateText, isAdminRole, today, type Row } from '../../portal/lib/domain';
 import { accountPauseOverlaps, accountPausedOn } from '../../portal/lib/account-pauses';
+import { awayInPeriod, hideAway } from '../../portal/lib/staff-visibility';
+import { SuspendedToggle } from './SuspendedToggle';
 import { useRatingSettings } from '../../portal/features/ratings/useRatings';
 import { useSession } from '../../state/session';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -52,6 +54,7 @@ export function AttendancePage() {
   const [search, setSearch] = useState('');
   const [rangeOpen, setRangeOpen] = useState(false);
   const [confirmDay, setConfirmDay] = useState('');
+  const [showAway, setShowAway] = useState(false);
   const now = today();
   const current = cycles.find((x) => x.starts_on === cycleStart) || cycles.find((x) => x.starts_on <= now && x.ends_on >= now) || (cycleStart ? undefined : cycleFor(now));
   const cycle: Row = current || cycleFor(cycleStart || now);
@@ -59,12 +62,16 @@ export function AttendancePage() {
   const [day, setDay] = useState(now);
   useEffect(() => { if (day < cycle.starts_on || day > cycle.ends_on) setDay(now >= cycle.starts_on && now <= cycle.ends_on ? now : cycle.ends_on < now ? cycle.ends_on : cycle.starts_on); }, [cycle.starts_on, cycle.ends_on]); // eslint-disable-line react-hooks/exhaustive-deps
   const profiles = profilesQ.data ?? [];
-  const employees = (query.data ?? [])
+  const everyone = (query.data ?? [])
     .filter((e) => e.joined_on <= cycle.ends_on && (!e.ended_on || e.ended_on >= cycle.starts_on) && (editable || e.id === profile?.id) && e.id !== primary
       && (ratingSettings.commission_attendance || (payTerms.find((r) => r.employee_id === e.id && r.cycle_id === cycle.id) || ruleFor(payRules, e.id, cycle.starts_on))?.pay_mode !== 'commission'))
     .map<Row>((e) => { const p = profiles.find((x) => x.id === e.id); return { ...e, full_name: p?.full_name || '—', avatar_path: p?.avatar_path, active: p?.active !== false }; })
     .filter((e) => e.full_name.toLowerCase().includes(search.trim().toLowerCase()))
     .sort((a, b) => a.full_name.localeCompare(b.full_name));
+  // Suspended or deactivated staff with no attendance in this cycle stay hidden unless asked for.
+  const awayList = hideAway(everyone, { show: showAway, away: (e) => awayInPeriod(e, pauses, cycle.starts_on, cycle.ends_on),
+    hasRecords: (e) => attendance.some((a) => a.employee_id === e.id && a.day >= cycle.starts_on && a.day <= cycle.ends_on) });
+  const employees = awayList.shown;
   const recordFor = (emp: string, d: string) => attendance.find((a) => a.employee_id === emp && a.day === d);
   const inRange = (e: Row, d: string) => d >= e.joined_on && (!e.ended_on || d <= e.ended_on);
   const statusOf = (e: Row, d: string) => (accountPausedOn(pauses, e.id, d) ? 'absent' : recordFor(e.id, d)?.status || '');
@@ -166,6 +173,7 @@ export function AttendancePage() {
         <Button kind="soft" icon="calendar-range" title={t('Record a period')} style={{ flex: 1 }} onPress={() => setRangeOpen(true)} />
         {cycle.starts_on <= now && cycle.ends_on >= now ? <Button icon="check" title={`${t('Mark today present for everyone')} (${unmarked(now).length})`} style={{ flex: 1 }} disabled={!unmarked(now).length || mutation.isPending} onPress={() => setConfirmDay(now)} /> : null}
       </HRow> : null}
+      {editable ? <SuspendedToggle count={awayList.count} show={showAway} onToggle={() => setShowAway(!showAway)} /> : null}
       {editable ? <SwipeTabs items={[{ key: 'day', label: t('Day'), render: () => dayTab }, { key: 'summary', label: t('Summary'), render: () => summaryTab }]} /> : summaryTab}
       <Popup visible={!!confirmDay} onClose={() => setConfirmDay('')}>
         <Txt v="h2">{t('Mark all present')}</Txt>

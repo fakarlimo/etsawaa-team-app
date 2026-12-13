@@ -16,6 +16,8 @@ import { Button, Card, HeaderButton, Icon, Progress, Row as HRow, Tag, Txt } fro
 import { Chips, Field, SearchField } from '../../ui/controls';
 import { DataCards } from '../../ui/data';
 import { Picker } from '../../ui/Picker';
+import { SuspendedToggle, useAwayToday } from '../staff/SuspendedToggle';
+import { hideAway } from '../../portal/lib/staff-visibility';
 import { Popup, Sheet, toast } from '../../ui/Overlays';
 import { FormSheet } from '../../ui/RecordForm';
 import { Screen } from '../../ui/Screen';
@@ -135,7 +137,13 @@ export function WorkspacePage() {
     setSelection([]); setDialog('');
   };
   const columns = useWorkspaceColumns(kind, data);
-  const staff = workspaceStaff(data.directory);
+  const allStaff = workspaceStaff(data.directory);
+  const awayToday = useAwayToday();
+  const [showAway, setShowAway] = useState(false);
+  const staff = allStaff.filter((p) => !awayToday(p) || p.id === owner);
+  // Board cards: people suspended today are hidden unless they have a list that day.
+  const boardStaff = hideAway(allStaff, { show: showAway, away: awayToday,
+    hasRecords: (p) => workItemsFor(workItems, p.id).some((i) => i.starts_on <= day && i.ends_on >= day) });
   const today = cairoToday();
   const originalOwnerOptions = useMemo(() => {
     const ids = new Set(base.map((r) => r.original_owner_id || r.owner_id).filter(Boolean));
@@ -196,7 +204,7 @@ export function WorkspacePage() {
         <View style={{ marginHorizontal: -16 }}>
           <View style={{ flexDirection: 'row' }}>
             <SwipeRow>
-              {staff.map((p) => {
+              {boardStaff.shown.map((p) => {
                 const items = workItemsFor(workItems, p.id).filter((i) => i.starts_on <= day && i.ends_on >= day && (!i.ended_at || cairoDate(String(i.ended_at)) >= day));
                 const worked = items.filter((i) => progress.some((r) => r.item_id === i.id && r.worked)).length;
                 return <EmployeeCard key={p.id} employeeId={p.id} name={p.full_name} items={items} worked={worked} day={day} onAdd={(id) => { setAssignFor(id); setDialog('assign'); }} />;
@@ -204,6 +212,7 @@ export function WorkspacePage() {
             </SwipeRow>
           </View>
         </View>
+        <SuspendedToggle count={boardStaff.count} show={showAway} onToggle={() => setShowAway(!showAway)} />
       </> : <Txt v="small" color={c.inkMuted}>{t('Shipping and packaging have no daily lists.')}</Txt>}
       {isMerchant && dayK !== 'past' ? <HRow gap={8}>
         <Button small kind="ghost" icon="eye-off" title={t('Hide all merchants from employees')} style={{ flex: 1 }} disabled={mutation.isPending || !business.some((r) => r.kind === 'merchant' && !r.hidden)} onPress={async () => {
@@ -257,7 +266,7 @@ export function WorkspacePage() {
         <Txt v="small" color={c.inkMuted}>{t('Only merchants without a name are updated.')}</Txt>
       </FormSheet>
       <FormSheet visible={dialog === 'transfer'} onClose={() => setDialog('')} title="Transfer ownership" initial={{ appointment_action: 'reassign' }}
-        fields={[{ name: 'to_id', label: 'Move to', required: true, options: data.directory.filter((x) => x.active !== false).map((x) => ({ value: x.id, label: x.full_name })) },
+        fields={[{ name: 'to_id', label: 'Move to', required: true, options: data.directory.filter((x) => x.active !== false && !awayToday(x)).map((x) => ({ value: x.id, label: x.full_name })) },
           { name: 'appointment_action', label: 'Appointment handling', required: true, options: [{ value: 'reassign', label: 'Reassign appointments' }, { value: 'cancel', label: 'Cancel appointments' }] }]}
         onSubmit={async (v) => { const r = await mutation.mutateAsync({ action: 'admin_transfer', payload: { ...v, business_ids: selection } }); toast(t('{{count}} records moved', { count: (r as Row)?.moved ?? selection.length })); setDialog(''); setSelection([]); }}>
         <Txt v="small" color={c.inkMuted}>{t('Both employees get a notification. Records already with this employee are skipped.')}</Txt>

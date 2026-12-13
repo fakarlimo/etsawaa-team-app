@@ -29,11 +29,13 @@ import { SwipeTabs } from '../../ui/SwipeTabs';
 import { confirmAction } from '../../ui/confirm';
 import { LevelBadge } from '../profile/parts';
 import { useJobTitles } from './People';
+import { useAwayToday } from '../../features/staff/SuspendedToggle';
 
 /* ---------------------------------------------------------------- Reports */
 
 export function ReportsPage() {
   const { t, i18n } = useTranslation();
+  const awayToday = useAwayToday();
   const profile = useSession((s) => s.profile);
   const businessQ = useRows('business_records');
   const business = businessQ.data ?? [];
@@ -116,7 +118,7 @@ export function ReportsPage() {
           <View style={{ flex: 1 }}><DateField label={t('From')} value={from} clearable onChange={setFrom} /></View>
           <View style={{ flex: 1 }}><DateField label={t('To')} value={to} min={from || undefined} clearable onChange={setTo} /></View>
         </HRow>
-        <Picker label={t('Employee')} value={employee} onChange={setEmployee} options={[all, ...people.map((p) => ({ value: p.id, label: p.full_name }))]} />
+        <Picker label={t('Employee')} value={employee} onChange={setEmployee} options={[all, ...people.filter((p) => !awayToday(p) || p.id === employee).map((p) => ({ value: p.id, label: p.full_name }))]} />
         {teams.length ? <Picker label={t('Teams')} value={team} onChange={setTeam} options={[all, ...teams.map((p) => ({ value: p.id, label: teamName(p) }))]} /> : null}
         <Picker label={t('Status')} value={status} onChange={setStatus} options={[all, ...['lead', 'awaiting_response', 'initial_approval', 'onboarded', 'rejected', 'present', 'absent', 'paid_leave', 'unpaid_leave', 'approved', 'paid', 'pending', 'scheduled', 'resolved'].map((v) => ({ value: v, label: t(label(v)) }))]} />
       </Card>

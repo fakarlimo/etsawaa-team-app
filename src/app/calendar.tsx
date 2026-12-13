@@ -16,6 +16,7 @@ import { Chips, KV, Note } from '../ui/controls';
 import { Picker } from '../ui/Picker';
 import { Popup, Sheet } from '../ui/Overlays';
 import { AppointmentSheet } from '../features/business/Detail';
+import { useAwayToday } from '../features/staff/SuspendedToggle';
 
 const emptyRows: Row[] = [];
 const cairoDay = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(iso));
@@ -25,6 +26,7 @@ type Ev = { id: string; day: string; at?: string; title: string; tone: 'red' | '
 /** Appointments, meetings and (for admins) upcoming payments: month grid + day agenda, and a list tab. */
 export default function CalendarPage() {
   const { t, i18n } = useTranslation();
+  const awayToday = useAwayToday();
   const { c } = useTheme();
   const profile = useSession((s) => s.profile);
   const admin = isAdminRole(profile?.role);
@@ -124,7 +126,7 @@ export default function CalendarPage() {
       <SwipeTabs items={[{ key: 'cal', label: t('Calendar'), render: () => calendarTab }, { key: 'list', label: t('List'), render: () => listTab }]} />
       <Sheet visible={filters} onClose={() => setFilters(false)} title={t('merchants.filters')} footer={<Button title={t('Done')} style={{ flex: 1 }} onPress={() => setFilters(false)} />}>
         <Chips bleed={false} value={kind || 'all'} onChange={(k) => setKind(k === 'all' ? '' : k)} items={[{ key: 'all', label: t('All') }, { key: 'call', label: t('Call') }, { key: 'meeting', label: t('Meeting') }]} />
-        {profile?.role !== 'employee' ? <Picker label={t('Employee')} value={employee} onChange={setEmployee} options={[{ value: '', label: t('All') }, ...people.map((p) => ({ value: p.id, label: p.full_name }))]} /> : null}
+        {profile?.role !== 'employee' ? <Picker label={t('Employee')} value={employee} onChange={setEmployee} options={[{ value: '', label: t('All') }, ...people.filter((p) => !awayToday(p) || p.id === employee).map((p) => ({ value: p.id, label: p.full_name }))]} /> : null}
       </Sheet>
       <Sheet visible={!!selected} onClose={() => setSelected(null)} title={t(selected?.kind === 'payment' ? 'Upcoming payments' : 'Appointments')}>
         {s && selected?.kind === 'payment' ? <KV rows={[[t('Name'), s.label], [t('Amount'), money(s.amount, s.currency, i18n.language)], [t('Due date'), dateText(s.due_on, i18n.language)]]} /> : null}

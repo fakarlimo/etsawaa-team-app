@@ -3,12 +3,14 @@ import { I18nManager, Pressable, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useEmployeeAccountPauses, useRows } from '../../portal/lib/api';
+import { awayInPeriod, hideAway } from '../../portal/lib/staff-visibility';
+import { SuspendedToggle } from '../staff/SuspendedToggle';
 import { employeeStarts, notStarted, shiftWorkDay, staffActivity, workDate, workTime, type ActivityKind } from '../../portal/lib/work-activity';
 import { useCairoDay } from '../../portal/lib/use-cairo-day';
 import { useWorkActivity } from '../../portal/lib/use-work-activity';
 import { useTheme } from '../../theme/ThemeProvider';
 import { font } from '../../theme/tokens';
-import { Button, Card, Icon, Row as HRow, Txt } from '../../ui/primitives';
+import { Button, Card, Icon, Row as HRow, Tag, Txt } from '../../ui/primitives';
 import { DateField } from '../../ui/DateField';
 import { PersonAvatar } from '../team/parts';
 
@@ -32,6 +34,7 @@ export function WorkStart() {
   const { c } = useTheme();
   const today = useCairoDay();
   const [chosen, setChosen] = useState<string | null>(null);
+  const [showAway, setShowAway] = useState(false);
   const day = chosen ?? today;
   const setDay = (v: string) => setChosen(v === today ? null : v);
   const activity = useWorkActivity(day);
@@ -39,7 +42,10 @@ export function WorkStart() {
   const pauses = useEmployeeAccountPauses();
   const rows = staffActivity(activity.data || [], profiles.data || []);
   const started = employeeStarts(rows);
-  const idle = notStarted(day, profiles.data || [], employees.data || [], attendance.data || [], rows, pauses.data || []);
+  // People suspended or deactivated on this day are hidden unless asked for; whoever worked always shows.
+  const awayList = hideAway(notStarted(day, profiles.data || [], employees.data || [], attendance.data || [], rows, pauses.data || []),
+    { show: showAway, away: (p) => awayInPeriod(p, pauses.data || [], day, day) });
+  const idle = awayList.shown;
   const person = (id: string) => profiles.data?.find((p) => p.id === id);
   const queries = [activity, profiles, employees, attendance, pauses];
   const loading = queries.some((q) => q.isLoading);
@@ -104,7 +110,7 @@ export function WorkStart() {
               <HRow gap={10}>
                 <PersonAvatar person={p} size={44} />
                 <View style={{ flex: 1 }}>
-                  <Txt v="bodyBold" lines={1}>{p.full_name}</Txt>
+                  <HRow gap={6}><Txt v="bodyBold" lines={1} style={{ flexShrink: 1 }}>{p.full_name}</Txt>{p.active === false || p.suspended ? <Tag tone="warn" text={t('Suspended')} /> : null}</HRow>
                   <Txt v="xs" color={c.inkMuted} lines={1}>{t(p.job_title || p.title || '')}</Txt>
                 </View>
                 <Txt v="small" color={c.inkMuted}>{t('Not started')}</Txt>
@@ -112,6 +118,7 @@ export function WorkStart() {
               <Txt v="xs" color={c.inkMuted}>{t(attendanceLabels[p.attendance] || 'Work attendance not recorded')}</Txt>
             </View>
           ))}
+          <SuspendedToggle count={awayList.count} show={showAway} onToggle={() => setShowAway(!showAway)} />
         </>}
     </Card>
   );

@@ -3,7 +3,9 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { useCommand, useDirectory, usePeopleNames, useRows } from '../../portal/lib/api';
+import { useCommand, useDirectory, useEmployeeAccountPauses, usePeopleNames, useRows } from '../../portal/lib/api';
+import { awayInPeriod, hideAway } from '../../portal/lib/staff-visibility';
+import { SuspendedToggle } from '../staff/SuspendedToggle';
 import { dateText, governorates, isAdminRole, type Row } from '../../portal/lib/domain';
 import { label } from '../../portal/lib/i18n';
 import { statusLabel } from '../../portal/lib/status-labels';
@@ -27,6 +29,7 @@ import { confirmAction } from '../../ui/confirm';
 import { VisibilitySheet } from '../business/Detail';
 import { StaffGroupIcon } from '../admin/People';
 import { AssignSheet, DayBar, MerchantPicker, openMerchant, useSalesData, useWorkProgress } from './shared';
+import { useAwayToday } from '../../features/staff/SuspendedToggle';
 
 type Kind = typeof FILTER_KINDS[number];
 const kindLabels: Record<Kind, string> = { merchant: 'Merchants', shipping: 'Shipping', packaging: 'Packaging' };
@@ -108,6 +111,7 @@ export function FilterEditorPage({ id, initialKind }: { id?: string; initialKind
 }
 
 function FilterEditor({ filter, initialKind, status, builtIn, selected }: { filter?: Row; initialKind: Kind; status?: string; builtIn?: Row; selected: string[] }) {
+  const awayToday = useAwayToday();
   const { t } = useTranslation();
   const { c } = useTheme();
   const data = useSalesData();
@@ -129,7 +133,7 @@ function FilterEditor({ filter, initialKind, status, builtIn, selected }: { filt
   const optionsFor = (field: string) => {
     if (field === 'owner' || field === 'visible_to') return [
       ...(field === 'visible_to' ? [{ value: 'owner', label: t('Shown to the owner') }, { value: 'hidden', label: t('Hidden from employees') }] : []),
-      ...workspaceStaff(data.directory).map((p) => ({ value: p.id, label: p.full_name })),
+      ...workspaceStaff(data.directory).filter((p) => !awayToday(p) || conditions.some((x) => (Array.isArray(x.value) ? x.value.includes(p.id) : x.value === p.id))).map((p) => ({ value: p.id, label: p.full_name })),
     ];
     const values = field === 'status' ? statusesFor(kind) : field === 'governorate' ? governorates : [...new Set(rows.map((r) => r[field === 'added_by' ? 'added_by_name' : field]).filter(Boolean))].sort();
     return (values as string[]).map((v) => ({ value: v, label: field === 'status' ? t(label(v)) : t(v) }));
@@ -331,13 +335,18 @@ export function SchedulePage({ initialDay }: { initialDay?: string }) {
   const [cell, setCell] = useState<{ employee: string; day: string } | null>(initialDay ? { employee: '', day: initialDay } : null);
   const [assign, setAssign] = useState<{ employee?: string } | null>(null);
   const days = Array.from({ length: 7 }, (_, i) => addDays(week, i));
-  const people = workspaceStaff(data.directory);
+  const pauses = useEmployeeAccountPauses().data ?? [];
+  const [showAway, setShowAway] = useState(false);
   const today = cairoToday();
   const todayProgress = useWorkProgress(today).data ?? [];
   const cellProgress = useWorkProgress(cell?.day || today).data ?? [];
   const doneToday = useMemo(() => new Set(todayProgress.filter((r) => r.worked_on_day).map((r) => `${r.business_id}|${r.employee_id}`)), [todayProgress]);
   const itemsFor = (day: string, employee: string) => workItemsFor(data.workItems, employee).filter((i) => i.starts_on <= day && i.ends_on >= day && (!i.ended_at || cairoDate(String(i.ended_at)) >= day));
   const cellItems = cell?.employee ? itemsFor(cell.day, cell.employee) : [];
+  // People suspended during this week are hidden unless they have a list in it.
+  const awayList = hideAway(workspaceStaff(data.directory), { show: showAway, away: (p) => awayInPeriod(p, pauses, days[0], days[6]),
+    hasRecords: (p) => days.some((d) => itemsFor(d, p.id).length > 0), keep: (p) => p.id === cell?.employee });
+  const people = awayList.shown;
   const merchantName = (id: string) => data.business.find((r) => r.id === id)?.name || id;
   const endList = async (ids: string[]) => {
     try { const r = await mutation.mutateAsync({ action: 'remove_work_list_items', payload: { ids } }); toast(t('{{count}} removed from the list', { count: Number(r?.removed ?? 0) })); void cache.invalidateQueries(); } catch { /* reported */ }
@@ -382,6 +391,7 @@ export function SchedulePage({ initialDay }: { initialDay?: string }) {
           ))}
         </View>
       </ScrollView>
+      <SuspendedToggle count={awayList.count} show={showAway} onToggle={() => setShowAway(!showAway)} />
       {!people.length ? <Txt v="small" color={c.inkMuted}>{t('No employees in this cycle.')}</Txt> : null}
       {!cell ? <Txt v="small" color={c.inkMuted}>{t('Click any cell in the grid to see the list or prepare it.')}</Txt> : (
         <Card>
@@ -441,7 +451,8 @@ export function DaysPage({ initialDay }: { initialDay?: string }) {
   const name = (id: string) => directory.find((p) => p.id === id)?.full_name || t('Administrator');
   const merchant = (id: string) => business.find((x) => x.id === id)?.name || id;
   const dayChanges = changes.filter((x) => cairoDate(x.created_at) === day).sort((a, b) => b.created_at.localeCompare(a.created_at));
-  const employeeRows = workspaceStaff(directory).map((p) => { const items = progress.filter((x) => x.employee_id === p.id); return { person: p, assigned: items.length, done: items.filter((x) => x.worked).length }; }).filter((x) => x.assigned > 0 || admin);
+  const awayOnDay = useEmployeeAccountPauses().data ?? [];
+  const employeeRows = workspaceStaff(directory).filter((p) => !awayInPeriod(p, awayOnDay, day, day) || progress.some((x) => x.employee_id === p.id)).map((p) => { const items = progress.filter((x) => x.employee_id === p.id); return { person: p, assigned: items.length, done: items.filter((x) => x.worked).length }; }).filter((x) => x.assigned > 0 || admin);
   const active = selected || employeeRows[0]?.person.id || null;
   const activeItems = progress.filter((x) => x.employee_id === active);
   const activeChanges = dayChanges.filter((x) => x.actor_id === active);

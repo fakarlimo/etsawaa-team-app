@@ -22,6 +22,7 @@ import { BAR_SPACE, Screen } from '../../ui/Screen';
 import { Button, Card, Empty, HeaderButton, Icon, Row as HRow, StatusPill, Tag, Txt } from '../../ui/primitives';
 import { CheckCircle, Chips, Fab, Field, FilterButton, Note, SearchField, SelectionBar, StatusBoxes, ToggleRow } from '../../ui/controls';
 import { Picker } from '../../ui/Picker';
+import { useAwayToday } from '../staff/SuspendedToggle';
 import { DateField } from '../../ui/DateField';
 import { Popup, Sheet, toast } from '../../ui/Overlays';
 import { SkeletonScope } from '../../ui/Skeleton';
@@ -59,6 +60,7 @@ export function BusinessList({ kind, tab }: { kind: Kind; tab?: boolean }) {
   const businesses = useMemo(() => mergeBusinessMeta(query.data || [], meta.data || []), [query.data, meta.data]);
   const people = useDirectory().data ?? [];
   const names = usePeopleNames().data ?? [];
+  const awayToday = useAwayToday();
   const nameOf = (id?: string) => names.find((p) => p.id === id)?.full_name || people.find((p) => p.id === id)?.full_name;
   const numbers = useRows('contact_numbers').data ?? [];
   const comments = useRows('business_comments').data ?? [];
@@ -122,7 +124,7 @@ export function BusinessList({ kind, tab }: { kind: Kind; tab?: boolean }) {
   const loading = query.isLoading || meta.isLoading;
   const activeCount = [...params.keys()].filter((k) => !['sort'].includes(k)).length + (adminFilter ? 1 : 0);
   const optionsFor = (key: string) => [...new Set((query.data || []).filter((x) => x.kind === kind).map((x) => String(x[key] || '')))].filter(Boolean).sort().map((v) => ({ value: v, label: t(v) }));
-  const peopleOptions = [{ value: '', label: t('All') }, ...people.filter((p) => p.role !== 'administrator').map((p) => ({ value: p.id, label: p.full_name }))];
+  const peopleOptions = [{ value: '', label: t('All') }, ...people.filter((p) => p.role !== 'administrator' && (!awayToday(p) || [params.get('owner'), params.get('orig_owner')].includes(p.id))).map((p) => ({ value: p.id, label: p.full_name }))];
   const ids = sel ? [...sel] : [];
   const toggle = (id: string) => setSel((s) => { const n = new Set(s ?? []); if (n.has(id)) n.delete(id); else n.add(id); return n.size ? n : null; });
   const title = kind === 'merchant' ? 'Merchants' : kind === 'shipping' ? 'Shipping' : 'Packaging';
@@ -265,7 +267,7 @@ export function BusinessList({ kind, tab }: { kind: Kind; tab?: boolean }) {
         {canActivity ? <>
           <DateField label={t('Activity day')} value={activityDay} clearable onChange={(v) => set('activity_day', v)} />
           {activityDay ? <>
-            <Picker label={t('Activity employee')} value={activityBy} onChange={(v) => set('activity_by', v)} options={[{ value: '', label: t('All activity employees') }, ...names.map((p) => ({ value: p.id, label: p.full_name }))]} />
+            <Picker label={t('Activity employee')} value={activityBy} onChange={(v) => set('activity_by', v)} options={[{ value: '', label: t('All activity employees') }, ...names.filter((p) => !awayToday(p) || p.id === activityBy).map((p) => ({ value: p.id, label: p.full_name }))]} />
             <ToggleRow label={t('Added on this day only')} value={params.get('activity_new') === '1'} onChange={(v) => set('activity_new', v ? '1' : '')} />
           </> : null}
         </> : null}
@@ -310,6 +312,7 @@ function TransferSheet({ visible, ids, onClose, onDone, people, mutate }: { visi
   const { t } = useTranslation();
   const { c } = useTheme();
   const [to, setTo] = useState('');
+  const awayToday = useAwayToday();
   const [appt, setAppt] = useState('reassign');
   const [busy, setBusy] = useState(false);
   return (
@@ -319,7 +322,7 @@ function TransferSheet({ visible, ids, onClose, onDone, people, mutate }: { visi
         try { const r = await mutate({ action: 'admin_transfer', payload: { to_id: to, appointment_action: appt, business_ids: ids } }); toast(t('{{count}} records moved', { count: r?.moved ?? ids.length })); onDone(); }
         catch { /* useCommand shows the error */ } finally { setBusy(false); }
       }} />}>
-      <Picker label={t('Move to')} required value={to} onChange={setTo} options={people.filter((p) => p.active !== false && p.role !== 'administrator').map((p) => ({ value: p.id, label: p.full_name }))} />
+      <Picker label={t('Move to')} required value={to} onChange={setTo} options={people.filter((p) => p.active !== false && p.role !== 'administrator' && !awayToday(p)).map((p) => ({ value: p.id, label: p.full_name }))} />
       <Picker label={t('Appointment handling')} required value={appt} onChange={setAppt} options={[{ value: 'reassign', label: t('Reassign appointments') }, { value: 'cancel', label: t('Cancel appointments') }]} />
       <Txt v="small" color={c.inkMuted}>{t('Both employees get a notification. Records already with this employee are skipped.')}</Txt>
     </Sheet>

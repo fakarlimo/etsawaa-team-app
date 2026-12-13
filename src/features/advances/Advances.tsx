@@ -15,6 +15,7 @@ import { Sheet, toast } from '../../ui/Overlays';
 import { Screen } from '../../ui/Screen';
 import { MethodCard, usePayoutMethods } from '../profile/parts';
 import { PaymentReceipt, ReceiptPick, receiptPath, removeReceipt, uploadReceipt, type PickedFile } from '../payout/receipts';
+import { useAwayToday } from '../../features/staff/SuspendedToggle';
 
 // The website shows this whole area in Arabic only; the app keeps the same words.
 const egp = (v: unknown) => money(Number(v || 0), 'EGP', 'ar');
@@ -168,6 +169,7 @@ export function AdvancesCard({ employeeId, cycle, data, personal = false, enable
 }
 
 export function AdvancesPage({ initialEmployee = '' }: { initialEmployee?: string }) {
+  const awayToday = useAwayToday();
   const { c } = useTheme();
   const profile = useSession((s) => s.profile);
   const [employee, setEmployee] = useState(initialEmployee);
@@ -185,7 +187,7 @@ export function AdvancesPage({ initialEmployee = '' }: { initialEmployee?: strin
   const stat = (l: string, v: string, sub?: string) => <View style={{ width: '48%', backgroundColor: c.card, borderRadius: 18, padding: 12, gap: 2 }}><Txt v="xs" color={c.inkMuted}>{l}</Txt><Txt v="h3">{v}</Txt>{sub ? <Txt v="xs" color={c.inkMuted}>{sub}</Txt> : null}</View>;
   return (
     <Screen title="سجل السلف" loading={query.isPending} onRefresh={() => void query.refetch()}>
-      <Picker label="الشخص" value={employee} onChange={setEmployee} options={[{ value: '', label: 'الجميع' }, ...profiles.map((p) => ({ value: p.id, label: p.full_name }))]} />
+      <Picker label="الشخص" value={employee} onChange={setEmployee} options={[{ value: '', label: 'الجميع' }, ...profiles.filter((p) => !awayToday(p) || p.id === employee || (query.data ?? []).some((a) => a.employee_id === p.id)).map((p) => ({ value: p.id, label: p.full_name }))]} />
       <Picker label="الدورة" value={cycle} onChange={setCycle} options={[{ value: '', label: 'كل الدورات' }, ...[...cycles].sort((a, b) => b.starts_on.localeCompare(a.starts_on)).map((x) => ({ value: x.id, label: `${date(x.starts_on)} – ${date(x.ends_on)}` }))]} />
       <Picker label="الحالة" value={state} onChange={setState} options={[{ value: '', label: 'كل الحالات' }, ...Object.entries(advanceStates).map(([k, v]) => ({ value: k, label: v }))]} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>

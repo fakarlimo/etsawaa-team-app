@@ -7,6 +7,8 @@ import { command, errorText, rpc, supabase, useCommand, useDirectory, useEmploye
 import { cycleFor, dateText, isAdminRole, money, today, type Row } from '../../portal/lib/domain';
 import { label } from '../../portal/lib/i18n';
 import { accountPauseOverlaps, accountPausedOn } from '../../portal/lib/account-pauses';
+import { awayInPeriod, hideAway } from '../../portal/lib/staff-visibility';
+import { SuspendedToggle, useAwayToday } from '../staff/SuspendedToggle';
 import { useRatingSettings } from '../../portal/features/ratings/useRatings';
 import { useSession } from '../../state/session';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -175,6 +177,7 @@ function PerformanceBoard({ cycle, onSelect, selected }: { cycle: Row; onSelect:
   const credits = useRows('target_credits').data ?? [];
   const terms = useRows('employee_cycle_terms').data ?? [];
   const rules = useRows('compensation_rules').data ?? [];
+  const [showAway, setShowAway] = useState(false);
   const inCycle = (d?: string) => !!d && d >= cycle.starts_on && d <= cycle.ends_on;
   const rows = employees.filter((e) => e.joined_on <= cycle.ends_on && (!e.ended_on || e.ended_on >= cycle.starts_on)).map((e) => {
     const approved = credits.filter((x) => { if (x.employee_id !== e.id || x.cycle_id !== cycle.id || x.excluded) return false; const b = business.find((y) => y.id === x.business_id); return !b || (b.status === 'onboarded' && !b.archived); }).length;
@@ -184,11 +187,14 @@ function PerformanceBoard({ cycle, onSelect, selected }: { cycle: Row; onSelect:
     const p = profiles.find((x) => x.id === e.id);
     return { id: e.id, name: p?.full_name || '—', active: p?.active !== false, approved, target, achievement: target ? Math.round((approved / target) * 100) : 0, added: added.length, conversion: added.length ? Math.round((converted / added.length) * 100) : 0 };
   }).sort((a, b) => b.approved - a.approved || b.achievement - a.achievement || a.name.localeCompare(b.name));
+  // Suspended people with no merchants in this cycle are hidden unless asked for.
+  const awayList = hideAway(rows, { show: showAway, away: (r) => !r.active || accountPauseOverlaps(pauses, r.id, cycle.starts_on, cycle.ends_on),
+    hasRecords: (r) => r.approved > 0 || r.added > 0, keep: (r) => r.id === selected });
   if (!rows.length) return null;
   return (
     <View style={{ gap: 8 }}>
       <HRow gap={8}><Icon name="trophy" size={18} color="#B45309" /><Txt v="h3">{t('Employee performance this cycle')}</Txt></HRow>
-      {rows.map((r, i) => (
+      {awayList.shown.map((r, i) => (
         <Pressable key={r.id} onPress={() => onSelect(r.id)} style={{ backgroundColor: c.card, borderRadius: 18, padding: 12, gap: 6, borderWidth: selected === r.id ? 1.5 : 0, borderColor: c.brand }}>
           <HRow gap={10}>
             <View style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: i === 0 ? '#F5B301' : i === 1 ? '#C0C0C0' : i === 2 ? '#CD7F32' : c.cardAlt }}><Txt v="small" style={{ fontFamily: font.bold }}>{i + 1}</Txt></View>
@@ -202,6 +208,7 @@ function PerformanceBoard({ cycle, onSelect, selected }: { cycle: Row; onSelect:
           <RatingPct pct={ratings.find((s) => s.employee_id === r.id)?.pct_to_date ?? null} settings={settings} />
         </Pressable>
       ))}
+      <SuspendedToggle count={awayList.count} show={showAway} onToggle={() => setShowAway(!showAway)} />
     </View>
   );
 }
@@ -215,18 +222,23 @@ function SalaryPeople({ selected, onSelect }: { selected: string; onSelect: (id:
   const rules = useRows('compensation_rules').data ?? [];
   const primary = usePrimaryAdmin();
   const [search, setSearch] = useState('');
-  const people = profiles.filter((p) => (p.active || employees.some((e) => e.id === p.id)) && p.id !== primary)
-    .filter((p) => (p.full_name || '').toLowerCase().includes(search.trim().toLowerCase())).sort((a, b) => (a.full_name || '').localeCompare(b.full_name || ''));
+  const [showAway, setShowAway] = useState(false);
+  const awayToday = useAwayToday();
+  const awayList = hideAway(profiles.filter((p) => (p.active || employees.some((e) => e.id === p.id)) && p.id !== primary)
+    .filter((p) => (p.full_name || '').toLowerCase().includes(search.trim().toLowerCase())).sort((a, b) => (a.full_name || '').localeCompare(b.full_name || '')),
+  { show: showAway, away: awayToday, keep: (p) => p.id === selected });
+  const people = awayList.shown;
   return (
     <View style={{ gap: 8 }}>
       <SearchField value={search} onChange={setSearch} placeholder={t('Search by name')} />
+      <SuspendedToggle count={awayList.count} show={showAway} onToggle={() => setShowAway(!showAway)} />
       {people.map((p) => {
         const paid = employees.some((e) => e.id === p.id);
         const rule = paid ? ruleFor(rules, p.id) : undefined;
         return (
           <Pressable key={p.id} onPress={() => onSelect(p.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, backgroundColor: selected === p.id ? c.brandSoft : c.card }}>
             <View style={{ flex: 1 }}>
-              <HRow gap={6} style={{ flexWrap: 'wrap' }}><Txt v="bodyBold">{p.full_name}</Txt>{!p.active ? <Tag tone="warn" text={t('Suspended')} /> : null}<TrainingBadge employeeId={p.id} /></HRow>
+              <HRow gap={6} style={{ flexWrap: 'wrap' }}><Txt v="bodyBold">{p.full_name}</Txt>{awayToday(p) ? <Tag tone="warn" text={t('Suspended')} /> : null}<TrainingBadge employeeId={p.id} /></HRow>
               {p.job_title ? <Txt v="xs" color={c.inkMuted}>{t(p.job_title)}</Txt> : null}
             </View>
             <Txt v="small" style={{ fontFamily: font.bold }} color={paid ? c.ink : c.inkMuted}>{paid && rule ? (rule.pay_mode === 'commission' ? t('Commission') : money(rule.base_salary, 'EGP', i18n.language)) : t('No salary')}</Txt>

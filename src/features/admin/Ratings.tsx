@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { useRatingMutation } from '../../portal/lib/api';
 import { dateText, isAdminRole, money, today, type Row } from '../../portal/lib/domain';
 import { accountPauseOverlaps, accountPausedOn } from '../../portal/lib/account-pauses';
+import { hideAway } from '../../portal/lib/staff-visibility';
+import { SuspendedToggle } from '../staff/SuspendedToggle';
 import { ratingDays, scoreTone, type RatingSummary } from '../../portal/lib/ratings';
 import { useRatings } from '../../portal/features/ratings/useRatings';
 import { useSession } from '../../state/session';
@@ -40,16 +42,21 @@ export function RatingsPage({ initialCycle }: { initialCycle?: string }) {
   const [search, setSearch] = useState('');
   const [cell, setCell] = useState<{ employee: Row; day: string } | null>(null);
   const [convert, setConvert] = useState('');
+  const [showAway, setShowAway] = useState(false);
   const mutation = useRatingMutation();
   const admin = isAdminRole(profile?.role);
   const tones = useTones();
   const now = today();
   const days = ratingDays(cycle.starts_on, cycle.ends_on);
-  const people: Person[] = (summary.data ?? []).map((s: RatingSummary) => {
+  const everyone: Person[] = (summary.data ?? []).map((s: RatingSummary) => {
     const p = data.profiles.data?.find((x) => x.id === s.employee_id);
     return { ...data.employees.data?.find((e) => e.id === s.employee_id), ...p, id: s.employee_id, full_name: p?.full_name || '—', summary: s,
       suspended: p?.active === false || accountPauseOverlaps(data.pauses.data ?? [], s.employee_id, cycle.starts_on, cycle.ends_on) };
   }).filter((e: Person) => e.full_name.toLowerCase().includes(search.trim().toLowerCase()));
+  // Suspended people with no ratings and no approved review in this cycle stay hidden unless asked for.
+  const awayList = hideAway(everyone, { show: showAway, away: (e) => e.suspended,
+    hasRecords: (e) => !!e.summary.review || (data.ratings.data ?? []).some((r) => r.employee_id === e.id && r.day >= cycle.starts_on && r.day <= cycle.ends_on) });
+  const people = awayList.shown;
   const write = async (name: string, employee: string) => { try { await mutation.mutateAsync({ name, args: { p_employee: employee, p_cycle: cycle.id } }); } catch { /* toast shown */ } };
   const loading = summary.isPending || data.employees.isPending || data.pauses.isPending;
   const normal = Array.from({ length: settings.normal_max }, (_, i) => i + 1);
@@ -63,6 +70,7 @@ export function RatingsPage({ initialCycle }: { initialCycle?: string }) {
         <Chip tone={tones.muted} text={t('Leave or absence: not counted')} />
       </View>
       <SearchField value={search} onChange={setSearch} placeholder={t('Search by name')} />
+      <SuspendedToggle count={awayList.count} show={showAway} onToggle={() => setShowAway(!showAway)} />
       {!people.length ? <Empty icon="star" title={t('No employees in this cycle.')} /> : people.map((e) => (
         <Card key={e.id} style={{ gap: 8 }}>
           <HRow gap={10}>

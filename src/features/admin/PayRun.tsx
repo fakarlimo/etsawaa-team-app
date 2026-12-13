@@ -7,6 +7,8 @@ import { command, useCommand, useEmployeeAccountPauses, usePrimaryAdmin, useRati
 import { dateText, money, today, type Row } from '../../portal/lib/domain';
 import { autoFixDay, lastEndedCycle, payrollPeople, previousCycle } from '../../portal/lib/payRun';
 import { accountPauseOverlaps } from '../../portal/lib/account-pauses';
+import { awayInPeriod, hideAway } from '../../portal/lib/staff-visibility';
+import { SuspendedToggle } from '../staff/SuspendedToggle';
 import { payoutName } from '../../portal/lib/payout';
 import { useRatingSettings } from '../../portal/features/ratings/useRatings';
 import { useSession } from '../../state/session';
@@ -60,6 +62,7 @@ export function PayRunPage({ kind = 'payroll' }: { kind?: Kind }) {
   const ratingSummary = useRatingSummary(cycle?.id).data ?? [];
   const { settings: ratingSettings } = useRatingSettings();
   const [ratingBlocked, setRatingBlocked] = useState('');
+  const [showAway, setShowAway] = useState(false);
   const ended = !!cycle && cycle.ends_on < now;
   const autoDay = cycle ? autoFixDay(cycle, kind) : now;
   const people = payrollPeople(cycle, employees, profiles, primary);
@@ -94,6 +97,9 @@ export function PayRunPage({ kind = 'payroll' }: { kind?: Kind }) {
     const late = ended && (now >= autoDay || statement?.status === 'under_review');
     return withChange({ person, statement, data, state: late ? 'review' : 'estimate', reasons });
   });
+  // Suspended people stay listed whenever they have money or a statement in this cycle; never hide money.
+  const awayLines = hideAway(lines, { show: showAway, away: (l) => !!cycle && awayInPeriod(l.person, pauses, cycle.starts_on, cycle.ends_on),
+    hasRecords: (l) => !!l.statement || fixedAmount(l) !== 0 || Number(l.data?.advances_total || 0) > 0 });
   const total = lines.reduce((n, l) => n + fixedAmount(l), 0);
   const paidTotal = lines.filter((l) => l.state === 'paid').reduce((n, l) => n + fixedAmount(l), 0);
   const dueLines = lines.filter((l) => l.state === 'due');
@@ -160,7 +166,8 @@ export function PayRunPage({ kind = 'payroll' }: { kind?: Kind }) {
           <Picker label={t('Receiving method')} value={method} onChange={setMethod} options={[{ value: 'cash', label: t('Cash') }, { value: 'bank_transfer', label: t('Bank transfer') }]} />
           <Button title={t('Mark selected as received ({{count}})', { count: picked.length })} disabled={!picked.length || mutation.isPending} onPress={() => void receive(picked)} />
         </Card> : null}
-        {!lines.length ? <Empty icon="users" title={t('No employees in this cycle.')} /> : lines.map((l) => {
+        <SuspendedToggle count={awayLines.count} show={showAway} onToggle={() => setShowAway(!showAway)} />
+        {!lines.length ? <Empty icon="users" title={t('No employees in this cycle.')} /> : awayLines.shown.map((l) => {
           const summary = ratingSummary.find((s) => s.employee_id === l.person.id);
           const required = cycle.starts_on >= ratingSettings.enabled_from && !!summary && !(l.data?.fully_unpaid_training && l.data?.pay_mode !== 'commission');
           const m = payoutMethods.find((x) => x.profile_id === l.person.id && x.slot === 'primary');

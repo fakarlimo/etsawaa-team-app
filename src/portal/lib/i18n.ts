@@ -1400,6 +1400,8 @@ Object.assign(ar, {
   "Write an Egyptian mobile number of 11 digits, for example 01001234567.": "اكتب رقم هاتف محمول مصري من 11 رقمًا، مثل 01001234567.",
   "Write the number without the country code.": "اكتب الرقم بدون رمز الدولة.",
   "Join silently": "دخول خفي",
+  "Show suspended ({{count}})": "إظهار الموقوفين ({{count}})",
+  "Hide suspended": "إخفاء الموقوفين",
   "Screen sharing did not start. Try again.": "لم تبدأ مشاركة الشاشة. حاول مرة أخرى.",
   "Silent: nobody sees you": "دخول خفي: لا أحد يراك",
   "You can join silently once the meeting starts.": "يمكنك الدخول الخفي بعد بدء الاجتماع.",

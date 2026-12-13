@@ -1,19 +1,21 @@
 // Icons are lucide names, drawn with the app <Icon>.
 type LucideIcon = string;
-const HandHeart = "hand-heart", Heart = "heart", PartyPopper = "party-popper", Smile = "smile", ThumbsUp = "thumbs-up";
+const Annoyed = "annoyed", HandHeart = "hand-heart", Heart = "heart", PartyPopper = "party-popper", Smile = "smile", ThumbsUp = "thumbs-up";
 
 /** The five reactions, in the order the tray shows them. */
-export const REACTIONS = ["like", "love", "care", "congrats", "haha"] as const;
+export const LEGACY_REACTIONS = ["like", "love", "care", "congrats", "haha"] as const;
+export const REACTIONS = ["like", "love", "care", "haha", "wow", "congrats"] as const;
 export type Reaction = (typeof REACTIONS)[number];
 export const isReaction = (value: unknown): value is Reaction => REACTIONS.includes(value as Reaction);
 
 /** Icon, label and tone for one reaction; the label goes through i18n. */
-export const reactionMeta: Record<Reaction, { label: string; Icon: LucideIcon; tone: string }> = {
-  like: { label: "Like", Icon: ThumbsUp, tone: "blue" },
-  love: { label: "Love", Icon: Heart, tone: "brand" },
-  care: { label: "Care", Icon: HandHeart, tone: "amber" },
-  congrats: { label: "Congrats", Icon: PartyPopper, tone: "green" },
-  haha: { label: "Laugh", Icon: Smile, tone: "muted" },
+export const reactionMeta: Record<Reaction, { label: string; Icon: LucideIcon; tone: string; emoji: string; code: string }> = {
+  like: { label: "Like", Icon: ThumbsUp, tone: "blue", emoji: "\u{1F44D}", code: "1f44d" },
+  love: { label: "Love", Icon: Heart, tone: "brand", emoji: "\u{2764}\u{FE0F}", code: "2764_fe0f" },
+  care: { label: "Care", Icon: HandHeart, tone: "amber", emoji: "\u{1F917}", code: "1f917" },
+  congrats: { label: "Congrats", Icon: PartyPopper, tone: "green", emoji: "\u{1F44F}", code: "1f44f" },
+  wow: { label: "Wow", Icon: Annoyed, tone: "amber", emoji: "\u{1F62E}", code: "1f62e" },
+  haha: { label: "Laugh", Icon: Smile, tone: "muted", emoji: "\u{1F602}", code: "1f602" },
 };
 
 /** One reaction per person per item: the same reaction removes it. */

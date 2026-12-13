@@ -1,6 +1,6 @@
 import { Redirect, type Href } from 'expo-router';
 
-/** Events moved into the profile on the website: /events opens my profile's events tab. */
+/** Events became posts: /events opens my profile's Posts tab. */
 export default function Events() {
-  return <Redirect href={'/(tabs)/account?tab=events' as Href} />;
+  return <Redirect href={'/(tabs)/account?tab=posts' as Href} />;
 }

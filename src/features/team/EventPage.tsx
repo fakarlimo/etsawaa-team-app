@@ -59,6 +59,6 @@ export function PhotoRedirect({ id }: { id: string }) {
   const { t } = useTranslation();
   const item = useTeam<{ photo?: { event_id?: string } | null }>('team_item', { p_kind: 'photo', p_id: id }, !!id);
   const eventId = item.data?.photo?.event_id;
-  if (eventId) return <Redirect href={`/events/${eventId}?photo=${id}` as Href} />;
+  if (eventId) return <Redirect href={`/posts/${eventId}?photo=${id}` as Href} />;
   return <Screen title={t('Photo')} loading={item.isPending}>{item.isError || (!item.isPending && !eventId) ? <Empty icon="image-off" title={t('Something went wrong')} /> : null}</Screen>;
 }

@@ -18,11 +18,11 @@ import { DateField } from '../../ui/DateField';
 import { Sheet, toast } from '../../ui/Overlays';
 import { PersonAvatar, useMediaUrls } from './parts';
 
-type Draft = { id: string; uri: string; width: number; height: number; video?: boolean; mime?: string; duration?: number; progress?: number };
+export type Draft = { id: string; uri: string; width: number; height: number; video?: boolean; mime?: string; duration?: number; progress?: number };
 const MAX_VIDEO = 50 * 1024 * 1024;
 const VIDEO_EXT: Record<string, string> = { 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' };
 
-async function pickMedia(limit: number, t: (k: string) => string): Promise<Draft[]> {
+export async function pickMedia(limit: number, t: (k: string) => string): Promise<Draft[]> {
   const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images', 'videos'], allowsMultipleSelection: true, selectionLimit: limit, quality: 1 });
   if (r.canceled) return [];
   const out: Draft[] = [];
@@ -42,7 +42,7 @@ async function pickMedia(limit: number, t: (k: string) => string): Promise<Draft
   return out;
 }
 
-async function uploadMedia(eventId: string, userId: string, draft: Draft[], setDraft: (fn: (d: Draft[]) => Draft[]) => void) {
+export async function uploadMedia(eventId: string, userId: string, draft: Draft[], setDraft: (fn: (d: Draft[]) => Draft[]) => void) {
   const media: Row[] = [];
   for (const f of draft) {
     const id = randomUUID();
@@ -50,7 +50,7 @@ async function uploadMedia(eventId: string, userId: string, draft: Draft[], setD
     if (f.video) {
       const path = teamPath(eventId, userId, id, VIDEO_EXT[f.mime ?? ''] || 'mp4');
       await uploadFile(VIDEO_BUCKET, path, f.uri, f.mime ?? 'video/mp4', set);
-      media.push({ id, storage_path: path, width: f.width, height: f.height, media_type: 'video', duration_seconds: f.duration ?? null, poster_path: null });
+      media.push({ id, storage_path: path, width: f.width, height: f.height, media_type: 'video', duration_seconds: Math.min(3600, Math.max(1, Math.round(f.duration ?? 1))), poster_path: null });
     } else {
       const path = teamPath(eventId, userId, id, 'webp');
       await uploadFile(BUCKET, path, f.uri, 'image/webp', set);
@@ -60,7 +60,7 @@ async function uploadMedia(eventId: string, userId: string, draft: Draft[], setD
   return media;
 }
 
-function DraftStrip({ draft, setDraft, busy }: { draft: Draft[]; setDraft: (d: Draft[]) => void; busy: boolean }) {
+export function DraftStrip({ draft, setDraft, busy }: { draft: Draft[]; setDraft: (d: Draft[]) => void; busy: boolean }) {
   const { c } = useTheme();
   if (!draft.length) return null;
   return (

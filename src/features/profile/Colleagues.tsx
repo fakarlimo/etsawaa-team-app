@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Pressable, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { useTeamDirectory } from '../../portal/lib/api';
+import { rpc } from '../../portal/lib/api';
 import type { Row } from '../../portal/lib/domain';
 import { useTheme } from '../../theme/ThemeProvider';
 import { font } from '../../theme/tokens';
@@ -10,7 +11,6 @@ import { AdminShield } from '../../ui/AdminBadge';
 import { SearchField } from '../../ui/controls';
 import { Sheet } from '../../ui/Overlays';
 import { Card, Row as HRow, Txt } from '../../ui/primitives';
-import { useAwayToday } from '../staff/SuspendedToggle';
 import { PersonAvatar } from '../team/parts';
 
 const ITEM = 64;
@@ -23,28 +23,25 @@ const ITEM = 64;
 export function ColleaguesStrip({ person, admin }: { person: Row; admin: boolean }) {
   const { t } = useTranslation();
   const { c } = useTheme();
-  const directoryQ = useTeamDirectory();
-  const awayToday = useAwayToday();
+  // team_profile_colleagues: my teams (members and leaders), or everyone for an administrator;
+  // active, working and not suspended. Each person carries their team names.
+  const q = useQuery({ queryKey: ['profile-colleagues', person.id], queryFn: () => rpc<Row[]>('team_profile_colleagues', {}) });
   const [width, setWidth] = useState(0);
   const [open, setOpen] = useState(false);
-  const people = useMemo(() => {
-    const directory = directoryQ.data ?? [];
-    const base: Row[] = admin ? directory.filter((p) => p.id !== person.id) : (person.team_people ?? []);
-    return base.map((p) => ({ ...directory.find((d) => d.id === p.id), ...p })).filter((p) => !awayToday(p));
-  }, [admin, directoryQ.data, person.id, person.team_people, awayToday]);
+  const people = q.data ?? [];
   if (!people.length) return null;
   const fit = Math.max(1, Math.floor((width + 6) / (ITEM + 6)));
   const shown = people.length <= fit ? people : people.slice(0, fit - 1);
   const more = people.length - shown.length;
   return (
     <Card style={{ gap: 8 }}>
-      <Txt v="h3">{t(admin ? 'Colleagues' : 'Your team colleagues')} <Txt v="small" color={c.inkMuted}>({people.length})</Txt></Txt>
+      <Txt v="h3">{t(admin ? 'All colleagues' : 'Your team colleagues')} <Txt v="small" color={c.inkMuted}>({people.length})</Txt></Txt>
       <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', gap: 6 }}>
         {width ? shown.map((p) => (
           <Pressable key={p.id} onPress={() => router.push(`/people/${p.id}` as Href)} style={{ width: ITEM, alignItems: 'center', gap: 4 }}>
             <PersonAvatar person={p} size={48} />
             <HRow gap={3} style={{ maxWidth: ITEM }}>
-              {p.role === 'administrator' ? <AdminShield size={11} /> : null}
+              {p.role === 'administrator' ? <AdminShield size={13} /> : null}
               <Txt v="xs" lines={1} style={{ fontFamily: font.bold, flexShrink: 1 }}>{String(p.full_name || '').split(/\s+/)[0]}</Txt>
             </HRow>
           </Pressable>
@@ -72,21 +69,24 @@ function AllColleagues({ visible, onClose, people }: { visible: boolean; onClose
   const q = search.trim().toLowerCase();
   const found = people.filter((p) => !q || `${p.full_name} ${t(p.job_title || '')}`.toLowerCase().includes(q));
   const groups = new Map<string, Row[]>();
-  for (const p of found) { const k = p.team || ''; groups.set(k, [...(groups.get(k) || []), p]); }
+  for (const p of found) {
+    const teams: string[] = (p.teams ?? []).map((x: Row) => String(x.name));
+    for (const k of teams.length ? teams : ['']) groups.set(k, [...(groups.get(k) || []), p]);
+  }
   const keys = [...groups.keys()].sort((a, b) => (a ? (b ? a.localeCompare(b) : -1) : 1));
   return (
-    <Sheet visible={visible} onClose={onClose} title={t('Colleagues')}>
+    <Sheet visible={visible} onClose={onClose} title={t('All colleagues')}>
       <SearchField value={search} onChange={setSearch} placeholder={t('Search by name or job title')} />
-      {!found.length ? <Txt v="small" color={c.inkMuted}>{t('No results')}</Txt> : null}
+      {!found.length ? <Txt v="small" color={c.inkMuted}>{t('No colleagues found')}</Txt> : null}
       {keys.map((k) => (
         <View key={k || 'none'} style={{ gap: 6 }}>
           <Txt v="bodyBold" color={c.inkMuted}>{k || t('No team')} ({groups.get(k)!.length})</Txt>
           {groups.get(k)!.map((p) => (
-            <Pressable key={p.id} onPress={() => { onClose(); router.push(`/people/${p.id}` as Href); }}>
+            <Pressable key={`${k}-${p.id}`} onPress={() => { onClose(); router.push(`/people/${p.id}` as Href); }}>
               <HRow gap={10}>
                 <PersonAvatar person={p} size={40} />
                 <View style={{ flex: 1 }}>
-                  <HRow gap={5}><Txt v="body" lines={1} style={{ flexShrink: 1 }}>{p.full_name}</Txt>{p.role === 'administrator' ? <AdminShield size={14} /> : null}</HRow>
+                  <HRow gap={5}><Txt v="body" lines={1} style={{ flexShrink: 1 }}>{p.full_name}</Txt>{p.role === 'administrator' ? <AdminShield size={15} /> : null}</HRow>
                   {p.job_title ? <Txt v="xs" color={c.inkMuted} lines={1}>{t(p.job_title)}</Txt> : null}
                 </View>
               </HRow>

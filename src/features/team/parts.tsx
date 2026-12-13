@@ -14,7 +14,7 @@ import { errorText, rpc, supabase, useCommand, useTeamDirectory } from '../../po
 import { dateText, type Row } from '../../portal/lib/domain';
 import { useProfilePhoto } from '../../portal/lib/media-store';
 import { BUCKET, photoUrls, useTeam, videoUrls } from '../../portal/features/team/team-api';
-import { commentSegments, mentionedIds, reactionMeta, REACTIONS, summarizeReactions, type Reaction, type ReactionRow } from '../../portal/lib/team';
+import { commentSegments, LEGACY_REACTIONS, mentionedIds, reactionMeta, summarizeReactions, type Reaction, type ReactionRow } from '../../portal/lib/team';
 import { useSession } from '../../state/session';
 import { useTheme } from '../../theme/ThemeProvider';
 import { font } from '../../theme/tokens';
@@ -85,7 +85,7 @@ export function ReactionBar({ kind, itemId, reactions, mine, onChanged, dark }: 
         </Pressable> : null}
       </HRow>
       {open ? <HRow gap={8} style={{ backgroundColor: c.card, borderRadius: 24, padding: 8, alignSelf: 'flex-start' }}>
-        {REACTIONS.map((r) => <Pressable key={r} accessibilityLabel={t(reactionMeta[r].label)} onPress={() => react(r)} style={{ width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: mine === r ? c.brandSoft : c.cardAlt }}><Icon name={reactionMeta[r].Icon} size={22} color={c.ink} /></Pressable>)}
+        {LEGACY_REACTIONS.map((r) => <Pressable key={r} accessibilityLabel={t(reactionMeta[r].label)} onPress={() => react(r)} style={{ width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: mine === r ? c.brandSoft : c.cardAlt }}><Icon name={reactionMeta[r].Icon} size={22} color={c.ink} /></Pressable>)}
       </HRow> : null}
       <Sheet visible={who} onClose={() => setWho(false)} title={t('Reactions')}>
         {reactions.map((r) => <HRow key={r.profile_id}><Icon name={reactionMeta[r.reaction as Reaction]?.Icon ?? 'thumbs-up'} size={18} color={c.brand} /><Txt v="body" style={{ flex: 1 }}>{r.full_name}</Txt></HRow>)}
@@ -198,7 +198,7 @@ export function PhotoView({ photoId, photos, onClose, onMove, onChanged }: { pho
             </> : null}
           </View>
           <View style={{ padding: 14, gap: 12 }}>
-            {item.data?.photo?.event_title ? <Pressable onPress={() => { onClose(); router.push(`/events/${item.data!.photo.event_id}` as Href); }}><Txt v="h3" color="#fff">{item.data.photo.event_title}</Txt></Pressable> : null}
+            {item.data?.photo?.event_title ? <Pressable onPress={() => { onClose(); router.push(`/posts/${item.data!.photo.event_id}` as Href); }}><Txt v="h3" color="#fff">{item.data.photo.event_title}</Txt></Pressable> : null}
             {uploader ? <Pressable onPress={() => { onClose(); router.push(`/people/${uploader.id}` as Href); }}><HRow gap={8}><PersonAvatar person={uploader} size={30} /><Txt v="small" color="rgba(255,255,255,0.85)">{t('Uploader')}: {uploader.full_name}{item.data?.photo?.created_at ? ` · ${t('Uploaded {{when}}', { when: dateText(item.data.photo.created_at, i18n.language) })}` : ''}</Txt></HRow></Pressable> : null}
             <ReactionBar kind="photo" itemId={photoId} reactions={(item.data?.reactions ?? []) as ReactionRow[]} mine={(item.data?.mine ?? null) as Reaction | null} onChanged={() => void item.refetch()} dark />
             <Txt v="bodyBold" color="#fff">{t('Who is in the photo')}</Txt>

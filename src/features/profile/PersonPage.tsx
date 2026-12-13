@@ -22,7 +22,8 @@ import { afterModal, Popup, Sheet, toast } from '../../ui/Overlays';
 import { chatDirect, chatError } from '../chats/api';
 import { PersonChatSettings } from '../chats/StartChat';
 import { useChatStories } from '../chats/StoriesStrip';
-import { EventFeedCard, NewEvent, type EventCard } from '../team/events';
+import { PostComposer } from '../posts/PostComposer';
+import { PostList } from '../posts/Pages';
 import { AdminBadge } from '../../ui/AdminBadge';
 import { ColleaguesStrip } from './Colleagues';
 import { IdentityDocuments, LevelStars, MyRatings, NotificationPreferences, PayoutMethods, ProfileDetails, SecurityPanel, StaffGrowthDetails, TrainingBadge, useHasPay } from './parts';
@@ -58,12 +59,10 @@ function PersonContent({ person, loading, refetch, tabbed, initialTab }: { perso
   const avatar = useProfilePhoto(person.avatar_path);
   const cover = coverUrl(person.cover_path);
   const [composer, setComposer] = useState(false);
-  const [pages, setPages] = useState(1);
   const [viewer, setViewer] = useState<string | null>(null);
   const [photoMenu, setPhotoMenu] = useState<'avatar' | 'cover' | null>(null);
   const [chatSettings, setChatSettings] = useState(false);
   const [busy, setBusy] = useState(false);
-  const events = useTeam<{ rows: EventCard[]; total: number }>('team_profile_events', { p_id: id, p_offset: 0, p_limit: 6 * pages }, !!id);
   const after = async () => { await Promise.all([refetch(), loadHug()]); };
   const ring = stories.some((s) => s.author_id === id && !s.seen && !s.muted) ? c.brand : undefined;
 
@@ -102,9 +101,7 @@ function PersonContent({ person, loading, refetch, tabbed, initialTab }: { perso
       {own ? <Pressable onPress={() => setComposer(true)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: c.card, borderRadius: 20, padding: 12 }}>
         <Avatar uri={avatar} name={person.full_name} size={36} /><Txt v="body" color={c.inkMuted} style={{ flex: 1 }}>{t('Write a post…')}</Txt><Icon name="image-plus" size={20} color={c.brand} />
       </Pressable> : null}
-      {!events.data?.rows.length && !events.isPending ? <Empty icon="message-square" title={t('No posts yet')} text={own ? t('Write the first post, with photos or videos if you like.') : undefined} /> : null}
-      {(events.data?.rows ?? []).map((e) => <EventFeedCard key={e.id} event={e} />)}
-      {events.data && events.data.rows.length < events.data.total ? <Button kind="soft" title={t('Show older posts')} onPress={() => setPages(pages + 1)} /> : null}
+      {id ? <PostList author={id} /> : null}
     </View>
   );
   const aboutTab = (
@@ -151,7 +148,7 @@ function PersonContent({ person, loading, refetch, tabbed, initialTab }: { perso
         </HRow>
         <HRow gap={12} style={{ flexWrap: 'wrap' }}>
           {person.joined_on ? <HRow gap={6}><Icon name="calendar-days" size={14} color="rgba(255,255,255,0.85)" /><Txt v="small" color="rgba(255,255,255,0.85)">{t('With us since {{date}}', { date: dateText(person.joined_on, i18n.language) })}</Txt></HRow> : null}
-          <HRow gap={6}><Icon name="message-square" size={14} color="rgba(255,255,255,0.85)" /><Txt v="small" color="rgba(255,255,255,0.85)">{t('{{count}} posts', { count: Number(person.events || 0) })}</Txt></HRow>
+          <HRow gap={6}><Icon name="message-square" size={14} color="rgba(255,255,255,0.85)" /><Txt v="small" color="rgba(255,255,255,0.85)">{t('{{count}} posts', { count: Number(person.posts ?? person.events ?? 0) })}</Txt></HRow>
         </HRow>
       </View>
       {own ? <HRow gap={8}>
@@ -168,9 +165,9 @@ function PersonContent({ person, loading, refetch, tabbed, initialTab }: { perso
   return (
     <Screen title={own ? t('My profile') : t('Profile')} back={!tabbed} tabbed={tabbed} loading={loading} hero={hero}
       actions={own ? <HeaderButton icon="settings" label={t('nav.settings')} onPress={() => router.push('/app-settings' as Href)} /> : undefined}
-      onRefresh={() => { void refetch(); void events.refetch(); }}>
+      onRefresh={() => { void refetch(); }}>
       {id ? <SwipeTabs segmented key={tabs.map((x) => x.id).join()} items={items} initial={initial} /> : <View style={{ height: 300 }} />}
-      {composer ? <NewEvent onClose={() => setComposer(false)} onSaved={() => { void events.refetch(); void refetch(); }} /> : null}
+      {composer ? <PostComposer onClose={() => setComposer(false)} onSaved={() => { void refetch(); }} /> : null}
       <Modal visible={!!viewer} transparent animationType="fade" onRequestClose={() => setViewer(null)}>
         <Pressable onPress={() => setViewer(null)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', justifyContent: 'center' }}>{viewer ? <Image source={{ uri: viewer }} style={{ width: '100%', height: '70%' }} contentFit="contain" /> : null}</Pressable>
       </Modal>

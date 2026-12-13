@@ -1,5 +1,6 @@
 import { useJoin } from '../../features/meetings/useJoin';
 import { WorkStart } from '../../features/home/WorkStart';
+import { LatestPosts } from '../../features/posts/Pages';
 import { AnnouncementCard, AnnouncementForm, type Announcement } from '../../features/team/announcements';
 import { useState } from 'react';
 import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
@@ -107,6 +108,7 @@ export default function Home() {
           {join.wait ? <Txt v="xs">{join.wait}</Txt> : join.allowed ? <Button small kind="blue" title={join.silent ? t('Join silently') : t('home.join')} onPress={() => go(`/meetings/${h.nextMeeting!.id}/room`)} /> : null}
         </Card>
       ) : null}
+      <LatestPosts />
       <SwipeTabs items={[
         { key: 'work', label: t('home.work'), render: () => <WorkTab h={h} /> },
         { key: 'mail', label: t('home.mail'), render: () => <MailTabHome /> },

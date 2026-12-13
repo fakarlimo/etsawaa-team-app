@@ -1,7 +1,7 @@
-import { useLocalSearchParams } from 'expo-router';
-import { EventPage } from '../../features/team/EventPage';
+import { Redirect, useLocalSearchParams, type Href } from 'expo-router';
 
+/** Events became posts: old links (and photo links) open the post. */
 export default function Page() {
   const { id, photo } = useLocalSearchParams<{ id: string; photo?: string }>();
-  return <EventPage id={id} photo={photo} />;
+  return <Redirect href={`/posts/${id}${photo ? `?photo=${photo}` : ''}` as Href} />;
 }

@@ -30,6 +30,25 @@ export function ColleaguesStrip({ person, admin }: { person: Row; admin: boolean
   const [open, setOpen] = useState(false);
   const people = q.data ?? [];
   if (!people.length) return null;
+  // Like the website: 4 or fewer colleagues show as cards (photo, name, job title), with no "Show all".
+  if (people.length <= 4) return (
+    <Card style={{ gap: 8 }}>
+      <Txt v="h3">{t(admin ? 'All colleagues' : 'Your team colleagues')} <Txt v="small" color={c.inkMuted}>({people.length})</Txt></Txt>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {people.map((p) => (
+          <Pressable key={p.id} onPress={() => router.push(`/people/${p.id}` as Href)}
+            style={{ flexBasis: '48%', flexGrow: 1, alignItems: 'center', gap: 4, padding: 12, borderRadius: 18, backgroundColor: c.cardAlt }}>
+            <PersonAvatar person={p} size={64} story={p.id} />
+            <HRow gap={4} style={{ maxWidth: '100%' }}>
+              {p.role === 'administrator' ? <AdminShield size={14} /> : null}
+              <Txt v="small" lines={1} style={{ fontFamily: font.bold, flexShrink: 1 }}>{p.full_name}</Txt>
+            </HRow>
+            {p.job_title ? <Txt v="xs" lines={1} color={c.inkMuted}>{t(p.job_title)}</Txt> : null}
+          </Pressable>
+        ))}
+      </View>
+    </Card>
+  );
   const fit = Math.max(1, Math.floor((width + 6) / (ITEM + 6)));
   const shown = people.length <= fit ? people : people.slice(0, fit - 1);
   const more = people.length - shown.length;

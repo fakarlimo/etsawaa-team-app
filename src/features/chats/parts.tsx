@@ -31,7 +31,7 @@ export function ChatAvatar({ person, ring, size = 46, story }: { person?: Pick<C
   const uri = useProfilePhoto(person?.avatar_path);
   const state = useStoryState(story);
   const photo = <Avatar uri={uri} name={person?.full_name} size={size} ring={ring || state === 'new' ? c.brand : state === 'seen' ? c.inkFaint : undefined} />;
-  return story ? <StoryTap personId={story}>{photo}</StoryTap> : photo;
+  return story ? <StoryTap personId={story} name={person?.full_name}>{photo}</StoryTap> : photo;
 }
 
 /** A decrypted chat file in the cache (or a plain chat file for group photos). */

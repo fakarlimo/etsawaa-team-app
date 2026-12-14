@@ -1404,6 +1404,7 @@ Object.assign(ar, {
   "Show older posts": "عرض منشورات أقدم",
   "More": "المزيد",
   "View story": "عرض القصة",
+  "View the story of {{name}}": "عرض قصة {{name}}",
   "Take attendance": "تسجيل الحضور",
   "Left today: {{value}}": "المتبقي اليوم: {{value}}",
   "Mark {{name}} present": "تسجيل {{name}} حاضرًا",

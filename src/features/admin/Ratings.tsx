@@ -74,7 +74,7 @@ export function RatingsPage({ initialCycle }: { initialCycle?: string }) {
       {!people.length ? <Empty icon="star" title={t('No employees in this cycle.')} /> : people.map((e) => (
         <Card key={e.id} style={{ gap: 8 }}>
           <HRow gap={10}>
-            <PersonAvatar person={{ full_name: e.full_name, avatar_path: e.avatar_path }} size={40} />
+            <PersonAvatar person={{ full_name: e.full_name, avatar_path: e.avatar_path }} size={40} story={e.id} />
             <View style={{ flex: 1 }}>
               <HRow gap={6}><Txt v="bodyBold">{e.full_name}</Txt><StaffGroupIcon profileId={e.id} />{e.suspended ? <Tag tone="warn" text={t('Suspended')} /> : null}{e.summary.review ? <Icon name="lock-keyhole" size={14} color={c.inkMuted} /> : null}</HRow>
               {e.job_title ? <Txt v="xs" color={c.inkMuted}>{e.job_title}</Txt> : null}

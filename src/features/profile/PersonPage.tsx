@@ -65,7 +65,7 @@ function PersonContent({ person, loading, refetch, tabbed, initialTab }: { perso
   const [chatSettings, setChatSettings] = useState(false);
   const [busy, setBusy] = useState(false);
   const after = async () => { await Promise.all([refetch(), loadHug()]); };
-  const hasStory = stories.some((s) => s.author_id === id);
+  const hasStory = stories.some((s) => s.author_id === id && !s.muted);
   const ring = stories.some((s) => s.author_id === id && !s.seen && !s.muted) ? c.brand : hasStory ? c.inkFaint : undefined;
   const openStory = useStoryOpen((s) => s.open);
 

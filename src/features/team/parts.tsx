@@ -33,7 +33,7 @@ export function PersonAvatar({ person, size = 40, ring, story }: { person?: { fu
   const uri = useProfilePhoto(person?.avatar_path);
   const state = useStoryState(story);
   const photo = <Avatar uri={uri} name={person?.full_name} size={size} ring={state === 'new' ? c.brand : state === 'seen' ? c.inkFaint : ring} />;
-  return story ? <StoryTap personId={story}>{photo}</StoryTap> : photo;
+  return story ? <StoryTap personId={story} name={person?.full_name}>{photo}</StoryTap> : photo;
 }
 
 /** Signed links for team photos/posters/videos, cached. */

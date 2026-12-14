@@ -37,7 +37,7 @@ export function AnnouncementCard({ card, compact, onPress }: { card: Announcemen
     <Pressable disabled={!onPress} onPress={onPress} style={{ backgroundColor: c.hero, borderRadius: 24, padding: 16, gap: 8, alignItems: compact ? 'stretch' : 'center' }}>
       {compact ? (
         <HRow gap={12}>
-          <PersonAvatar person={card} size={56} ring="#fff" />
+          <PersonAvatar person={card} size={56} ring="#fff" story={card.profile_id} />
           <View style={{ flex: 1, gap: 3 }}>
             {kind}
             <Txt v="h3" color="#fff">{t('Congratulations {{name}}', { name: firstWord(card.full_name) })}</Txt>
@@ -47,7 +47,7 @@ export function AnnouncementCard({ card, compact, onPress }: { card: Announcemen
         </HRow>
       ) : <>
         {kind}
-        <PersonAvatar person={card} size={96} ring="#fff" />
+        <PersonAvatar person={card} size={96} ring="#fff" story={card.profile_id} />
         <Txt v="h2" color="#fff" center>{t('Congratulations {{name}}', { name: firstWord(card.full_name) })}</Txt>
         {titles}
         {card.message ? <Txt v="body" color="#fff" center>{card.message}</Txt> : null}

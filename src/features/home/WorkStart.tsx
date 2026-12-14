@@ -87,7 +87,7 @@ export function WorkStart() {
             return (
               <View key={s.author_id} style={{ borderRadius: 16, borderWidth: 1, borderColor: c.line, borderStartWidth: 4, borderStartColor: c.brand, padding: 12, gap: 8 }}>
                 <HRow gap={10}>
-                  <PersonAvatar person={p ?? { full_name: '' }} size={44} />
+                  <PersonAvatar person={p ?? { full_name: '' }} size={44} story={s.author_id} />
                   <View style={{ flex: 1 }}>
                     <Txt v="bodyBold" lines={1}>{p?.full_name || t('Unknown person')}</Txt>
                     <Txt v="xs" color={c.inkMuted} lines={1}>{t(p?.job_title || employees.data?.find((e) => e.id === s.author_id)?.title || '')}</Txt>

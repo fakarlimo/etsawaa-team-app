@@ -25,7 +25,7 @@ export default function People() {
         ListEmptyComponent={q.isPending ? null : <Empty icon="users" title={t('No results')} />}
         renderItem={({ item }) => (
           <Pressable onPress={() => router.push(`/people/${item.id}` as Href)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 }}>
-            <PersonAvatar person={item} size={46} />
+            <PersonAvatar person={item} size={46} story={item.id} />
             <View style={{ flex: 1 }}><Txt v="bodyBold">{item.full_name}</Txt>{item.job_title || item.team ? <Txt v="xs" color={c.inkMuted}>{[item.job_title ? t(item.job_title) : '', item.team].filter(Boolean).join(' · ')}</Txt> : null}</View>
             <Icon name="chevron-left" size={16} color={c.inkFaint} />
           </Pressable>

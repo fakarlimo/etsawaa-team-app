@@ -324,7 +324,7 @@ function Bubble({ m, me, sender, group, roster, reactions, onMenu, onReply, onRe
   return (
     <View style={{ alignSelf: own ? 'flex-end' : 'flex-start', maxWidth: '86%', marginVertical: 2, marginBottom: reactions.length ? 8 : 2 }}>
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}>
-      {group && !own ? <ChatAvatar person={sender} size={28} /> : null}
+      {group && !own ? <ChatAvatar person={sender} size={28} story={message.sender_id} /> : null}
       <GestureDetector gesture={Gesture.Exclusive(press, swipe)}>
         <Animated.View style={[{ backgroundColor: own ? c.hero : c.card, borderRadius: 18, borderBottomEndRadius: own ? 6 : 18, borderBottomStartRadius: own ? 18 : 6, padding: 10, gap: 4, flexShrink: 1 }, style]}>
           {group && !own ? <Txt v="xs" color={shade} style={{ fontFamily: font.bold }}>{sender?.full_name || t('Group member')}</Txt> : null}

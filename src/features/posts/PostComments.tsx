@@ -58,7 +58,7 @@ function CommentRow({ comment, postId, onReply }: { comment: PostComment; postId
   };
   return (
     <HRow gap={8} style={{ alignItems: 'flex-start' }}>
-      <Pressable onPress={() => router.push(`/people/${comment.author_id}` as Href)}><PersonAvatar person={comment} size={32} /></Pressable>
+      <Pressable onPress={() => router.push(`/people/${comment.author_id}` as Href)}><PersonAvatar person={comment} size={32} story={comment.author_id} /></Pressable>
       <View style={{ flex: 1, gap: 4 }}>
         <View style={{ backgroundColor: c.cardAlt, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8, gap: 2, alignSelf: 'flex-start', maxWidth: '100%' }}>
           <Txt v="small" style={{ fontFamily: font.bold }} onPress={() => router.push(`/people/${comment.author_id}` as Href)}>{comment.full_name}</Txt>

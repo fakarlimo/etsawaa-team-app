@@ -39,7 +39,7 @@ export function ColleaguesStrip({ person, admin }: { person: Row; admin: boolean
       <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', gap: 6 }}>
         {width ? shown.map((p) => (
           <Pressable key={p.id} onPress={() => router.push(`/people/${p.id}` as Href)} style={{ width: ITEM, alignItems: 'center', gap: 4 }}>
-            <PersonAvatar person={p} size={48} />
+            <PersonAvatar person={p} size={48} story={p.id} />
             <HRow gap={3} style={{ maxWidth: ITEM }}>
               {p.role === 'administrator' ? <AdminShield size={13} /> : null}
               <Txt v="xs" lines={1} style={{ fontFamily: font.bold, flexShrink: 1 }}>{String(p.full_name || '').split(/\s+/)[0]}</Txt>
@@ -84,7 +84,7 @@ function AllColleagues({ visible, onClose, people }: { visible: boolean; onClose
           {groups.get(k)!.map((p) => (
             <Pressable key={`${k}-${p.id}`} onPress={() => { onClose(); router.push(`/people/${p.id}` as Href); }}>
               <HRow gap={10}>
-                <PersonAvatar person={p} size={40} />
+                <PersonAvatar person={p} size={40} story={p.id} />
                 <View style={{ flex: 1 }}>
                   <HRow gap={5}><Txt v="body" lines={1} style={{ flexShrink: 1 }}>{p.full_name}</Txt>{p.role === 'administrator' ? <AdminShield size={15} /> : null}</HRow>
                   {p.job_title ? <Txt v="xs" color={c.inkMuted} lines={1}>{t(p.job_title)}</Txt> : null}

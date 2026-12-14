@@ -108,7 +108,7 @@ export function WorkStart() {
           {idle.map((p) => (
             <View key={p.id} style={{ borderRadius: 16, borderWidth: 1, borderColor: c.line, padding: 12, gap: 8, opacity: 0.85 }}>
               <HRow gap={10}>
-                <PersonAvatar person={p} size={44} />
+                <PersonAvatar person={p} size={44} story={p?.id} />
                 <View style={{ flex: 1 }}>
                   <HRow gap={6}><Txt v="bodyBold" lines={1} style={{ flexShrink: 1 }}>{p.full_name}</Txt>{p.active === false || p.suspended ? <Tag tone="warn" text={t('Suspended')} /> : null}</HRow>
                   <Txt v="xs" color={c.inkMuted} lines={1}>{t(p.job_title || p.title || '')}</Txt>

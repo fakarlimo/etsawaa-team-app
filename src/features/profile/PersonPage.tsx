@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useStoryOpen } from '../chats/storyRing';
 import { Modal, Pressable, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { Image } from 'expo-image';
@@ -64,7 +65,9 @@ function PersonContent({ person, loading, refetch, tabbed, initialTab }: { perso
   const [chatSettings, setChatSettings] = useState(false);
   const [busy, setBusy] = useState(false);
   const after = async () => { await Promise.all([refetch(), loadHug()]); };
-  const ring = stories.some((s) => s.author_id === id && !s.seen && !s.muted) ? c.brand : undefined;
+  const hasStory = stories.some((s) => s.author_id === id);
+  const ring = stories.some((s) => s.author_id === id && !s.seen && !s.muted) ? c.brand : hasStory ? c.inkFaint : undefined;
+  const openStory = useStoryOpen((s) => s.open);
 
   async function changePhoto(kind: 'avatar' | 'cover') {
     const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: kind === 'avatar' ? [1, 1] : [3, 1], quality: 1 });
@@ -135,7 +138,7 @@ function PersonContent({ person, loading, refetch, tabbed, initialTab }: { perso
         {own ? <View style={{ position: 'absolute', bottom: 8, end: 8, backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 12, padding: 6 }}><Icon name="image-up" size={16} color="#fff" /></View> : null}
       </Pressable>
       <HRow gap={12} style={{ marginTop: -48, paddingHorizontal: 12, alignItems: 'flex-end' }}>
-        <Pressable onPress={() => (own ? setPhotoMenu('avatar') : avatar ? setViewer(avatar) : undefined)}>
+        <Pressable onPress={() => (own ? setPhotoMenu('avatar') : ring || hasStory ? openStory(id) : avatar ? setViewer(avatar) : undefined)}>
           <View style={{ borderWidth: 4, borderColor: c.hero, borderRadius: 50 }}><Avatar uri={avatar} name={person.full_name} size={88} ring={ring} /></View>
           {own ? <View style={{ position: 'absolute', bottom: 4, end: 4, backgroundColor: c.brand, borderRadius: 13, padding: 5, borderWidth: 2, borderColor: c.hero }}><Icon name="camera" size={13} color="#fff" /></View> : null}
         </Pressable>
@@ -173,6 +176,7 @@ function PersonContent({ person, loading, refetch, tabbed, initialTab }: { perso
       </Modal>
       <Popup visible={!!photoMenu} onClose={() => setPhotoMenu(null)}>
         <Txt v="h3">{t(photoMenu === 'avatar' ? 'Profile photo' : 'Cover photo')}</Txt>
+        {photoMenu === 'avatar' && hasStory ? <Button kind="soft" icon="circle-play" title={t('View story')} onPress={() => { setPhotoMenu(null); openStory(id); }} /> : null}
         {(photoMenu === 'avatar' ? avatar : cover) ? <Button kind="ghost" icon="eye" title={t('Open')} onPress={() => { setViewer(photoMenu === 'avatar' ? avatar : cover); setPhotoMenu(null); }} /> : null}
         <Button kind="soft" icon="image-up" title={t(photoMenu === 'avatar' ? 'Change photo' : 'Change cover')} disabled={busy} onPress={() => { const k = photoMenu!; setPhotoMenu(null); void afterModal().then(() => changePhoto(k)); }} />
         {(photoMenu === 'avatar' ? person.avatar_path : person.cover_path) ? <Button kind="ghost" icon="trash" title={t(photoMenu === 'avatar' ? 'Remove photo' : 'Remove cover')} disabled={busy} onPress={() => { const k = photoMenu!; setPhotoMenu(null); void removePhoto(k); }} /> : null}

@@ -94,7 +94,7 @@ export function LatestPosts() {
       </HRow>
       {rows.map((p) => (
         <Pressable key={p.id} onPress={() => router.push(postPath(p.id) as Href)} style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-          <PersonAvatar person={p.author} size={36} />
+          <PersonAvatar person={p.author} size={36} story={p.author.id} />
           <View style={{ flex: 1 }}>
             <Txt v="small" style={{ fontFamily: font.bold }} lines={1}>{p.author.full_name}</Txt>
             <Txt v="xs" color={c.inkMuted} lines={2}>{p.title || p.body || (p.media.length ? t(p.media[0].media_type === 'video' ? 'Post video' : 'Post photo') : p.is_share ? t('Share') : '')}</Txt>

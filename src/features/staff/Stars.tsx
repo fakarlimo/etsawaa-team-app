@@ -55,7 +55,7 @@ export function StarsPage() {
       {!cycle.id || query.isPending ? [0, 1, 2].map((i) => <Bone key={i} style={{ height: 150, borderRadius: 20 }} />) : !people.length ? <Empty icon="star" title={t('No one to give stars to in this cycle.')} /> : people.map((person) => (
         <Card key={person.id}>
           <HRow gap={10}>
-            <PersonAvatar person={person} size={40} />
+            <PersonAvatar person={person} size={40} story={person.id} />
             <View style={{ flex: 1 }}><Txt v="bodyBold">{person.full_name}</Txt>{person.job_title ? <Txt v="xs" color={c.inkMuted}>{person.job_title}</Txt> : null}</View>
             <View style={{ alignItems: 'flex-end' }}><Stars value={person.rated_days ? person.total : null} signed />
               <Txt v="xs" color={c.inkMuted}>{person.rated_days ? t('Average {{average}} over {{n}} days', { average: number.format(Number(person.total) / person.rated_days), n: number.format(person.rated_days) }) : t('No stars yet.')}</Txt></View>

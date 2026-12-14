@@ -1,5 +1,6 @@
 import { useJoin } from '../../features/meetings/useJoin';
 import { WorkStart } from '../../features/home/WorkStart';
+import { AttendanceQuickCard, useAttendanceToday } from '../../features/staff/AttendanceQuick';
 import { LatestPosts } from '../../features/posts/Pages';
 import { AnnouncementCard, AnnouncementForm, type Announcement } from '../../features/team/announcements';
 import { useState } from 'react';
@@ -43,8 +44,12 @@ export default function Home() {
   const hour = new Date().getHours();
 
   // Cards that slide sideways on the red header: the same items as the website home.
-  type HCard = { label: string; value: string; sub: string; progress?: number; link: string; to: string };
+  type HCard = { label: string; value: string; sub: string; progress?: number; link: string; to: string; node?: React.ReactNode };
+  const attendanceLeft = useAttendanceToday();
+  // Take attendance: three people at a time, a tap marks present (only while someone is left).
+  const attendanceCard: HCard[] = attendanceLeft.length ? [{ label: 'attendance', value: '', sub: '', link: '', to: '', node: <AttendanceQuickCard people={attendanceLeft} /> }] : [];
   const cards: HCard[] = h.admin ? [
+    ...attendanceCard,
     { label: t('home.workStart'), value: t('home.ofN', { a: h.starts.length, b: h.activeStaff.length }), sub: h.firstStart ? t('home.firstStart', { time: workTime(h.firstStart, lang) }) : t('home.noneStarted'), progress: h.activeStaff.length ? (h.starts.length / h.activeStaff.length) * 100 : 0, link: t('home.details'), to: '/dashboard' },
     ...(h.unfixedPay ? [{ label: t('Pay salaries'), value: t('home.countSalaries', { count: h.unfixedPay }), sub: t('home.notFixed'), link: t('home.review'), to: '/pay-run' }] : []),
     ...(h.unfixedReward || h.waitingReview ? [{ label: t('home.merchantsTarget'), value: t('home.countMerchants', { count: h.waitingReview || h.unfixedReward }), sub: t('home.waitingTargetReview'), link: t('home.review'), to: '/reward-run' }] : []),
@@ -82,11 +87,13 @@ export default function Home() {
         {cards.map((k) => (
           <View key={k.label} style={{ width, paddingHorizontal: 16 }}>
             <View style={{ width: cardW, backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 22, padding: 16, gap: 6 }}>
+              {k.node ? k.node : <>
               <Txt v="small" color="rgba(255,255,255,0.85)" style={{ fontFamily: font.bold }}>{k.label}</Txt>
               <Txt v="number" color="#fff">{k.value}</Txt>
               {k.sub ? <Txt v="small" color="#fff">{k.sub}</Txt> : null}
               {k.progress != null ? <Progress value={k.progress} onHero /> : null}
               <Pressable onPress={() => go(k.to)} style={{ alignSelf: 'flex-start', paddingVertical: 4 }}><Txt v="small" color="#fff" style={{ fontFamily: font.heavy, textDecorationLine: 'underline' }}>{k.link}</Txt></Pressable>
+              </>}
             </View>
           </View>
         ))}

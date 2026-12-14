@@ -1,4 +1,5 @@
 import '../i18n';
+import { StoryHost } from '../features/chats/StoriesStrip';
 import { registerGlobals } from '@livekit/react-native';
 import { useEffect } from 'react';
 import { Stack } from 'expo-router';
@@ -108,6 +109,7 @@ function Shell() {
       </Stack>
       {allowed && <Gates />}
       {allowed && <SwitchBackBar />}
+      {allowed && <StoryHost />}
       <ConfirmHost />
       <ToastHost />
     </>

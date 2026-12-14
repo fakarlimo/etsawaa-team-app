@@ -21,6 +21,7 @@ import { Picker } from '../../ui/Picker';
 import { Popup, Sheet, toast } from '../../ui/Overlays';
 import { audienceChoices, chatDirect, chatError, chatPersonal, chatPrivacy, chatStories, chatStoryCreate, chatStoryView, chatStoryViewers, sendChatDraft, stillLive, sweepStories, uploadChatBytes, type Story } from './api';
 import { useChatIdentity } from './live';
+import { useStoryOpen } from './storyRing';
 import { ChatAvatar, PeoplePicker, useChatFile, useChatPeople } from './parts';
 
 const COLORS = { red: '#C81E1E', blue: '#1D4ED8', green: '#15803D', amber: '#B45309', ink: '#1F1A1B' } as const;
@@ -29,6 +30,19 @@ type Tone = keyof typeof COLORS;
 export function useChatStories(user: string) {
   const q = useQuery({ queryKey: ['hug-chat', user, 'stories'], enabled: !!user, queryFn: chatStories, refetchInterval: 30_000 });
   return (q.data ?? []).filter(stillLive);
+}
+
+/** The one story viewer for profile photos anywhere in the app (see storyRing.tsx). */
+export function StoryHost() {
+  const me = useSession((s) => s.profile?.id ?? '');
+  const author = useStoryOpen((s) => s.author);
+  const close = useStoryOpen((s) => s.close);
+  const stories = useChatStories(me);
+  if (!me || !author) return null;
+  const list = stories.filter((s) => s.author_id === author);
+  if (!list.length) return null;
+  const first = list.find((s) => !s.seen) ?? list[0];
+  return <StoryViewer key={author} me={me} list={list} initial={first.id} onClose={close} />;
 }
 
 /** Small stories row (Home and chats): your story first, then colleagues with new stories ringed. */

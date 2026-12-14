@@ -15,6 +15,7 @@ import { dateText, type Row } from '../../portal/lib/domain';
 import { useProfilePhoto } from '../../portal/lib/media-store';
 import { BUCKET, photoUrls, useTeam, videoUrls } from '../../portal/features/team/team-api';
 import { useAwayToday } from '../staff/SuspendedToggle';
+import { StoryTap, useStoryState } from '../chats/storyRing';
 import { commentSegments, LEGACY_REACTIONS, mentionedIds, reactionMeta, summarizeReactions, type Reaction, type ReactionRow } from '../../portal/lib/team';
 import { useSession } from '../../state/session';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -26,9 +27,13 @@ import { Popup, Sheet, toast } from '../../ui/Overlays';
 export type MediaItem = { id: string; storage_path: string; url?: string; width: number; height: number; uploaded_by?: string; created_at?: string; me?: boolean; media_type?: 'photo' | 'video'; duration_seconds?: number | null; poster_path?: string | null; poster_url?: string | null; event_id?: string; event_title?: string };
 export type TeamComment = { id: string; author_id: string; full_name: string; avatar_path?: string | null; body: string; created_at: string; mentions: Array<{ id: string; full_name: string }> };
 
-export function PersonAvatar({ person, size = 40, ring }: { person?: { full_name?: string; avatar_path?: string | null }; size?: number; ring?: string }) {
+/** `story`: the person's id, to show their story ring and open their stories on tap (WhatsApp style). */
+export function PersonAvatar({ person, size = 40, ring, story }: { person?: { full_name?: string; avatar_path?: string | null }; size?: number; ring?: string; story?: string | null }) {
+  const { c } = useTheme();
   const uri = useProfilePhoto(person?.avatar_path);
-  return <Avatar uri={uri} name={person?.full_name} size={size} ring={ring} />;
+  const state = useStoryState(story);
+  const photo = <Avatar uri={uri} name={person?.full_name} size={size} ring={state === 'new' ? c.brand : state === 'seen' ? c.inkFaint : ring} />;
+  return story ? <StoryTap personId={story}>{photo}</StoryTap> : photo;
 }
 
 /** Signed links for team photos/posters/videos, cached. */
@@ -104,7 +109,7 @@ export function CommentList({ comments, onChange }: { comments: TeamComment[]; o
     <View style={{ gap: 10 }}>
       {comments.map((cm) => (
         <HRow key={cm.id} gap={8} style={{ alignItems: 'flex-start' }}>
-          <PersonAvatar person={cm} size={34} />
+          <PersonAvatar person={cm} size={34} story={cm.author_id} />
           <View style={{ flex: 1, backgroundColor: c.cardAlt, borderRadius: 14, padding: 10, gap: 2 }}>
             <HRow style={{ justifyContent: 'space-between' }}><Txt v="small" style={{ fontFamily: font.bold }}>{cm.full_name}</Txt><Txt v="xs" color={c.inkMuted}>{dateText(cm.created_at, i18n.language, true)}</Txt></HRow>
             <Text selectable style={{ fontFamily: font.medium, color: c.ink, fontSize: 14, lineHeight: 20 }}>
@@ -208,7 +213,7 @@ export function PhotoView({ photoId, photos, onClose, onMove, onChanged }: { pho
             {tags.length ? <HRow gap={8} style={{ flexWrap: 'wrap' }}>{tags.map((p) => (
               <Pressable key={p.id} onPress={() => { onClose(); router.push(`/people/${p.id}` as Href); }} onLongPress={() => void run(() => rpc('team_photo_untag', { p_photo: photoId, p_profile: p.id }))}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 14, paddingEnd: 10, padding: 3 }}>
-                <PersonAvatar person={p} size={26} /><Txt v="small" color="#fff">{p.full_name}</Txt>
+                <PersonAvatar person={p} size={26} story={p.id} /><Txt v="small" color="#fff">{p.full_name}</Txt>
               </Pressable>
             ))}</HRow> : <Txt v="small" color="rgba(255,255,255,0.7)">{t('No one is tagged yet')}</Txt>}
             <HRow gap={8} style={{ flexWrap: 'wrap' }}>

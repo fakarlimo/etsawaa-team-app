@@ -152,7 +152,7 @@ export function PeoplePage({ users = false }: { users?: boolean }) {
       <SuspendedToggle count={awayList.count} show={showAway} onToggle={() => setShowAway(!showAway)} />
       <DataCards rows={awayList.shown} error={query.isError} retry={() => void query.refetch()} onRow={(r) => router.push(`/employees/${r.id}${users ? '?users=1' : ''}` as Href)} columns={[
         { key: 'full_name', label: 'Full name', render: (r) => (
-          <HRow gap={10}><PersonAvatar person={r} size={42} /><View style={{ flex: 1, gap: 1 }}><HRow gap={6}><Txt v="bodyBold">{r.full_name}</Txt><StaffGroupIcon profileId={r.id} /></HRow>{r.job_title || r.title ? <Txt v="xs" color={c.inkMuted}>{t(r.job_title || r.title)}</Txt> : null}<SiteAccount person={r} /></View></HRow>
+          <HRow gap={10}><PersonAvatar person={r} size={42} story={r.id} /><View style={{ flex: 1, gap: 1 }}><HRow gap={6}><Txt v="bodyBold">{r.full_name}</Txt><StaffGroupIcon profileId={r.id} /></HRow>{r.job_title || r.title ? <Txt v="xs" color={c.inkMuted}>{t(r.job_title || r.title)}</Txt> : null}<SiteAccount person={r} /></View></HRow>
         ) },
         { key: 'email', label: 'Email' },
         { key: 'role', label: 'Permission', render: (r) => <Badge value={r.role} /> },
@@ -301,7 +301,7 @@ export function EmployeeDetailPage({ id }: { id: string }) {
     <Screen title={p.full_name || t('Employee')} loading={profilesQ.isPending} onRefresh={() => void profilesQ.refetch()}
       hero={base ? <View style={{ gap: 8 }}>
         <HRow gap={12}>
-          <PersonAvatar person={p} size={64} />
+          <PersonAvatar person={p} size={64} story={p.id} />
           <View style={{ flex: 1, gap: 2 }}>
             <HRow gap={6}><Txt v="h3" color="#fff">{p.full_name}</Txt><StaffGroupIcon profileId={p.id} /></HRow>
             {jobTitle ? <Txt v="small" color="rgba(255,255,255,0.85)">{t(jobTitle)}</Txt> : null}

@@ -25,7 +25,7 @@ function PostHead({ post, menu }: { post: Post; menu?: () => void }) {
   const sep = t('Mention separator');
   return (
     <HRow gap={10} style={{ alignItems: 'flex-start' }}>
-      <Pressable onPress={() => router.push(profileOf(post.author.id))}><PersonAvatar person={post.author} size={40} /></Pressable>
+      <Pressable onPress={() => router.push(profileOf(post.author.id))}><PersonAvatar person={post.author} size={40} story={post.author.id} /></Pressable>
       <View style={{ flex: 1, gap: 1 }}>
         <Txt v="body">
           <Txt v="bodyBold" onPress={() => router.push(profileOf(post.author.id))}>{post.author.full_name}</Txt>

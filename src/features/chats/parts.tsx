@@ -18,16 +18,20 @@ import { Popup } from '../../ui/Overlays';
 import { chatFileUri, type Bucket, type ChatPerson, type ChatSummary } from './api';
 import type { ChatMedia } from './crypto';
 import { SuspendedToggle, useStaffPicker } from '../staff/SuspendedToggle';
+import { StoryTap, useStoryState } from './storyRing';
 
 export function useChatPeople(me: string): ChatPerson[] {
   const dir = useTeamDirectory().data ?? [];
   return dir.filter((p) => p.id !== me).map((p) => ({ user_id: String(p.id), full_name: String(p.full_name), avatar_path: p.avatar_path, staff_number: p.staff_number }));
 }
 
-export function ChatAvatar({ person, ring, size = 46 }: { person?: Pick<ChatPerson, 'full_name' | 'avatar_path'>; ring?: boolean; size?: number }) {
+/** `story`: the person's id, to show their story ring and open their stories on tap. */
+export function ChatAvatar({ person, ring, size = 46, story }: { person?: Pick<ChatPerson, 'full_name' | 'avatar_path'>; ring?: boolean; size?: number; story?: string | null }) {
   const { c } = useTheme();
   const uri = useProfilePhoto(person?.avatar_path);
-  return <Avatar uri={uri} name={person?.full_name} size={size} ring={ring ? c.brand : undefined} />;
+  const state = useStoryState(story);
+  const photo = <Avatar uri={uri} name={person?.full_name} size={size} ring={ring || state === 'new' ? c.brand : state === 'seen' ? c.inkFaint : undefined} />;
+  return story ? <StoryTap personId={story}>{photo}</StoryTap> : photo;
 }
 
 /** A decrypted chat file in the cache (or a plain chat file for group photos). */
@@ -38,7 +42,7 @@ export function useChatFile(bucket: Bucket, path?: string | null, media?: ChatMe
 export function ChatRoomAvatar({ room, me, ring, size = 46 }: { room: ChatSummary; me: string; ring?: boolean; size?: number }) {
   const { c } = useTheme();
   const photo = useChatFile('chat-photos', room.kind === 'direct' ? null : room.photo_path);
-  if (room.kind === 'direct') return <ChatAvatar person={room.roster.find((p) => p.user_id !== me)} ring={ring} size={size} />;
+  if (room.kind === 'direct') { const other = room.roster.find((p) => p.user_id !== me); return <ChatAvatar person={other} ring={ring} size={size} story={other?.user_id} />; }
   return (
     <View style={{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden', backgroundColor: c.blueSoft, alignItems: 'center', justifyContent: 'center' }}>
       {photo.data ? <Image source={{ uri: photo.data }} style={{ width: '100%', height: '100%' }} /> : <Icon name="users" size={size * 0.45} color={c.blue} />}

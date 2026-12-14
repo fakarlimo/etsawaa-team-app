@@ -166,6 +166,11 @@ export function BusinessList({ kind, tab }: { kind: Kind; tab?: boolean }) {
       {activityDay ? <Note icon="activity">{t('merchants.activityOn', { day: dateText(activityDay, i18n.language) })}</Note> : null}
       <HRow style={{ justifyContent: 'space-between' }}>
         <Txt v="small" color={c.inkMuted}>{t('merchants.count', { count: rows.length })}</Txt>
+        <View style={{ flex: 1 }} />
+        {/* Like the website: clear all filters from the list actions, with how many are on. */}
+        {activeCount ? <Pressable onPress={() => { setParams(new URLSearchParams()); setAdminFilter(''); }} hitSlop={6} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: c.blueSoft, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 }}>
+          <Icon name="funnel-x" size={14} color={c.blue} /><Txt v="small" color={c.blue} style={{ fontFamily: font.bold }}>{`${t('Clear filters')} (${new Intl.NumberFormat(i18n.language).format(activeCount)})`}</Txt>
+        </Pressable> : null}
         <Pressable onPress={() => setFilters(true)} hitSlop={6}><HRow gap={4}><Icon name="arrow-up-down" size={14} color={c.brand} /><Txt v="small" color={c.brand} style={{ fontFamily: font.bold }}>{t(`sort.${sort}`)}</Txt></HRow></Pressable>
       </HRow>
     </View>

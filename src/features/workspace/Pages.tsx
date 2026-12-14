@@ -348,7 +348,12 @@ export function SchedulePage({ initialDay }: { initialDay?: string }) {
     hasRecords: (p) => days.some((d) => itemsFor(d, p.id).length > 0), keep: (p) => p.id === cell?.employee });
   const people = awayList.shown;
   const merchantName = (id: string) => data.business.find((r) => r.id === id)?.name || id;
-  const endList = async (ids: string[]) => {
+  // Like the website: removing one merchant or ending the list early asks first.
+  const endList = async (ids: string[], whole = false) => {
+    const ok = await confirmAction(whole
+      ? { title: 'End this list', message: 'End the list early for {{count}} merchants?', values: { count: String(ids.length) }, danger: true, confirmLabel: 'End this list' }
+      : { title: 'Remove', message: 'Remove this merchant from the open list?', danger: true, confirmLabel: 'Remove' });
+    if (!ok) return;
     try { const r = await mutation.mutateAsync({ action: 'remove_work_list_items', payload: { ids } }); toast(t('{{count}} removed from the list', { count: Number(r?.removed ?? 0) })); void cache.invalidateQueries(); } catch { /* reported */ }
   };
   const rtl = i18n.dir() === 'rtl';
@@ -424,7 +429,7 @@ export function SchedulePage({ initialDay }: { initialDay?: string }) {
               <Card tight><Txt v="bodyBold">{t('Distribution schedule')}</Txt><Txt v="xs" color={c.inkMuted}>{t('Add merchants from a filter or by name for a chosen period.')}</Txt>
                 <Button small icon="calendar-plus" title={t('Add to a work list')} onPress={() => setAssign({ employee: cell.employee })} /></Card>
               <Card tight><Txt v="bodyBold">{t('End the list early')}</Txt><Txt v="xs" color={c.inkMuted}>{t("The merchants go back to the employee's previous visibility right away.")}</Txt>
-                <Button small kind="ghost" icon="trash-2" title={t('End this list')} disabled={mutation.isPending || !cellItems.length} onPress={() => void endList(cellItems.map((i) => i.id))} /></Card>
+                <Button small kind="ghost" icon="trash-2" title={t('End this list')} disabled={mutation.isPending || !cellItems.length} onPress={() => void endList(cellItems.map((i) => i.id), true)} /></Card>
             </>}
           </>}
         </Card>

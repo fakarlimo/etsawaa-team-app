@@ -1404,6 +1404,8 @@ Object.assign(ar, {
   "Show older posts": "عرض منشورات أقدم",
   "More": "المزيد",
   "View story": "عرض القصة",
+  "Remove this merchant from the open list?": "حذف هذا التاجر من القائمة المفتوحة؟",
+  "End the list early for {{count}} merchants?": "إنهاء القائمة مبكرًا لـ {{count}} تاجر؟",
   "View the story of {{name}}": "عرض قصة {{name}}",
   "Take attendance": "تسجيل الحضور",
   "Left today: {{value}}": "المتبقي اليوم: {{value}}",

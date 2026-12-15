@@ -12,7 +12,7 @@ import { Screen } from '../../ui/Screen';
 import { Avatar, Button, Card, HeaderButton, Icon, Row, Txt } from '../../ui/primitives';
 import { Note } from '../../ui/controls';
 import { Sheet, toast } from '../../ui/Overlays';
-import { GROUP_COLORS, ROLE_ICON, ROLE_LABEL, isStarred, sizeText, useMailboxes, useMessage, type Addr } from '../../features/mail/data';
+import { GROUP_COLORS, ROLE_ICON, ROLE_LABEL, isStarred, sizeText, useMailboxes, useMailPhotos, useMessage, type Addr } from '../../features/mail/data';
 
 const addrText = (list: Addr[]) => list.map((a) => (a.name ? `${a.name} <${a.email}>` : a.email)).join('، ');
 
@@ -23,6 +23,7 @@ export default function MailRead() {
   const qc = useQueryClient();
   const [images, setImages] = useState(false);
   const q = useMessage(id, images);
+  const photoOf = useMailPhotos();
   const boxes = useMailboxes();
   const [height, setHeight] = useState(200);
   const [details, setDetails] = useState(false);
@@ -69,7 +70,7 @@ export default function MailRead() {
       <Card>
         <Pressable onPress={() => setDetails(!details)}>
           <Row>
-            <Avatar name={m?.from?.[0]?.name || m?.from?.[0]?.email || 'Mail'} size={44} />
+            <Avatar uri={photoOf(m?.from?.[0]?.email)} name={m?.from?.[0]?.name || m?.from?.[0]?.email || 'Mail'} size={44} />
             <View style={{ flex: 1, gap: 2 }}>
               <Txt v="bodyBold" lines={1}>{m?.from?.[0]?.name || m?.from?.[0]?.email || 'Loading sender'}</Txt>
               <Txt v="xs" color={c.inkMuted} lines={1}>{m ? new Date(m.receivedAt).toLocaleString(i18n.language === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : 'Loading date'}</Txt>

@@ -153,6 +153,10 @@ export const mail = {
     return file.uri;
   },
   settings: () => mailApi('settings'),
+  /** Saved signatures (made on the web): items, defaultId, auto, own photo. */
+  signatures: () => mailApi('signatures'),
+  /** Hug profile photos of staff: { email: url }. */
+  photos: () => mailApi('photos'),
   saveProfile: (p: unknown) => mailApi('settings/profile', { method: 'POST', body: JSON.stringify(p) }),
   savePassword: (p: unknown) => mailApi('settings/password', { method: 'POST', body: JSON.stringify(p) }),
   saveVacation: (p: unknown) => mailApi('settings/vacation', { method: 'POST', body: JSON.stringify(p) }),

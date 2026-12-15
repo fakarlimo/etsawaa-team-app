@@ -10,10 +10,11 @@ import { mail, MailError } from '../../api/mail';
 import { useSession } from '../../state/session';
 import { useTheme } from '../../theme/ThemeProvider';
 import { font } from '../../theme/tokens';
-import { Button, HeaderButton, Icon, Row, Txt } from '../../ui/primitives';
+import { Avatar, Button, HeaderButton, Icon, Row, Txt } from '../../ui/primitives';
 import { Note } from '../../ui/controls';
 import { Popup, toast } from '../../ui/Overlays';
-import { sizeText, useDirectory, useMailSettings, type Addr, type Attachment, type FullMessage } from '../../features/mail/data';
+import { SignatureMenu, SignaturePreview, type SigAlign } from '../../features/mail/Signature';
+import { sizeText, useDirectory, useMailSettings, useMailPhotos, useMailSignatures, type Addr, type Attachment, type FullMessage } from '../../features/mail/data';
 
 const EMAIL = /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[^\s@<>(),;:"]+$/;
 function messageText(message: FullMessage) {
@@ -35,6 +36,13 @@ export default function Compose() {
   const me = useSession((s) => s.mailEmail) ?? '';
   const settings = useMailSettings();
   const dir = useDirectory();
+  const sigs = useMailSignatures();
+  const photoOf = useMailPhotos();
+  // undefined = not decided yet; null = no signature. The server adds the chosen one when sending.
+  const [sigId, setSigId] = useState<string | null | undefined>(p.draft ? null : undefined);
+  const [sigAlign, setSigAlign] = useState<SigAlign | null>(null);
+  const [sigMenu, setSigMenu] = useState(false);
+  const sig = sigs.data?.items.find((s) => s.id === sigId);
   const [rcpt, setRcpt] = useState<Record<Field, Addr[]>>({ to: p.to ? [{ name: null, email: p.to }] : [], cc: [], bcc: [] });
   const [typing, setTyping] = useState<Record<Field, string>>({ to: '', cc: '', bcc: '' });
   const [focus, setFocus] = useState<Field | null>(null);
@@ -91,10 +99,15 @@ export default function Compose() {
     return () => { active = false; };
   }, [attempt, p.draft, p.from, p.mode, me, t, i18n.language]);
 
-  // Signature once for new messages.
+  // Saved signatures: the main one is chosen by itself when the user turned that on (web settings).
   useEffect(() => {
-    if (!p.draft && settings.data?.signature && !body && !revision) setBody(`\n\n-- \n${settings.data.signature}`);
-  }, [settings.data, p.draft, body, revision]);
+    if (sigId === undefined && sigs.data) setSigId(sigs.data.auto ? sigs.data.defaultId : null);
+  }, [sigs.data, sigId]);
+  // Old one-line text signature, only for accounts with no saved signatures.
+  const noPresets = sigs.isError || (!!sigs.data && !sigs.data.items.length);
+  useEffect(() => {
+    if (noPresets && !p.draft && settings.data?.signature && !body && !revision) setBody(`\n\n-- \n${settings.data.signature}`);
+  }, [noPresets, settings.data, p.draft, body, revision]);
 
   const recipientsFor = (field: Field) => {
     const addresses = new Map(rcpt[field].map((a) => [a.email.toLowerCase(), a]));
@@ -196,7 +209,7 @@ export default function Compose() {
     setError('');
     await queue.current;
     try {
-      await mail.send({ ...message, quoteHead: quote?.head, quoteText: quote?.text, quoteHtml: quote?.html, draftIdToDelete: draft.current });
+      await mail.send({ ...message, ...(sig ? { signatureId: sig.id, ...(sigAlign ? { signatureAlign: sigAlign } : {}) } : {}), quoteHead: quote?.head, quoteText: quote?.text, quoteHtml: quote?.html, draftIdToDelete: draft.current });
       await qc.invalidateQueries({ queryKey: ['mail'] });
       toast(t('mail.sentToast')); leave();
     } catch (e) {
@@ -240,9 +253,12 @@ export default function Compose() {
       {focus === f && suggestions.length ? (
         <View style={{ backgroundColor: c.card, borderRadius: 14, overflow: 'hidden' }}>
           {suggestions.map((d) => (
-            <Pressable key={d.email} onPress={() => addAddr(f, d.email)} style={{ padding: 10, borderBottomWidth: 1, borderBottomColor: c.line }}>
-              <Txt v="small" style={{ fontFamily: font.bold }}>{d.name || d.email}</Txt>
-              <Txt v="xs" color={c.inkMuted}>{d.email}</Txt>
+            <Pressable key={d.email} onPress={() => addAddr(f, d.email)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderBottomWidth: 1, borderBottomColor: c.line }}>
+              <Avatar uri={photoOf(d.email)} name={d.name || d.email} size={34} />
+              <View style={{ flex: 1 }}>
+                <Txt v="small" style={{ fontFamily: font.bold }}>{d.name || d.email}</Txt>
+                <Txt v="xs" color={c.inkMuted}>{d.email}</Txt>
+              </View>
             </Pressable>
           ))}
         </View>
@@ -274,10 +290,11 @@ export default function Compose() {
         {showCc ? recipients('bcc', t('mail.bcc')) : null}
         <TextInput editable={!busy} value={subject} onChangeText={change(setSubject)} placeholder={t('mail.subject')} placeholderTextColor={c.inkFaint}
           style={{ fontFamily: font.bold, fontSize: 16, color: c.ink, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: c.line, ...dirStyle(subject) }} />
-        <Row gap={6} style={{ paddingVertical: 8 }}>
+        <Row gap={6} style={{ paddingVertical: 8, flexWrap: "wrap" }}>
           <Button small kind="ghost" icon="paperclip" title={t('mail.attach')} onPress={() => void attach()} />
           <Button small kind="ghost" icon="link" title={t('mail.link')} onPress={() => insert('https://')} />
           <Button small kind="ghost" icon="list" title={t('mail.bullets')} onPress={() => insert('\n• ')} />
+          {sigs.data ? <Button small kind="ghost" icon="signature" title={t('Signature')} onPress={() => setSigMenu(true)} /> : null}
         </Row>
         {files.map((f) => (
           <Row key={f.blobId} gap={10} style={{ backgroundColor: c.card, borderRadius: 14, padding: 10 }}>
@@ -289,10 +306,13 @@ export default function Compose() {
         <TextInput editable={!busy} value={body} onChangeText={change(setBody)} multiline placeholder={t('mail.bodyHint')} placeholderTextColor={c.inkFaint}
           onSelectionChange={(e) => { bodySel.current = e.nativeEvent.selection; }}
           style={{ minHeight: 260, fontFamily: font.regular, fontSize: 16, lineHeight: 24, color: c.ink, textAlignVertical: 'top', ...dirStyle(body), paddingTop: 8 }} />
+        {sig ? <SignaturePreview sig={sig} photo={sigs.data?.photo ?? null} align={sigAlign ?? sig.align} onAlign={setSigAlign} onRemove={() => setSigId(null)} /> : null}
         {quote ? <View style={{ borderStartWidth: 3, borderStartColor: c.line, paddingStart: 10, gap: 4 }}><Txt v="xs" color={c.inkMuted}>{quote.head}</Txt><Txt v="xs" color={c.inkMuted} lines={8}>{quote.text}</Txt></View> : null}
         {error ? <Note icon="circle-alert" tone="red">{error}</Note> : null}
         {savedRevision === revision && (revision > 0 || p.draft) ? <Txt v="xs" color={c.inkFaint}>{t('mail.draftSaved')}</Txt> : null}
       </ScrollView>
+      <SignatureMenu visible={sigMenu} onClose={() => setSigMenu(false)} items={sigs.data?.items ?? []} chosen={sigId ?? null} defaultId={sigs.data?.defaultId ?? null}
+        onPick={(id) => { setSigId(id); setSigAlign(null); }} />
       <Popup visible={discard} onClose={() => setDiscard(false)}>
         <Txt v="h2">{t('mail.discardTitle')}</Txt>
         <Txt v="body" color={c.inkMuted}>{t('mail.discardBody')}</Txt>

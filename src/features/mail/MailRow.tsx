@@ -6,7 +6,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { font } from '../../theme/tokens';
 import { Avatar, Icon, Txt } from '../../ui/primitives';
 import { CheckCircle } from '../../ui/controls';
-import { isStarred, isUnread, mailTime, senderOf, type ListItem } from './data';
+import { isStarred, isUnread, mailTime, senderOf, useMailPhotos, type ListItem } from './data';
 
 /** One message in a list. Swipe one way to archive, the other to delete; long press starts selection. */
 export const MailRow = memo(function MailRow({ m, selecting, selected, onPress, onLongPress, onArchive, onDelete, showTo }: {
@@ -16,6 +16,7 @@ export const MailRow = memo(function MailRow({ m, selecting, selected, onPress, 
   const { c } = useTheme();
   const { t, i18n } = useTranslation();
   const unread = isUnread(m);
+  const photoOf = useMailPhotos();
   const who = showTo ? (m.to?.[0]?.name || m.to?.[0]?.email || '') : senderOf(m);
   const action = (icon: string, label: string, bg: string) => (
     <View style={{ width: 96, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', gap: 4 }}>
@@ -26,7 +27,7 @@ export const MailRow = memo(function MailRow({ m, selecting, selected, onPress, 
   const row = (
     <Pressable onPress={onPress} onLongPress={onLongPress} delayLongPress={420}
       style={({ pressed }) => ({ flexDirection: 'row', gap: 12, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: selected ? c.brandSoft : pressed ? c.cardAlt : c.card, alignItems: 'flex-start' })}>
-      {selecting ? <View style={{ paddingTop: 10 }}><CheckCircle on={!!selected} /></View> : <Avatar name={who} size={42} />}
+      {selecting ? <View style={{ paddingTop: 10 }}><CheckCircle on={!!selected} /></View> : <Avatar uri={photoOf(showTo ? m.to?.[0]?.email : m.from?.[0]?.email)} name={who} size={42} />}
       <View style={{ flex: 1, gap: 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Txt v={unread ? 'bodyBold' : 'body'} lines={1} style={{ flex: 1, fontFamily: unread ? font.heavy : font.medium }}>{who || t('mail.noSender')}</Txt>

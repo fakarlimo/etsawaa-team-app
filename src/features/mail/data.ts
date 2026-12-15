@@ -64,6 +64,22 @@ export const useDirectory = () => useQuery({
   queryFn: async () => ((await mail.directory()).people ?? []) as { name: string; email: string }[],
 });
 
+export type MailSignature = {
+  id: string; name: string; mode: 'text' | 'calligraphy' | 'image'; imageAbsoluteUrl?: string | null; imageWidth?: number | null;
+  details?: string | null; showPhoto?: boolean; align: 'left' | 'center' | 'right'; html?: string;
+};
+export type MailSignatures = { items: MailSignature[]; defaultId: string | null; auto: boolean; photo: string | null };
+export const useMailSignatures = () => useQuery({
+  queryKey: ['mail', 'signatures', useMailboxOwner()], staleTime: 5 * 60_000,
+  queryFn: async () => { const r = await mail.signatures(); return { items: r.items ?? [], defaultId: r.defaultId ?? null, auto: !!r.auto, photo: r.photo ?? null } as MailSignatures; },
+});
+/** Hug photos by email (lower case), for avatars in mail. */
+export function useMailPhotos() {
+  const q = useQuery({ queryKey: ['mail', 'photos'], staleTime: 10 * 60_000, queryFn: async () => ((await mail.photos()).photos ?? {}) as Record<string, string> });
+  const map = q.data ?? {};
+  return (email?: string | null) => (email ? map[email.toLowerCase()] ?? map[email] : undefined);
+}
+
 export function useMailRefresh() {
   const qc = useQueryClient();
   return () => qc.invalidateQueries({ queryKey: ['mail'] });

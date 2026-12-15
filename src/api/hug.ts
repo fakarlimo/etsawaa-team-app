@@ -33,8 +33,22 @@ const chunkedSecure = {
   },
 };
 
+// The server's database API answers 503 for about a second while it reloads after a
+// database release; it has not run the request then, so retrying is safe.
+const RETRY_WAITS = [400, 1000, 2000];
+const fetchWithRetry: typeof fetch = async (input, init) => {
+  const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
+  if (!url.includes('/rest/v1/')) return fetch(input, init);
+  for (let i = 0; ; i++) {
+    const res = await fetch(input, init);
+    if (res.status !== 503 || i >= RETRY_WAITS.length || init?.signal?.aborted) return res;
+    await new Promise((r) => setTimeout(r, RETRY_WAITS[i]));
+  }
+};
+
 export const hug = createClient(URL, KEY, {
-  auth: { storage: chunkedSecure, storageKey: 'hug.session', autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
+  global: { fetch: fetchWithRetry },
+  auth:{ storage: chunkedSecure, storageKey: 'hug.session', autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
 });
 
 // Refresh tokens only while the app is open (saves battery and data).

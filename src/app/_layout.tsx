@@ -54,6 +54,7 @@ function Shell() {
           <Stack.Screen name="events/[id]" />
           <Stack.Screen name="events/index" />
           <Stack.Screen name="feed" />
+          <Stack.Screen name="rules" />
           <Stack.Screen name="posts/[id]" />
           <Stack.Screen name="mail/[id]" />
           <Stack.Screen name="mail/compose" />

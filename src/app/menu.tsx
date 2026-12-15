@@ -24,7 +24,7 @@ export default function Menu() {
   const primary = usePrimaryAdmin();
   const hasPay = !admin || (profile?.id !== primary && !!employees.data?.some((e) => e.id === profile?.id));
   const groups: { title: string; items: Item[] }[] = [
-    { title: 'Team', items: [['/meetings', 'Meetings', 'video'], ['/feed', 'menu.events', 'message-square'], ['/people', 'menu.colleagues', 'users']] },
+    { title: 'Team', items: [['/meetings', 'Meetings', 'video'], ['/feed', 'menu.events', 'message-square'], ['/people', 'menu.colleagues', 'users'], ['/rules', 'Company rules', 'book-open']] },
     { title: 'Workspace', items: [
       ...(admin ? [['/dashboard', 'Dashboard', 'layout-dashboard'] as Item] : []),
       ['/merchants', 'Merchants', 'store'], ['/shipping', 'Shipping', 'truck'], ['/packaging', 'Packaging', 'package'], ['/calendar', 'Calendar', 'calendar-days'],

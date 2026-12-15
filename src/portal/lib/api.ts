@@ -88,6 +88,7 @@ const messages: Record<string, string> = {
   REASON_REQUIRED: "Please complete the required fields.",
   DAY_LOCKED: "Past days are read-only and cannot be changed.",
   RECORD_NOT_FOUND: "The record was not found. Refresh and try again.",
+  STALE_RECORD: "Someone else saved changes meanwhile. Reload the page and edit again.",
 };
 export function errorText(error: unknown) {
   const text =

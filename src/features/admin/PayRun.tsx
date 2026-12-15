@@ -15,7 +15,7 @@ import { useSession } from '../../state/session';
 import { useTheme } from '../../theme/ThemeProvider';
 import { font } from '../../theme/tokens';
 import { Button, Card, Empty, Icon, Progress, Row as HRow, Tag, Txt } from '../../ui/primitives';
-import { CheckCircle, KV } from '../../ui/controls';
+import { CheckCircle } from '../../ui/controls';
 import { CycleNav } from '../../ui/data';
 import { Picker } from '../../ui/Picker';
 import { Screen } from '../../ui/Screen';
@@ -97,9 +97,9 @@ export function PayRunPage({ kind = 'payroll' }: { kind?: Kind }) {
     const late = ended && (now >= autoDay || statement?.status === 'under_review');
     return withChange({ person, statement, data, state: late ? 'review' : 'estimate', reasons });
   });
-  // Suspended people stay listed whenever they have money or a statement in this cycle; never hide money.
+  // Owner rule (as the website): a person suspended in this cycle is hidden unless money is due or was paid to them in it.
   const awayLines = hideAway(lines, { show: showAway, away: (l) => !!cycle && awayInPeriod(l.person, pauses, cycle.starts_on, cycle.ends_on),
-    hasRecords: (l) => !!l.statement || fixedAmount(l) !== 0 || Number(l.data?.advances_total || 0) > 0 });
+    hasRecords: (l) => l.state === 'paid' || fixedAmount(l) !== 0 });
   const total = lines.reduce((n, l) => n + fixedAmount(l), 0);
   const paidTotal = lines.filter((l) => l.state === 'paid').reduce((n, l) => n + fixedAmount(l), 0);
   const dueLines = lines.filter((l) => l.state === 'due');
@@ -172,41 +172,53 @@ export function PayRunPage({ kind = 'payroll' }: { kind?: Kind }) {
           const required = cycle.starts_on >= ratingSettings.enabled_from && !!summary && !(l.data?.fully_unpaid_training && l.data?.pay_mode !== 'commission');
           const m = payoutMethods.find((x) => x.profile_id === l.person.id && x.slot === 'primary');
           const commission = l.data?.pay_mode === 'commission';
-          const training = trainingPayLines(l.data).map(([k, n]) => `${t(k)}: ${n}`);
-          const rows: [string, React.ReactNode][] = [
-            [t('Pay system'), t(commission ? 'Commission' : 'Fixed salary')],
-            [t('Rating'), <Tag key="r" tone={!required || summary?.review ? 'ok' : 'warn'} text={t(!required ? 'Not required' : summary?.review ? 'Approved' : 'Not approved yet')} />],
-            ...(reward ? [
-              [t('Approved merchants'), commission ? '—' : String(Number(l.data?.approved_merchants) || 0)],
-              [t('Target'), commission ? '—' : String(Number(l.data?.target) || 0)],
-              [t('Additional merchants'), commission ? '—' : String(Math.max(0, (Number(l.data?.approved_merchants) || 0) - (Number(l.data?.target) || 0)))],
-              [t('Approved bonuses'), [egp(l.data?.bonuses), ...training, ...(l.data?.training_reward_blocked ? [t('Target reward paused during unpaid training')] : [])].join('\n')],
-            ] as [string, string][] : [
-              [t('Paid days'), [commission ? `${l.data?.approved_merchants} × ${egp(l.data?.commission)}` : l.data?.paid_days !== undefined ? `${l.data.paid_days} / ${l.data.eligible_days}` : '—', ...training].join('\n')],
-              [t('Penalties'), [egp(l.data?.penalties), ...((l.data?.items ?? []) as Row[]).filter((i) => i.amount < 0 && !((l.data?.advances ?? []) as Row[]).some((a) => a.id === i.reference_id)).map((i) => String(i.label))].join('\n')],
-              [t('Salary advances'), Number(l.data?.advances_total) > 0 ? [egp(l.data?.advances_total), ...((l.data?.advances ?? []) as Row[]).filter((a) => Number(a.deducted) > 0).map((a) => `${t('Salary advance')} ${dateText(a.given_on, i18n.language)}`)].join('\n') : '—'],
-            ] as [string, string][]),
-            [t('Compared with the previous cycle'), l.change === null || l.change === undefined ? t('First cycle') : <Txt key="ch" v="small" color={Math.abs(l.change) > 0.2 ? c.warn : c.ink} style={{ fontFamily: font.bold }}>{l.change > 0 ? '+' : ''}{Math.round(l.change * 100)}%</Txt>],
-            [t('Receiving method'), m ? `${t(payoutName({ kind: m.kind, provider: m.provider }))} · ${m.account}` : <Tag key="pm" tone="warn" text={t('No payout method added')} />],
+          const extra = Math.max(0, (Number(l.data?.approved_merchants) || 0) - (Number(l.data?.target) || 0));
+          const training = [
+            ...trainingPayLines(l.data).map(([k, n]) => t('{{label}}: {{days}}', { label: t(k), days: new Intl.NumberFormat(i18n.language).format(n) })),
+            ...(l.data?.fully_unpaid_training && !commission ? [t('No base salary: whole cycle in unpaid training')] : []),
           ];
+          const penaltyNotes = ((l.data?.items ?? []) as Row[]).filter((i) => i.amount < 0 && !((l.data?.advances ?? []) as Row[]).some((a) => a.id === i.reference_id)).map((i) => String(i.label || ''));
+          const advanceNotes = ((l.data?.advances ?? []) as Row[]).filter((a) => Number(a.deducted) > 0).map((a) => `${t('Salary advance')} ${dateText(a.given_on, i18n.language)}`);
+          const edge = l.state === 'paid' ? c.ok : l.state === 'due' ? c.blue : l.state === 'review' ? c.warn : c.line;
+          const suspended = !l.person.active || accountPauseOverlaps(pauses, l.person.id, cycle.starts_on, cycle.ends_on);
           return (
-            <Card key={l.person.id}>
+            <Card key={l.person.id} style={{ gap: 10, borderStartWidth: 4, borderStartColor: edge }}>
               <HRow gap={10}>
                 {canPay && l.state === 'due' ? <Pressable hitSlop={8} onPress={() => setPicked((x) => (x.includes(l.statement!.id) ? x.filter((y) => y !== l.statement!.id) : [...x, l.statement!.id]))}><CheckCircle on={picked.includes(l.statement!.id)} /></Pressable> : null}
-                <PersonAvatar person={l.person} size={40} />
-                <View style={{ flex: 1, gap: 2 }}>
+                <PersonAvatar person={l.person} size={40} story={l.person.id} />
+                <View style={{ flex: 1, gap: 4 }}>
                   <HRow gap={6} style={{ flexWrap: 'wrap' }}><Txt v="bodyBold">{l.person.full_name}</Txt>
-                    {!l.person.active || accountPauseOverlaps(pauses, l.person.id, cycle.starts_on, cycle.ends_on) ? <Tag tone="warn" text={t('Suspended')} /> : null}
+                    {suspended ? <Tag tone="warn" text={t('Suspended')} /> : null}
                     <TrainingBadge employeeId={l.person.id} /></HRow>
-                  <Tag tone={statusTone(l)} text={statusText(l)} />
-                </View>
-                <View style={{ alignItems: 'flex-end' }}>
-                  <Txt v="xs" color={c.inkMuted}>{t(reward ? 'Incentive total' : 'Net salary')}</Txt>
-                  <Txt v="h3">{egp(fixedAmount(l))}</Txt>
+                  <HRow gap={6} style={{ flexWrap: 'wrap' }}>
+                    <Tag tone="gray" text={t(commission ? 'Commission' : 'Fixed salary')} />
+                    <Tag tone={!required || summary?.review ? 'ok' : 'warn'} text={`${t('Rating')}: ${t(!required ? 'Not required' : summary?.review ? 'Approved' : 'Not approved yet')}`} />
+                  </HRow>
                 </View>
               </HRow>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {reward ? <>
+                  <PayFigure label="Merchants / target" value={commission ? '—' : `${Number(l.data?.approved_merchants) || 0} / ${Number(l.data?.target) || 0}`}
+                    notes={!commission && extra > 0 ? [t('{{count}} above target', { count: extra })] : []} />
+                  <PayFigure label="Bonuses" value={egp(l.data?.bonuses)} notes={[...training, ...(l.data?.training_reward_blocked ? [t('Target reward paused during unpaid training')] : [])]} />
+                </> : <>
+                  <PayFigure label={commission ? 'Merchants × commission' : 'Paid days'}
+                    value={commission ? `${l.data?.approved_merchants ?? 0} × ${egp(l.data?.commission)}` : l.data?.paid_days !== undefined ? `${l.data.paid_days} / ${l.data.eligible_days}` : '—'} notes={training} />
+                  <PayFigure label="Penalties" value={Number(l.data?.penalties) ? egp(l.data?.penalties) : '—'} notes={penaltyNotes} tone={Number(l.data?.penalties) ? 'red' : undefined} />
+                  <PayFigure label="Salary advances" value={Number(l.data?.advances_total) > 0 ? egp(l.data?.advances_total) : '—'} notes={advanceNotes} tone={Number(l.data?.advances_total) > 0 ? 'amber' : undefined} />
+                </>}
+                <View style={{ flexBasis: '47%', flexGrow: 1, backgroundColor: c.hero, borderRadius: 14, padding: 10, gap: 2 }}>
+                  <Txt v="xs" color="rgba(255,255,255,0.85)">{t(reward ? 'Incentive total' : 'Net salary')}</Txt>
+                  <Txt v="h3" color="#fff">{egp(fixedAmount(l))}</Txt>
+                  {l.change === null || l.change === undefined ? <Txt v="xs" color="rgba(255,255,255,0.8)">{t('First cycle')}</Txt>
+                    : <HRow gap={4}>{Math.abs(l.change) > 0.2 ? <Icon name="triangle-alert" size={12} color="#fff" /> : null}<Txt v="xs" color="#fff" style={{ fontFamily: font.bold }}>{l.change > 0 ? '+' : ''}{Math.round(l.change * 100)}%</Txt></HRow>}
+                </View>
+              </View>
               {!reward && fixedAmount(l) === 0 && Number(l.data?.advances_carried) > 0 ? <Txt v="xs" color={c.warn}>{t('Advance carry', { amount: egp(l.data?.advances_carried), next: dateText(new Date(Date.parse(cycle.ends_on) + 86400000).toISOString().slice(0, 10), i18n.language) })}</Txt> : null}
-              <KV rows={rows} />
+              <HRow gap={8} style={{ flexWrap: 'wrap' }}>
+                <Tag tone={statusTone(l)} text={statusText(l)} />
+                {m ? <Txt v="xs" color={c.inkMuted} lines={1} style={{ flexShrink: 1 }}>{t(payoutName({ kind: m.kind, provider: m.provider }))} · {m.account}</Txt> : <Tag tone="warn" text={t('No payout method added')} />}
+              </HRow>
               <HRow gap={8} style={{ flexWrap: 'wrap' }}>
                 {l.state === 'paid' ? <PaymentReceipt admin={canPay} person={l.person} payment={payments.find((p) => obligations.some((o) => o.id === p.obligation_id && o.source_kind === 'statement' && o.source_id === l.statement?.id))} /> : null}
                 {l.state === 'due' && canPay ? <>
@@ -224,6 +236,24 @@ export function PayRunPage({ kind = 'payroll' }: { kind?: Kind }) {
       </>}
       {transfer ? <TransferSheet person={transfer.person} statement={transfer.statement} onClose={() => setTransfer(null)} /> : null}
     </Screen>
+  );
+}
+
+/** One figure tile on a pay card; long notes show one line each and open with "+N more" (as the website). */
+function PayFigure({ label, value, notes = [], tone }: { label: string; value: string; notes?: string[]; tone?: 'red' | 'amber' }) {
+  const { t } = useTranslation();
+  const { c } = useTheme();
+  const [open, setOpen] = useState(false);
+  const shown = open ? notes : notes.slice(0, 1);
+  const fg = tone === 'red' ? c.brand : tone === 'amber' ? c.warn : c.ink;
+  return (
+    <View style={{ flexBasis: '47%', flexGrow: 1, backgroundColor: c.cardAlt, borderRadius: 14, padding: 10, gap: 2 }}>
+      <Txt v="xs" color={c.inkMuted}>{t(label)}</Txt>
+      <Txt v="bodyBold" color={fg}>{value}</Txt>
+      {shown.map((note, i) => <Txt key={i} v="xs" color={c.inkMuted} lines={open ? undefined : 1}>{note}</Txt>)}
+      {notes.length > 1 ? <Txt v="xs" color={c.blue} style={{ fontFamily: font.bold }} onPress={() => setOpen((x) => !x)}>{open ? t('Show less') : t('+{{count}} more', { count: notes.length - 1 })}</Txt>
+        : notes.length === 1 && notes[0].length > 40 && !open ? <Txt v="xs" color={c.blue} style={{ fontFamily: font.bold }} onPress={() => setOpen(true)}>{t('Show all')}</Txt> : null}
+    </View>
   );
 }
 

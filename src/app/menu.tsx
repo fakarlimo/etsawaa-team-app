@@ -24,14 +24,14 @@ export default function Menu() {
   const primary = usePrimaryAdmin();
   const hasPay = !admin || (profile?.id !== primary && !!employees.data?.some((e) => e.id === profile?.id));
   const groups: { title: string; items: Item[] }[] = [
-    { title: 'Team', items: [['/meetings', 'Meetings', 'video'], ['/feed', 'menu.events', 'message-square'], ['/people', 'menu.colleagues', 'users'], ['/rules', 'Company rules', 'book-open']] },
+    { title: 'Team', items: [['/meetings', 'Meetings', 'video'], ['/feed', 'menu.events', 'message-square'], ['/people', 'menu.colleagues', 'users'], ['/rules', 'Company rules', 'book-open'], ['/my-job', 'My job description', 'briefcase']] },
     { title: 'Workspace', items: [
       ...(admin ? [['/dashboard', 'Dashboard', 'layout-dashboard'] as Item] : []),
       ['/merchants', 'Merchants', 'store'], ['/shipping', 'Shipping', 'truck'], ['/packaging', 'Packaging', 'package'], ['/calendar', 'Calendar', 'calendar-days'],
       ...(admin ? [['/workspace', 'Sales workspace', 'maximize-2'] as Item] : []),
     ] },
     { title: 'Staff', items: [
-      ...(admin ? [['/employees', 'Employees', 'users'], ['/teams', 'Teams', 'users-round']] as Item[] : []),
+      ...(admin ? [['/employees', 'Employees', 'users'], ['/teams', 'Teams', 'users-round'], ['/job-descriptions', 'Job descriptions', 'briefcase']] as Item[] : []),
       ['/attendance', 'Attendance', 'clipboard-check'],
       ...(admin ? [['/ratings', 'Daily rating', 'star'], ['/stars', 'Stars', 'sparkles'], ['/payroll', 'Salary management', 'wallet']] as Item[] : []),
       ...(system ? [['/advances', 'Advance history', 'hand-coins'] as Item] : []),

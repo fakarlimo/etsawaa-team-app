@@ -55,6 +55,8 @@ function Shell() {
           <Stack.Screen name="events/index" />
           <Stack.Screen name="feed" />
           <Stack.Screen name="rules" />
+          <Stack.Screen name="my-job" />
+          <Stack.Screen name="job-descriptions" />
           <Stack.Screen name="posts/[id]" />
           <Stack.Screen name="mail/[id]" />
           <Stack.Screen name="mail/compose" />

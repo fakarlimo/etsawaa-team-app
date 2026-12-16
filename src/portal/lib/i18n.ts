@@ -215,6 +215,7 @@ const ar: Record<string, string> = {
   "{{count}} merchants on day": "{{count}} تاجر",
   "Added: {{count}}": "تجار أُضيفوا: {{count}}",
   "First work: {{count}}": "جديد (أول عمل عليه): {{count}}",
+  "Onboarded: {{count}}": "تم الانضمام: {{count}}",
   "Worked on total: {{count}}": "إجمالي من عُمل عليهم: {{count}}",
   "Followed up: {{count}}": "متابعة (عُمل عليه قبل ذلك): {{count}}",
   "Total: {{count}}": "الإجمالي: {{count}}",

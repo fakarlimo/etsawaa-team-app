@@ -13,7 +13,7 @@ import { customFilterVisibleTo, filterMembers, lastContactMap, sortStatuses, sta
 import { daysLeft, remainingText, workMarks } from '../../portal/lib/work-lists';
 import { statusLabel } from '../../portal/lib/status-labels';
 import { isNewMerchant, merchantActivity, validActivityDay } from '../../portal/lib/work-activity';
-import { useWorkActivity } from '../../portal/lib/use-work-activity';
+import { useWorkActivity, useWorkActivityOnboarded, useWorkActivityPrior } from '../../portal/lib/use-work-activity';
 import { cairoToday } from '../../portal/lib/workspace';
 import { useSession } from '../../state/session';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -29,6 +29,7 @@ import { SkeletonScope } from '../../ui/Skeleton';
 import { BusinessForm } from './BusinessForm';
 import { dirStyle } from '../../ui/textDir';
 import { Compare } from './Compare';
+import { ActivitySummary } from './ActivitySummary';
 
 export type Kind = 'merchant' | 'shipping' | 'packaging';
 const ROUTE = { merchant: 'merchants', shipping: 'shipping', packaging: 'packaging' } as const;
@@ -88,6 +89,8 @@ export function BusinessList({ kind, tab }: { kind: Kind; tab?: boolean }) {
   const activityDay = canActivity && validActivityDay(params.get('activity_day') || '') ? params.get('activity_day')! : '';
   const activityBy = canActivity ? params.get('activity_by') || '' : '';
   const activity = useWorkActivity(activityDay, !!activityDay);
+  const prior = useWorkActivityPrior(activityDay, !!activityDay);
+  const onboarded = useWorkActivityOnboarded(activityDay, !!activityDay);
   const groups = useMemo(() => {
     const g = merchantActivity(activity.data || [], activityDay ? activityBy : '');
     if (activityDay && params.get('activity_new') === '1') for (const [id, x] of g) if (!x.counts.created) g.delete(id);
@@ -163,7 +166,9 @@ export function BusinessList({ kind, tab }: { kind: Kind; tab?: boolean }) {
           ))}
         </Card>
       ) : null}
-      {activityDay ? <Note icon="activity">{t('merchants.activityOn', { day: dateText(activityDay, i18n.language) })}</Note> : null}
+      {activityDay && !activity.data ? <Note icon="activity">{t('merchants.activityOn', { day: dateText(activityDay, i18n.language) })}</Note> : null}
+      {activityDay && activity.data ? <ActivitySummary day={activityDay} author={activityBy} activity={activity.data} prior={prior.data} onboarded={onboarded.data}
+        onAuthor={(id) => set('activity_by', id)} onClear={() => setParams((p) => { const n = new URLSearchParams(p); ['activity_day', 'activity_by', 'activity_new'].forEach((k) => n.delete(k)); return n; })} /> : null}
       <HRow style={{ justifyContent: 'space-between' }}>
         <Txt v="small" color={c.inkMuted}>{t('merchants.count', { count: rows.length })}</Txt>
         <View style={{ flex: 1 }} />

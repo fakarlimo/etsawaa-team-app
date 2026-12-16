@@ -14,6 +14,7 @@ import { SwitchBackBar } from '../features/gates/SwitchBackBar';
 import { clearToast, ToastHost } from '../ui/Overlays';
 import { cancelConfirmation, ConfirmHost } from '../ui/confirm';
 import { hugDone, isAdminRole, useSession } from '../state/session';
+import { UpdateCheck } from '../features/update/UpdateCheck';
 
 registerGlobals();
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -113,6 +114,7 @@ function Shell() {
       {allowed && <Gates />}
       {allowed && <SwitchBackBar />}
       {allowed && <StoryHost />}
+      <UpdateCheck />
       <ConfirmHost />
       <ToastHost />
     </>

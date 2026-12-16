@@ -21,7 +21,7 @@ export function MyJobPage() {
   if (query.isPending) return <Screen title={title}><Bone style={{ height: 180, borderRadius: 24 }} /><Bone style={{ height: 240, borderRadius: 20 }} /></Screen>;
   if (query.isError || !query.data) return <Screen title={title}><Empty icon="circle-alert" title={t('Something went wrong')} /><Button title={t('Retry')} onPress={() => void query.refetch()} /></Screen>;
   const state = query.data;
-  const job = mergeJob(state);
+  const job = mergeJob(state, i18n.language === 'en' ? 'en' : 'ar');
   if (!job) return <Screen title={title}><Empty icon="briefcase" title={t('Your job description has not been written yet.')} text={t('The administration will add it soon, and you will get a notification.')} /></Screen>;
   const read = async () => {
     try { await ack.mutateAsync(undefined); toast(t('Thank you. We recorded that you read it.')); }

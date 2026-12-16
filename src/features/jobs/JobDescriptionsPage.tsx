@@ -6,19 +6,19 @@ import { useTranslation } from 'react-i18next';
 import { errorText } from '../../portal/lib/api';
 import {
   blankTeamJob, cleanOwnJob, cleanTeamJob, hasOwnChanges, mergeJob, useEmployeeJob, useJobOverview, useRemindJob,
-  useSaveEmployeeJob, useSaveTeamJob, useTeamJob, type JobState, type OwnJob, type TeamJob, type TeamRecord,
+  pick, useSaveEmployeeJob, useSaveTeamJob, useTeamJob, type JobLang, type JobState, type OwnJob, type TeamJob, type TeamRecord,
 } from '../../portal/lib/job-descriptions';
 import { useTheme } from '../../theme/ThemeProvider';
 import { font } from '../../theme/tokens';
 import { confirmAction } from '../../ui/confirm';
-import { CheckCircle, Chips, Field, ToggleRow } from '../../ui/controls';
+import { CheckCircle, Chips, ToggleRow } from '../../ui/controls';
 import { toast } from '../../ui/Overlays';
 import { Bone, Button, Card, Empty, Icon, Row as HRow, Tag, Txt } from '../../ui/primitives';
 import { Screen } from '../../ui/Screen';
 import { SuspendedToggle } from '../staff/SuspendedToggle';
-import { JobView, SectionsEditor, longDate, number } from './JobParts';
+import { JobView, LangField, LangSwitch, SectionsEditor, longDate, number } from './JobParts';
 
-/* Same as the website's JobDescriptionsPage (6c1ad19): overview with teams and employees, then an editor for either. */
+/* Same as the website's JobDescriptionsPage (fbc04e4): overview with teams and employees, then an editor for either. */
 type View_ = { kind: 'list' } | { kind: 'team'; id: string } | { kind: 'employee'; id: string };
 type Tab = 'teams' | 'people';
 
@@ -100,7 +100,7 @@ function Overview({ tab, setTab, open }: { tab: Tab; setTab: (tab: Tab) => void;
                   <Txt v="h3" style={{ flex: 1 }}>{i18n.language === 'en' && team.name_en ? team.name_en : team.name}</Txt>
                   <Tag text={t(team.updated_at ? 'Written' : 'Not written yet')} tone={team.updated_at ? 'ok' : 'warn'} />
                 </HRow>
-                {team.title ? <Txt v="body" color={c.inkMuted}>{team.title}</Txt> : null}
+                {team.title ? <Txt v="body" color={c.inkMuted}>{i18n.language === 'en' && team.title_en ? team.title_en : team.title}</Txt> : null}
                 <HRow gap={6} style={{ flexWrap: 'wrap' }}>
                   <Tag text={t('{{count}} members', { count: members.length, value: n(members.length) })} />
                   {team.updated_at ? <Tag text={t('{{count}} sections', { count: team.sections, value: n(team.sections) })} /> : null}
@@ -115,14 +115,14 @@ function Overview({ tab, setTab, open }: { tab: Tab; setTab: (tab: Tab) => void;
         </> : <>
           <View style={{ alignItems: 'flex-start' }}><SuspendedToggle count={suspended} show={showSuspended} onToggle={() => setShowSuspended(!showSuspended)} /></View>
           {shown.map((p) => {
-            const job = mergeJob(p);
+            const job = mergeJob(p, i18n.language === 'en' ? 'en' : 'ar');
             const state = readState(p);
             const own = p.own?.content;
             return (
               <Card key={p.employee_id} style={{ gap: 8, opacity: p.active === false ? 0.6 : 1 }} onPress={() => open({ kind: 'employee', id: p.employee_id })}>
                 <View>
                   <Txt v="bodyBold">{p.full_name}</Txt>
-                  <Txt v="xs" color={c.inkMuted}>{job?.title || p.job_title || '—'} · {p.team_name ?? t('No team')}</Txt>
+                  <Txt v="xs" color={c.inkMuted}>{job?.title || p.job_title || '—'} · {(i18n.language === 'en' && p.team_name_en) || p.team_name || t('No team')}</Txt>
                 </View>
                 <HRow gap={6} style={{ flexWrap: 'wrap' }}>
                   <Tag tone={!job ? 'gray' : hasOwnChanges(own) ? 'blue' : 'gray'}
@@ -189,7 +189,8 @@ function TeamEditor({ team, onClose }: { team: string; onClose: () => void }) {
 }
 
 function TeamForm({ record, onClose }: { record: TeamRecord; onClose: () => void }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const [lang, setLang] = useState<JobLang>(i18n.language === 'en' ? 'en' : 'ar');
   const insets = useSafeAreaInsets();
   const save = useSaveTeamJob();
   const [draft, setDraft] = useState<TeamJob>(() => (record.content ? JSON.parse(JSON.stringify(record.content)) as TeamJob : blankTeamJob(record.team_name)));
@@ -218,13 +219,14 @@ function TeamForm({ record, onClose }: { record: TeamRecord; onClose: () => void
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12, paddingBottom: insets.bottom + 40 }}>
         <BackLink onPress={() => void leave()} />
         <EditBanner text={banner} />
-        {preview ? <JobView job={{ title: draft.title, team: record.team_name, reports_to: draft.reports_to ?? '', purpose: draft.purpose ?? '', sections: cleanTeamJob(draft).doc.sections }} /> : <>
+        <LangSwitch lang={lang} setLang={setLang} />
+        {preview ? <JobView job={mergeJob({ team: { content: cleanTeamJob(draft).doc, updated_at: '', reread_at: '' }, own: null, team_name: record.team_name, job_title: '' }, lang)!} /> : <>
           <Card style={{ gap: 10 }}>
-            <Field label={t('Job title')} value={draft.title} maxLength={120} onChangeText={(v) => setDraft({ ...draft, title: v })} />
-            <Field label={t('Reports to')} value={draft.reports_to ?? ''} maxLength={120} placeholder={t('For example: the team leader')} onChangeText={(v) => setDraft({ ...draft, reports_to: v })} />
-            <Field label={t('Purpose of the job')} multiline value={draft.purpose ?? ''} maxLength={2000} placeholder={t('One or two sentences on why this job exists.')} onChangeText={(v) => setDraft({ ...draft, purpose: v })} />
+            <LangField row={draft} field="title" lang={lang} onChange={setDraft} label="Job title" max={120} />
+            <LangField row={draft} field="reports_to" lang={lang} onChange={setDraft} label="Reports to" max={120} placeholder={t('For example: the team leader')} />
+            <LangField row={draft} field="purpose" lang={lang} onChange={setDraft} label="Purpose of the job" area max={2000} placeholder={t('One or two sentences on why this job exists.')} />
           </Card>
-          <SectionsEditor sections={draft.sections} onChange={(sections) => setDraft({ ...draft, sections })} />
+          <SectionsEditor key={lang} lang={lang} sections={draft.sections} onChange={(sections) => setDraft({ ...draft, sections })} />
         </>}
       </ScrollView>
     </Screen>
@@ -256,6 +258,7 @@ function EmployeeForm({ state, onClose }: { state: JobState; onClose: () => void
   const save = useSaveEmployeeJob();
   const remind = useRemind();
   const [draft, setDraft] = useState<OwnJob>(() => ({ title: '', hidden: [], sections: [], ...JSON.parse(JSON.stringify(state.own?.content ?? {})) as OwnJob }));
+  const [lang, setLang] = useState<JobLang>(i18n.language === 'en' ? 'en' : 'ar');
   const [reread, setReread] = useState(false);
   const [preview, setPreview] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -275,7 +278,7 @@ function EmployeeForm({ state, onClose }: { state: JobState; onClose: () => void
       setTimeout(onClose, 0);
     } catch (error) { toast(errorText(error)); }
   };
-  const merged = mergeJob({ ...state, own: { content: cleanOwnJob(draft, team?.sections).doc, updated_at: '', reread_at: '' } });
+  const merged = mergeJob({ ...state, own: { content: cleanOwnJob(draft, team?.sections).doc, updated_at: '', reread_at: '' } }, lang);
   return (
     <Screen title={t('Job descriptions')} scroll={false}
       footer={<EditFooter changed={changed} saving={save.isPending} reread={reread} setReread={setReread} rereadLabel="Ask them to read it again"
@@ -283,19 +286,20 @@ function EmployeeForm({ state, onClose }: { state: JobState; onClose: () => void
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12, paddingBottom: insets.bottom + 40 }}>
         <BackLink onPress={() => void leave()} />
         <EditBanner text={t('Job description of {{name}}', { name: state.full_name })} />
+        <LangSwitch lang={lang} setLang={setLang} />
         {preview ? (merged ? <JobView job={merged} name={state.full_name} /> : <Empty icon="briefcase" title={t('Nothing to show yet.')} />) : <>
           <Card style={{ gap: 10 }}>
             <HRow gap={8}>
               <View style={{ flex: 1 }}>
                 <Txt v="bodyBold">{state.full_name}</Txt>
-                <Txt v="xs" color={c.inkMuted}>{state.team_name ? t('Team: {{name}}', { name: state.team_name }) : t('Not in a team today')}</Txt>
+                <Txt v="xs" color={c.inkMuted}>{state.team_name ? t('Team: {{name}}', { name: (i18n.language === 'en' && state.team_name_en) || state.team_name }) : t('Not in a team today')}</Txt>
               </View>
               <Tag tone={!merged ? 'gray' : state.needs_read ? 'warn' : 'ok'}
                 text={!merged ? t('No description') : state.needs_read ? t('Not read yet') : t('Read {{date}}', { date: longDate(state.last_read!, i18n.language) })} />
             </HRow>
             {state.needs_read && merged ? <Button small kind="ghost" icon="bell-ring" title={t('Remind')} disabled={remind.busy} style={{ alignSelf: 'flex-start' }} onPress={() => void remind.send(state)} /> : null}
-            <Field label={t('Their own job title (optional)')} value={draft.title ?? ''} maxLength={120} placeholder={team?.title || state.job_title || ''}
-              onChangeText={(v) => setDraft({ ...draft, title: v })} />
+            <LangField row={draft} field="title" lang={lang} onChange={setDraft} label="Their own job title (optional)" max={120}
+              placeholder={pick(team, 'title', lang) || state.job_title || ''} />
           </Card>
           <Card style={{ gap: 10 }}>
             <Txt v="h3">{t("The team's description")}</Txt>
@@ -309,7 +313,7 @@ function EmployeeForm({ state, onClose }: { state: JobState; onClose: () => void
                     style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: c.cardAlt, borderRadius: 14, padding: 10, opacity: on ? 1 : 0.6 }}>
                     <CheckCircle on={on} />
                     <View style={{ flex: 1 }}>
-                      <Txt v="bodyBold">{s.title}</Txt>
+                      <Txt v="bodyBold">{pick(s, 'title', lang)}</Txt>
                       <Txt v="xs" color={c.inkMuted}>{t(on ? 'Shown to them' : 'Hidden from them')} · {t('{{count}} items', { count: s.items.length })}</Txt>
                     </View>
                   </Pressable>
@@ -318,7 +322,7 @@ function EmployeeForm({ state, onClose }: { state: JobState; onClose: () => void
             </>}
           </Card>
           <Txt v="h3">{t('Tasks only for {{name}}', { name: first })}</Txt>
-          <SectionsEditor sections={draft.sections ?? []} onChange={(sections) => setDraft({ ...draft, sections })} addLabel="Add a section only for them" />
+          <SectionsEditor key={lang} lang={lang} sections={draft.sections ?? []} onChange={(sections) => setDraft({ ...draft, sections })} addLabel="Add a section only for them" />
           {state.reads?.length ? (
             <Card style={{ gap: 6 }}>
               <Txt v="h3">{t('Reading history')}</Txt>

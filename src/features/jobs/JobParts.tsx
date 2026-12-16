@@ -2,21 +2,47 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import {
-  groupJobItems, jobKinds, move, newItem, newSection, type JobItem, type JobKind, type JobSection, type MergedJob,
+  groupJobItems, jobKinds, langKey, move, newItem, newSection, type JobItem, type JobKind, type JobLang, type JobSection, type MergedJob,
 } from '../../portal/lib/job-descriptions';
 import { useTheme } from '../../theme/ThemeProvider';
 import { font } from '../../theme/tokens';
 import { confirmAction } from '../../ui/confirm';
-import { Field } from '../../ui/controls';
+import { Chips, Field } from '../../ui/controls';
 import { Picker } from '../../ui/Picker';
 import { Button, Card, Icon, Row as HRow, Txt } from '../../ui/primitives';
 import { dirStyle } from '../../ui/textDir';
 
-/* Same as the website's JobParts.tsx (6c1ad19). */
+/* Same as the website's JobParts.tsx (fbc04e4). */
 export const KIND_LABEL: Record<JobKind, string> = { point: 'Point', paragraph: 'Paragraph', kpi: 'Measure with target', tag: 'Skill tag' };
 export const number = (n: number, language: string) => new Intl.NumberFormat(language === 'ar' ? 'ar-EG' : 'en-GB').format(n);
 export const longDate = (value: string, language: string) =>
   new Intl.DateTimeFormat(language === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'long', timeZone: 'Africa/Cairo' }).format(new Date(value));
+
+/** Arabic / English switch for the editors; English fields fall back to Arabic for readers. */
+export function LangSwitch({ lang, setLang }: { lang: JobLang; setLang: (lang: JobLang) => void }) {
+  const { t } = useTranslation();
+  const { c } = useTheme();
+  return (
+    <Card style={{ gap: 8 }}>
+      <Txt v="bodyBold">{t('Writing language')}</Txt>
+      <Chips<JobLang> bleed={false} value={lang} onChange={setLang} items={[{ key: 'ar', label: 'العربية' }, { key: 'en', label: 'English' }]} />
+      {lang === 'en' ? <Txt v="xs" color={c.inkMuted}>{t('Leave a field empty to show the Arabic text to English readers.')}</Txt> : null}
+    </Card>
+  );
+}
+
+/** Text input bound to one language; in English it shows the Arabic text as a hint. */
+export function LangField<T extends object>({ row, field, lang, onChange, label, area, max = 4000, placeholder }: {
+  row: T; field: string; lang: JobLang; onChange: (row: T) => void; label: string; area?: boolean; max?: number; placeholder?: string;
+}) {
+  const { t } = useTranslation();
+  const r = row as Record<string, unknown>;
+  const key = langKey(field, lang);
+  const value = typeof r[key] === 'string' ? r[key] as string : '';
+  const arabic = typeof r[field] === 'string' ? r[field] as string : '';
+  return <Field label={t(label)} multiline={area} maxLength={max} value={value} placeholder={lang === 'en' ? arabic : placeholder}
+    onChangeText={(v) => onChange({ ...row, [key]: v })} />;
+}
 
 /** The reader view: hero with the title, then one card per section. */
 export function JobView({ job, name, actions, notice }: { job: MergedJob; name?: string; actions?: ReactNode; notice?: ReactNode }) {
@@ -116,8 +142,8 @@ export function Tool({ icon, label, onPress, disabled, danger }: { icon: string;
 }
 
 /** Editor for a list of sections (the team's sections, or one person's own sections). */
-export function SectionsEditor({ sections, onChange, addLabel = 'Add a new section' }: {
-  sections: JobSection[]; onChange: (sections: JobSection[]) => void; addLabel?: string;
+export function SectionsEditor({ sections, onChange, lang, addLabel = 'Add a new section' }: {
+  sections: JobSection[]; onChange: (sections: JobSection[]) => void; lang: JobLang; addLabel?: string;
 }) {
   const { t } = useTranslation();
   const { c } = useTheme();
@@ -133,9 +159,10 @@ export function SectionsEditor({ sections, onChange, addLabel = 'Add a new secti
               <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: c.brandSoft, alignItems: 'center', justifyContent: 'center' }}>
                 <Txt v="bodyBold" color={c.brand}>{index + 1}</Txt>
               </View>
-              <TextInput value={section.title} maxLength={160} placeholder={t('Section title')} placeholderTextColor={c.inkFaint} accessibilityLabel={t('Section title')}
-                onFocus={() => setOpen(section.id)} onChangeText={(v) => setSection(section.id, { title: v })}
-                style={{ flex: 1, fontFamily: font.bold, fontSize: 16, color: c.ink, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: c.line, ...dirStyle(section.title) }} />
+              <TextInput value={(lang === 'en' ? section.title_en : section.title) ?? ''} maxLength={160} placeholderTextColor={c.inkFaint} accessibilityLabel={t('Section title')}
+                placeholder={lang === 'en' ? section.title || t('Section title') : t('Section title')}
+                onFocus={() => setOpen(section.id)} onChangeText={(v) => setSection(section.id, lang === 'en' ? { title_en: v } : { title: v })}
+                style={{ flex: 1, fontFamily: font.bold, fontSize: 16, color: c.ink, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: c.line, ...dirStyle((lang === 'en' ? section.title_en : section.title) || (lang === 'en' ? 'a' : 'ا')) }} />
             </HRow>
             <HRow gap={6} style={{ flexWrap: 'wrap' }}>
               <Txt v="xs" color={c.inkMuted} style={{ flex: 1 }}>{t('{{count}} items', { count: section.items.length })}</Txt>
@@ -149,7 +176,7 @@ export function SectionsEditor({ sections, onChange, addLabel = 'Add a new secti
             </HRow>
             {expanded ? <View style={{ gap: 10 }}>
               {section.items.map((item, at) => (
-                <JobItemEditor key={item.id} item={item} first={at === 0} last={at === section.items.length - 1}
+                <JobItemEditor key={item.id} item={item} lang={lang} first={at === 0} last={at === section.items.length - 1}
                   onChange={(next) => setSection(section.id, { items: section.items.map((i) => (i.id === item.id ? next : i)) })}
                   onMove={(by) => setSection(section.id, { items: move(section.items, at, by) })}
                   onDelete={() => setSection(section.id, { items: section.items.filter((i) => i.id !== item.id) })} />
@@ -170,8 +197,8 @@ export function SectionsEditor({ sections, onChange, addLabel = 'Add a new secti
   );
 }
 
-function JobItemEditor({ item, first, last, onChange, onMove, onDelete }: {
-  item: JobItem; first: boolean; last: boolean; onChange: (item: JobItem) => void; onMove: (by: -1 | 1) => void; onDelete: () => void;
+function JobItemEditor({ item, lang, first, last, onChange, onMove, onDelete }: {
+  item: JobItem; lang: JobLang; first: boolean; last: boolean; onChange: (item: JobItem) => void; onMove: (by: -1 | 1) => void; onDelete: () => void;
 }) {
   const { t } = useTranslation();
   const { c } = useTheme();
@@ -180,14 +207,15 @@ function JobItemEditor({ item, first, last, onChange, onMove, onDelete }: {
     <View style={{ gap: 8, backgroundColor: c.cardAlt, borderRadius: 16, padding: 10 }}>
       <HRow gap={6} style={{ alignItems: 'flex-end' }}>
         <View style={{ flex: 1 }}><Picker label={t('Item type')} value={item.kind} options={kinds} onChange={(kind) =>
-          onChange({ id: item.id, kind, text: item.text, ...(kind === 'kpi' ? { value: item.value ?? '' } : {}) })} /></View>
+          onChange({ id: item.id, kind, text: item.text, ...(item.text_en ? { text_en: item.text_en } : {}),
+            ...(kind === 'kpi' ? { value: item.value ?? '', value_en: item.value_en ?? '' } : {}) })} /></View>
         <Tool icon="arrow-up" label={t('Move up')} disabled={first} onPress={() => onMove(-1)} />
         <Tool icon="arrow-down" label={t('Move down')} disabled={last} onPress={() => onMove(1)} />
         <Tool icon="trash-2" label={t('Delete item')} danger onPress={onDelete} />
       </HRow>
-      <Field label={t(item.kind === 'kpi' ? 'What we measure' : item.kind === 'tag' ? 'Skill' : 'Text')} multiline={item.kind !== 'tag'}
-        maxLength={item.kind === 'tag' ? 200 : 4000} value={item.text} onChangeText={(v) => onChange({ ...item, text: v })} />
-      {item.kind === 'kpi' ? <Field label={t('Target')} maxLength={200} value={item.value ?? ''} onChangeText={(v) => onChange({ ...item, value: v })} /> : null}
+      <LangField row={item} field="text" lang={lang} onChange={onChange} label={item.kind === 'kpi' ? 'What we measure' : item.kind === 'tag' ? 'Skill' : 'Text'}
+        area={item.kind !== 'tag'} max={item.kind === 'tag' ? 200 : 4000} />
+      {item.kind === 'kpi' ? <LangField row={item} field="value" lang={lang} onChange={onChange} label="Target" max={200} /> : null}
     </View>
   );
 }

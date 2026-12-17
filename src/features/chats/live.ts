@@ -84,7 +84,10 @@ type Area = 'rooms' | 'messages' | 'stories' | 'privacy' | 'unread' | 'keys';
 function subscribe(user: string, refresh: (areas: Area[]) => void) {
   const all: Area[] = ['rooms', 'messages', 'stories', 'privacy', 'unread', 'keys'];
   const off = onChatChange(refresh);
-  const channel = supabase.channel('hug-chat-changes:' + user)
+  // A unique name each time: supabase.channel() returns an existing channel with the same name, and adding
+  // callbacks to one that is already subscribed throws (and crashes the app). That happened when a second
+  // copy of the tabs layout mounted (Home photo / Menu card -> /profile). Postgres changes ignore the name.
+  const channel = supabase.channel(`hug-chat-changes:${user}:${Math.random().toString(36).slice(2, 10)}`)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'chats' }, () => refresh(['rooms']))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_members', filter: 'user_id=eq.' + user }, () => refresh(['rooms', 'unread']))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_messages' }, (e) => {

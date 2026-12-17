@@ -1,7 +1,7 @@
+import { openPath } from '../../ui/nav';
 import { useMemo, useState } from 'react';
 import { useStaffDirectory } from '../staff/SuspendedToggle';
 import { Pressable, View, useWindowDimensions } from 'react-native';
-import { router, type Href } from 'expo-router';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -24,7 +24,7 @@ import { BusinessForm } from '../business/BusinessForm';
 import { AppointmentSheet } from '../business/Detail';
 import { LevelStars, RatingOutcome, useHasPay, usePayoutMethods } from '../profile/parts';
 
-const go = (to: string) => router.push(to as Href);
+const go = (to: string) => openPath(to);
 
 function AreaChart({ points }: { points: { day: string; count: number }[] }) {
   const { c } = useTheme();

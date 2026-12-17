@@ -178,7 +178,7 @@ export function PeoplePage({ users = false }: { users?: boolean }) {
         <Txt v="body">{t("Open {{name}}'s account now?", { name: switching?.full_name || '' })}</Txt>
         <Txt v="small" color={c.inkMuted}>{t('You can come back to your account at any time from the bar at the bottom of the page.')}</Txt>
         <HRow><Button kind="ghost" title={t('Cancel')} style={{ flex: 1 }} onPress={() => setSwitching(null)} />
-          <Button title={t('Switch')} style={{ flex: 1 }} onPress={async () => { const r = switching!; setSwitching(null); try { await switchToAccount(r.id, r.full_name, profile?.full_name || ''); await cache.clear(); router.replace('/(tabs)' as Href); } catch (e) { toast(errorText(e)); } }} /></HRow>
+          <Button title={t('Switch')} style={{ flex: 1 }} onPress={async () => { const r = switching!; setSwitching(null); try { await switchToAccount(r.id, r.full_name, profile?.full_name || ''); await cache.clear(); router.navigate('/(tabs)' as Href); } catch (e) { toast(errorText(e)); } }} /></HRow>
       </Popup>
       <FormSheet visible={create} onClose={() => setCreate(false)} title="Create account" submitLabel="Create account"
         initial={{ role: 'employee', joined_on: today(), training_enabled: false, training_days: 15, training_pay: 'unpaid' }}

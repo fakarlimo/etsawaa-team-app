@@ -155,7 +155,7 @@ export function PayoutSummary() {
   const { data = [], isError } = usePayoutMethods(profile?.id);
   const method = data.find((m) => m.slot === 'primary');
   return (
-    <Card onPress={() => router.push('/(tabs)/account?tab=payout' as Href)}>
+    <Card onPress={() => router.navigate('/(tabs)/account?tab=payout' as Href)}>
       <HRow gap={10}>
         <Icon name="wallet" size={20} color={c.brand} />
         <Txt v="small" style={{ flex: 1 }}>{t('Payments reach you at:')} {method ? `${t(payoutName(method))} · ${method.account}` : t(isError ? 'Could not load payout details' : 'No payout method added')}</Txt>

@@ -1,12 +1,12 @@
 import i18n from '../../portal/lib/i18n';
-import { router, type Href } from 'expo-router';
+import { openPath } from '../../ui/nav';
 import type { Row } from '../../portal/lib/domain';
 
 /** Open the destination. The shared read hook handles the optimistic update. */
 export function openNotification(n: Row) {
   const href = String(n.href || '/notifications');
   const path = href.startsWith('http') ? new URL(href).pathname + new URL(href).search : href;
-  router.push((path === '/' ? '/(tabs)' : path) as Href);
+  openPath(path);
 }
 
 const COUNT_BODY: Record<string, string> = {

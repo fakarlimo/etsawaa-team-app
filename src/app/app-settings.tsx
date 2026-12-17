@@ -38,7 +38,7 @@ export default function AppSettings() {
         {([
           ['bell', 'settings.notifications', () => void Linking.openSettings()],
           ['shield-check', 'Chat privacy', () => router.push('/chat-privacy' as Href)],
-          ['user-round', 'My profile', () => router.push('/(tabs)/account' as Href)],
+          ['user-round', 'My profile', () => router.navigate('/(tabs)/account' as Href)],
         ] as [string, string, () => void][]).map(([icon, label, onPress]) => (
           <Pressable key={label} onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 }}>
             <Icon name={icon} size={20} color={c.brand} /><Txt v="bodyBold" style={{ flex: 1 }}>{t(label)}</Txt><Icon name="chevron-left" size={16} color={c.inkFaint} />

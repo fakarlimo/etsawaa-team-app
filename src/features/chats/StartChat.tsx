@@ -133,7 +133,7 @@ export function ChatRoomInfo({ room, me }: { room: ChatSummary; me: string }) {
       </Popup>
       <Popup visible={leave} onClose={() => setLeave(false)}>
         <Txt v="h2">{t('Leave this group?')}</Txt>
-        <HRow><Button kind="ghost" title={t('Cancel')} style={{ flex: 1 }} onPress={() => setLeave(false)} /><Button title={t('Leave group')} style={{ flex: 1 }} disabled={busy} onPress={async () => { if (await update('leave')) router.replace('/(tabs)/chats' as Href); }} /></HRow>
+        <HRow><Button kind="ghost" title={t('Cancel')} style={{ flex: 1 }} onPress={() => setLeave(false)} /><Button title={t('Leave group')} style={{ flex: 1 }} disabled={busy} onPress={async () => { if (await update('leave')) router.navigate('/(tabs)/chats' as Href); }} /></HRow>
       </Popup>
     </View>
   );

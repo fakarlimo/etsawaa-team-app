@@ -81,7 +81,7 @@ export function AnnouncementPage({ id }: { id: string }) {
         <Txt v="h2">{t('Delete announcement')}</Txt>
         <Txt v="body" color={c.inkMuted}>{t('The announcement will be removed for everyone.')}</Txt>
         <HRow><Button kind="ghost" title={t('Cancel')} style={{ flex: 1 }} onPress={() => setDel(false)} />
-          <Button title={t('Delete')} style={{ flex: 1 }} onPress={async () => { setDel(false); try { await rpc('team_announcement_delete', { p_id: id }); toast(t('Saved successfully')); router.replace('/(tabs)' as Href); } catch (e) { toast(errorText(e)); } }} /></HRow>
+          <Button title={t('Delete')} style={{ flex: 1 }} onPress={async () => { setDel(false); try { await rpc('team_announcement_delete', { p_id: id }); toast(t('Saved successfully')); router.navigate('/(tabs)' as Href); } catch (e) { toast(errorText(e)); } }} /></HRow>
       </Popup>
     </Screen>
   );

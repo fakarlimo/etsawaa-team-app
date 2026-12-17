@@ -1,3 +1,4 @@
+import { openPath } from '../../ui/nav';
 import { useJoin } from '../../features/meetings/useJoin';
 import { WorkStart } from '../../features/home/WorkStart';
 import { AttendanceQuickCard, useAttendanceToday } from '../../features/staff/AttendanceQuick';
@@ -27,7 +28,7 @@ import { workTime } from '../../portal/lib/work-activity';
 import { useOpenNotification } from '../../features/notifications/data';
 import { noteBody } from '../../features/notifications/open';
 
-const go = (href: string) => router.push(href as Href);
+const go = (href: string) => openPath(href);
 
 export default function Home() {
   const { t, i18n } = useTranslation();
@@ -80,7 +81,7 @@ export default function Home() {
           <Txt v="title" color="#fff" style={{ fontSize: 24, lineHeight: 32 }}>{t(hour < 12 ? 'home.morning' : 'home.evening', { name: first })}</Txt>
           <Txt v="small" color="rgba(255,255,255,0.85)">{[dateText(h.day, lang), h.admin ? t(h.profile?.role === 'administrator' ? 'Administrator' : 'Team leader') : h.profile?.job_title].filter(Boolean).join(' · ')}</Txt>
         </View>
-        <Pressable onPress={() => go('/profile')}><Avatar uri={photo} name={h.profile?.full_name} size={54} ring="rgba(255,255,255,0.5)" /></Pressable>
+        <Pressable onPress={() => router.navigate('/(tabs)/account' as Href)}><Avatar uri={photo} name={h.profile?.full_name} size={54} ring="rgba(255,255,255,0.5)" /></Pressable>
       </Row>
       <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} style={{ marginTop: 12, marginHorizontal: -16 }}
         onMomentumScrollEnd={(e) => setPage(Math.round(Math.abs(e.nativeEvent.contentOffset.x) / width))}>

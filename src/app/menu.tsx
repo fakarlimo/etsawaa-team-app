@@ -1,3 +1,4 @@
+import { openPath } from '../ui/nav';
 import { Linking, Pressable, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -47,7 +48,7 @@ export default function Menu() {
   ];
   return (
     <Screen title={t('common.menu')}>
-      <Card onPress={() => router.push('/profile' as Href)}>
+      <Card onPress={() => router.navigate('/(tabs)/account' as Href)}>
         <Row>
           <Avatar uri={photo} name={profile?.full_name} size={52} />
           <View style={{ flex: 1 }}><Txt v="h3">{profile?.full_name ?? ''}</Txt><Txt v="xs" color={c.inkMuted}>{profile?.job_title || t(admin ? (system ? 'Administrator' : 'Team leader') : 'Employee')}</Txt></View>
@@ -62,7 +63,7 @@ export default function Menu() {
           <Section title={t(g.title)} />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
             {g.items.map(([to, label, icon]) => (
-              <Pressable key={to} onPress={() => router.push(to as Href)} style={({ pressed }) => ({ width: '31%', flexGrow: 1, backgroundColor: pressed ? c.cardAlt : c.card, borderRadius: 20, padding: 12, gap: 8, minHeight: 96 })}>
+              <Pressable key={to} onPress={() => openPath(to)} style={({ pressed }) => ({ width: '31%', flexGrow: 1, backgroundColor: pressed ? c.cardAlt : c.card, borderRadius: 20, padding: 12, gap: 8, minHeight: 96 })}>
                 <IconBox name={icon} size={38} />
                 <Txt v="small" style={{ fontFamily: 'Tajawal_700Bold' }} lines={2}>{t(label)}</Txt>
               </Pressable>

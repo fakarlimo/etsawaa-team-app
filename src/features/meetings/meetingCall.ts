@@ -176,7 +176,9 @@ export const useMeetingCall = create<MeetingStore>((set, get) => {
         if (call?.room !== live) return;
         const tiles = [
           ...(access.silent ? [] : [tileOf(local, speaking, call.hand, true)]),
-          ...Array.from(live.remoteParticipants.values(), (p) => tileOf(p, speaking, hands.has(p.identity))),
+          // "EG_" is the hidden recorder (LiveKit egress): never a tile, a count or a host target.
+          ...Array.from(live.remoteParticipants.values()).filter((p) => !p.identity.startsWith('EG_'))
+            .map((p) => tileOf(p, speaking, hands.has(p.identity))),
         ];
         updateCall({ tiles, ...(ready ? { mic: local.isMicrophoneEnabled, camera: local.isCameraEnabled } : {}) });
       };

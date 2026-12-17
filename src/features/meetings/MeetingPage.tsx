@@ -22,6 +22,7 @@ import { Popup, toast } from '../../ui/Overlays';
 import { Screen } from '../../ui/Screen';
 import { SwipeTabs } from '../../ui/SwipeTabs';
 import { PersonAvatar } from '../team/parts';
+import { useMeetingCall } from './meetingCall';
 
 const MEDIA = 'meeting-media';
 
@@ -35,6 +36,7 @@ export function MeetingPage({ id }: { id: string }) {
   const { t, i18n } = useTranslation();
   const { c } = useTheme();
   const profile = useSession((s) => s.profile);
+  const returnToRoom = useMeetingCall((s) => !!s.call && s.call.meeting.id === id && (!!s.call.room || s.call.phase === 'dropped' || s.call.phase === 'failed'));
   const only = { column: 'meeting_id', values: id ? [id] : [] };
   const meetings = useRows('meetings', { filter: { column: 'id', values: [id] }, enabled: !!id, refetchInterval: 5000 });
   const meeting = meetings.data?.[0];
@@ -124,7 +126,8 @@ export function MeetingPage({ id }: { id: string }) {
           {m.status === 'cancelled' ? <Tag tone="gray" text={t('Cancelled')} /> : null}
           {m.status === 'live' ? <Tag icon="circle" tone="red" text={t('Live now')} /> : null}
         </HRow>
-        {join.wait ? <Txt>{join.wait}</Txt> : join.allowed ? <Button icon={join.silent ? 'eye-off' : 'play'} title={t(join.silent ? 'Join silently' : 'Join')} onPress={() => router.push(`/meetings/${id}/room` as Href)} /> : null}
+        {returnToRoom && !ended ? <Button icon="video" title={t('Return to the meeting')} onPress={() => router.navigate(`/meetings/${id}/room` as Href)} />
+          : join.wait ? <Txt>{join.wait}</Txt> : join.allowed ? <Button icon={join.silent ? 'eye-off' : 'play'} title={t(join.silent ? 'Join silently' : 'Join')} onPress={() => router.push(`/meetings/${id}/room` as Href)} /> : null}
       </View> : undefined}>
       {meeting ? <SwipeTabs items={[
         { key: 'recording', label: t('The recording'), render: () => recordingTab },

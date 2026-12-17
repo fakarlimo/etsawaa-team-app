@@ -15,6 +15,8 @@ import { clearToast, ToastHost } from '../ui/Overlays';
 import { cancelConfirmation, ConfirmHost } from '../ui/confirm';
 import { hugDone, isAdminRole, useSession } from '../state/session';
 import { UpdateCheck } from '../features/update/UpdateCheck';
+import { MeetingCallHost } from '../features/meetings/MeetingCallHost';
+import { clearMeetingCall } from '../features/meetings/meetingCall';
 
 registerGlobals();
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -25,6 +27,7 @@ let queryClient = new QueryClient({
 
 useSession.subscribe((next, prev) => {
   if (next.profile?.id === prev.profile?.id && next.mailEmail === prev.mailEmail && next.mailIn === prev.mailIn) return;
+  clearMeetingCall();
   clearToast();
   cancelConfirmation();
   void queryClient.cancelQueries();
@@ -114,6 +117,7 @@ function Shell() {
       {allowed && <Gates />}
       {allowed && <SwitchBackBar />}
       {allowed && <StoryHost />}
+      {allowed && <MeetingCallHost />}
       <UpdateCheck />
       <ConfirmHost />
       <ToastHost />

@@ -14,6 +14,11 @@ const TABS = [
   { route: 'account', icon: 'circle-user-round', label: 'nav.account' },
 ] as const;
 
+const BAR_HEIGHT = 70;
+const BAR_BOTTOM_MIN = 14;
+const CENTER_RISE = 14;
+export const bottomBarTopInset = (bottom: number) => Math.max(BAR_BOTTOM_MIN, bottom) + BAR_HEIGHT + CENTER_RISE;
+
 /** Floating bottom bar: Home, Chats, Merchants (raised centre), Mail, My account. */
 export function BottomBar({ state, emitter, navigateToTab, badges }: BottomTabBarProps & { badges?: Record<string, number> }) {
   const { c } = useTheme();
@@ -21,7 +26,7 @@ export function BottomBar({ state, emitter, navigateToTab, badges }: BottomTabBa
   const insets = useSafeAreaInsets();
   const current = state.routes[state.index]?.name;
   return (
-    <View style={{ position: 'absolute', left: 12, right: 12, bottom: Math.max(14, insets.bottom), height: 70, backgroundColor: c.card, borderRadius: 26, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', shadowColor: '#1B1416', shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 8 }, elevation: 8 }}>
+    <View style={{ position: 'absolute', left: 12, right: 12, bottom: Math.max(BAR_BOTTOM_MIN, insets.bottom), height: BAR_HEIGHT, backgroundColor: c.card, borderRadius: 26, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', shadowColor: '#1B1416', shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 8 }, elevation: 8 }}>
       {TABS.map((tab) => {
         const on = current === tab.route;
         const go = () => {

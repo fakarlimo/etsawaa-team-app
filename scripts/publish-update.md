@@ -11,7 +11,10 @@ route in `etsawaa-apps.caddy`, `handle_path /team-app/*`).
 
 1. Upload the signed APK:
    `scp -i ~/.ssh/etsawa_vps dist-apk/etsawaa-team-X.Y.Z.apk root@77.216.145.160:/opt/supabase/volumes/proxy/caddy/team-app/`
-2. Publish the IPA on apps.etsawaa.com as before (apps row 775f6678).
+2. Point the fixed Android link (used by the Hug website) at the new file:
+   `ssh ... 'cd /opt/supabase/volumes/proxy/caddy/team-app && ln -sfn etsawaa-team-X.Y.Z.apk etsawaa-team.apk'`
+   -> https://apps.etsawaa.com/team-app/etsawaa-team.apk always downloads the newest APK.
+   Publish the IPA on apps.etsawaa.com as before (apps row 775f6678).
 3. Only then update `latest.json` in the same folder (LF line endings):
 
 ```json

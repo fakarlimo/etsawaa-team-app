@@ -83,14 +83,24 @@ function tileOf(p: Participant, speaking: Set<string>, hand: boolean, self = fal
 
 const retryDelays = [300, 700, 1200];
 
-/** One attempt and up to three retries with the same token, as on the website. */
-async function connectWithRetries(room: Room, url: string, token: string, current: () => boolean) {
-  void room.prepareConnection(url, token).catch(() => undefined);
-  for (const delay of [0, ...retryDelays]) {
+/**
+ * One attempt and up to three retries with the same token, as on the website. Attempts alternate
+ * between Cloudflare (url, first) and the direct server (fallback_url); TURN servers, when given,
+ * relay media for lines that cannot reach the meeting server directly.
+ */
+async function connectWithRetries(room: Room, access: RoomAccess, current: () => boolean) {
+  const urls = [...new Set([access.url, access.fallback_url].filter((u): u is string => !!u))];
+  if (!urls.length) throw new Error('MEET_NOT_CONFIGURED');
+  const options = {
+    autoSubscribe: true, websocketTimeout: 15_000, peerConnectionTimeout: 15_000, maxRetries: 0,
+    ...(access.ice_servers?.length ? { rtcConfig: { iceServers: access.ice_servers } } : {}),
+  };
+  void room.prepareConnection(urls[0], access.token).catch(() => undefined);
+  for (const [attempt, delay] of [0, ...retryDelays].entries()) {
     if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
     if (!current()) return;
     try {
-      await room.connect(url, token, { autoSubscribe: true, websocketTimeout: 15_000, peerConnectionTimeout: 15_000, maxRetries: 0 });
+      await room.connect(urls[attempt % urls.length], access.token, options);
       return;
     } catch (error) {
       if (!current() || delay === retryDelays[retryDelays.length - 1]) throw error;
@@ -303,7 +313,7 @@ export const useMeetingCall = create<MeetingStore>((set, get) => {
         try {
           await startingAudio;
           if (!current()) return;
-          await connectWithRetries(live, access.url || '', access.token, current);
+          await connectWithRetries(live, access, current);
         } catch (e) {
           const { call } = get();
           if (call?.access !== access) return;

@@ -7,6 +7,10 @@ export type RoomAccess = {
   sample?: boolean;
   token: string;
   url?: string;
+  /** The direct server address, tried when the Cloudflare address (url) fails. */
+  fallback_url?: string;
+  /** TURN servers (Cloudflare) for networks that block direct media. */
+  ice_servers?: RTCIceServer[];
   room: string;
   /** An administrator watching without being seen: no camera, microphone or chat. */
   silent?: boolean;

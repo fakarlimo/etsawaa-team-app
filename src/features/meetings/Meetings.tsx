@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { meetingEligiblePeople } from '../../portal/features/meetings/api';
 import { Pressable, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { fromZonedTime } from 'date-fns-tz';
@@ -10,7 +12,6 @@ import { useSession } from '../../state/session';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Button, Card, Empty, Icon, Row as HRow, Tag, Txt } from '../../ui/primitives';
 import { CheckCircle, Chips, Fab, Field, Note, SearchField } from '../../ui/controls';
-import { SuspendedToggle, useStaffPicker } from '../staff/SuspendedToggle';
 import { DateField } from '../../ui/DateField';
 import { Picker } from '../../ui/Picker';
 import { Sheet } from '../../ui/Overlays';
@@ -38,7 +39,9 @@ function NewMeeting({ visible, onClose, businessId }: { visible: boolean; onClos
   const { t } = useTranslation();
   const profile = useSession((s) => s.profile);
   const mutation = useCommand();
-  const people = useTeamDirectory().data ?? [];
+  // The server decides who can be invited (admins without an employee record included).
+  const eligible = useQuery({ queryKey: ['meeting-eligible-people', profile?.id], queryFn: meetingEligiblePeople, enabled: visible && !!profile?.id, staleTime: 30000 });
+  const people = useMemo(() => eligible.data ?? [], [eligible.data]);
   const business = useRows('business_records', { enabled: visible }).data ?? [];
   const [kind, setKind] = useState<'staff' | 'merchant'>(businessId ? 'merchant' : 'staff');
   const [title, setTitle] = useState('');
@@ -49,9 +52,8 @@ function NewMeeting({ visible, onClose, businessId }: { visible: boolean; onClos
   const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
-  const picker = useStaffPicker(people.filter((p) => p.id !== profile?.id), picked);
-  const staff = useMemo(() => picker.people.filter((p) => !query || String(p.full_name).toLowerCase().includes(query.toLowerCase()))
-    .sort((a, b) => String(a.full_name).localeCompare(String(b.full_name))).slice(0, 30), [picker.people, query]);
+  const staff = useMemo(() => people.filter((p) => p.id !== profile?.id).filter((p) => !query || String(p.full_name).toLowerCase().includes(query.toLowerCase()))
+    .sort((a, b) => String(a.full_name).localeCompare(String(b.full_name))).slice(0, 30), [people, profile?.id, query]);
   const merchants = business.filter((b) => b.kind === 'merchant' && !b.archived).sort((a, b) => String(a.name).localeCompare(String(b.name)));
   const toggle = (id: string) => setPicked((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id]));
   const valid = !!title.trim() && (kind === 'merchant' ? !!shop : picked.length > 0);
@@ -81,7 +83,7 @@ function NewMeeting({ visible, onClose, businessId }: { visible: boolean; onClos
       {kind === 'staff' ? <>
         <Txt v="bodyBold">{t('Who joins')}</Txt>
         <SearchField value={query} onChange={setQuery} placeholder={t('Search employees')} />
-        <SuspendedToggle count={picker.count} show={picker.show} onToggle={picker.onToggle} />
+        {eligible.isPending ? <Txt v="small">{t('Loading…')}</Txt> : eligible.error ? <Txt v="small" color="#E00505">{errorText(eligible.error)}</Txt> : null}
         {picked.length ? <HRow gap={6} style={{ flexWrap: 'wrap' }}>{picked.map((id) => { const p = people.find((x) => x.id === id); return p ? <Button key={id} small kind="soft" icon="x" title={p.full_name} onPress={() => toggle(id)} /> : null; })}</HRow> : null}
         {staff.map((p) => (
           <Pressable key={p.id} onPress={() => toggle(p.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>

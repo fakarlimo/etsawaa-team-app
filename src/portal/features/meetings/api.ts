@@ -30,9 +30,8 @@ async function invoke<T>(name: string, body: Row): Promise<T> {
 }
 
 /** A join token for the signed-in person; sample mode returns the fake room. */
-export function meetingRoomToken(meetingId: string, partNo?: number): Promise<RoomAccess> {
-  
-  return invoke<RoomAccess>("meet-token", { meeting_id: meetingId, part_no: partNo });
+export function meetingRoomToken(meetingId: string, partNo?: number, resume = false): Promise<RoomAccess> {
+  return invoke<RoomAccess>("meet-token", { meeting_id: meetingId, part_no: partNo, resume });
 }
 
 /** The public guest page: a merchant code becomes a waiting-room token. */
@@ -52,4 +51,19 @@ export async function sendMeetingChat(meetingId: string, partNo: number, body: s
   
   const { error } = await supabase.from("meeting_chat").insert({ meeting_id: meetingId, part_no: partNo, body, profile_id: profileId });
   if (error) throw error;
+}
+
+/** People the signed-in person may invite (admins without an employee record included). */
+export function meetingEligiblePeople() {
+  return rpc<Row[]>("meeting_eligible_people", {});
+}
+
+const staffIdentity = /^([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?::[0-9a-f]{16})?$/i;
+
+/** The account behind a room identity: "<user-id>:<device>" or a legacy bare id. Guests, observers and the recorder have none. */
+export function meetingProfileId(identity: string, metadata?: string) {
+  const fromIdentity = staffIdentity.exec(identity)?.[1].toLowerCase();
+  if (fromIdentity) return fromIdentity;
+  if (identity.startsWith("guest:") || identity.startsWith("EG_")) return null;
+  try { const id = metadata ? JSON.parse(metadata)?.user_id : null; return typeof id === "string" ? id : null; } catch { return null; }
 }

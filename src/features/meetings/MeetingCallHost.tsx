@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { AppState, Pressable, View } from 'react-native';
 import { router, usePathname, useSegments, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useCommand, useRows } from '../../portal/lib/api';
-import { clockText } from '../../portal/lib/meetings';
+import { clockText, isMeetingHost } from '../../portal/lib/meetings';
+import { useSession } from '../../state/session';
 import { useTheme } from '../../theme/ThemeProvider';
 import { bottomBarTopInset } from '../../ui/BottomBar';
 import { Popup } from '../../ui/Overlays';
@@ -24,6 +25,16 @@ export function MeetingCallHost() {
     if (watchStatus && meeting) useMeetingCall.getState().updateMeeting(meeting);
   }, [meeting, watchStatus]);
 
+  // A dropped call rejoins with a fresh token as soon as the app is in front.
+  const recover = useMeetingCall((s) => !!s.call?.recover && s.call.phase === 'dropped');
+  useEffect(() => {
+    if (!recover) return;
+    const tryNow = () => { if (AppState.currentState === 'active') void useMeetingCall.getState().recover(); };
+    tryNow();
+    const sub = AppState.addEventListener('change', tryNow);
+    return () => sub.remove();
+  }, [recover]);
+
   return id ? <MeetingBar key={id} /> : null;
 }
 
@@ -36,6 +47,7 @@ function MeetingBar() {
   const command = useCommand();
   const [confirmLeave, setConfirmLeave] = useState(false);
   const meeting = useMeetingCall((s) => s.call?.meeting);
+  const me = useSession((s) => s.profile?.id);
   const access = useMeetingCall((s) => s.call?.access);
   const phase = useMeetingCall((s) => s.call?.phase);
   const connectedAt = useMeetingCall((s) => s.call?.connectedAt);
@@ -83,13 +95,13 @@ function MeetingBar() {
             ) : null}
           </Row>
         )}
-        <Button kind="ghost" small title={t('Leave')} style={{ minHeight: 44, paddingHorizontal: 9 }} disabled={ending} onPress={() => access.host ? setConfirmLeave(true) : leave()} />
+        <Button kind="ghost" small title={t('Leave')} style={{ minHeight: 44, paddingHorizontal: 9 }} disabled={ending} onPress={() => isMeetingHost(meeting, me) ? setConfirmLeave(true) : leave()} />
       </Row>
       <Popup visible={confirmLeave} onClose={() => setConfirmLeave(false)}>
-        <Txt v="h2">{t('Leave the meeting')}</Txt>
+        <Txt v="h2">{t('End the meeting')}</Txt>
         <Txt color={c.inkMuted}>{t('Leave now or end the meeting for everyone?')}</Txt>
-        <Button title={t('End for everyone')} onPress={() => void end()} />
-        <Button kind="soft" title={t('Leave')} onPress={leave} />
+        <Button title={t('End the meeting for everyone')} disabled={ending} onPress={() => void end()} />
+        <Button kind="soft" title={t('Leave the meeting')} onPress={leave} />
         <Button kind="ghost" title={t('Cancel')} onPress={() => setConfirmLeave(false)} />
       </Popup>
     </View>

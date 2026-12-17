@@ -5,18 +5,22 @@ import { create } from 'zustand';
 import i18n from '../../portal/lib/i18n';
 import { errorText } from '../../portal/lib/api';
 import type { Row } from '../../portal/lib/domain';
-import { sendMeetingChat, type RoomAccess } from '../../portal/features/meetings/api';
+import { meetingProfileId, meetingRoomToken, sendMeetingChat, type RoomAccess } from '../../portal/features/meetings/api';
 import { useSession } from '../../state/session';
 import { confirmAction } from '../../ui/confirm';
 import { toast } from '../../ui/Overlays';
 
 export type Tile = {
-  identity: string; name: string; avatar: string | null; speaking: boolean; muted: boolean;
+  /** The full device identity ("<user-id>:<device>"); mute targets it. */
+  identity: string;
+  /** The account behind it, for names, photos and removal. Null for guests. */
+  profileId: string | null;
+  name: string; avatar: string | null; speaking: boolean; muted: boolean;
   camera: boolean; screen: boolean; guest: boolean; self: boolean; hand: boolean;
   participant: Participant; video?: TrackPublication; screenPub?: TrackPublication;
 };
 
-type Message = { name: string; body: string; at: string };
+type Message = { name: string; profileId?: string | null; body: string; at: string };
 type Phase = 'connecting' | 'in' | 'reconnecting' | 'dropped' | 'ended' | 'removed' | 'failed';
 type TerminalPhase = Extract<Phase, 'dropped' | 'ended' | 'removed' | 'failed'>;
 
@@ -39,6 +43,8 @@ export type MeetingCall = {
   speakerMode: boolean;
   blur: boolean;
   ending: boolean;
+  /** The connection dropped on its own: rejoin with a fresh token once the app is in front again. */
+  recover: boolean;
 };
 
 type Join = (meeting: Row, access: RoomAccess, startMic: boolean, startCamera: boolean) => void;
@@ -59,6 +65,7 @@ type MeetingStore = {
   toggleSpeakerMode: () => void;
   leave: (access: RoomAccess) => boolean;
   end: (access: RoomAccess, submit: () => Promise<unknown>) => Promise<boolean>;
+  recover: () => Promise<void>;
 };
 
 function tileOf(p: Participant, speaking: Set<string>, hand: boolean, self = false): Tile {
@@ -68,10 +75,28 @@ function tileOf(p: Participant, speaking: Set<string>, hand: boolean, self = fal
   let avatar: string | null = null;
   try { avatar = p.metadata ? JSON.parse(p.metadata)?.avatar ?? null : null; } catch { avatar = null; }
   return {
-    identity: p.identity, name: p.name || p.identity, avatar, speaking: speaking.has(p.identity), muted: !mic || mic.isMuted,
+    identity: p.identity, profileId: meetingProfileId(p.identity, p.metadata), name: p.name || '', avatar, speaking: speaking.has(p.identity), muted: !mic || mic.isMuted,
     camera: !!cam?.track && !cam.isMuted, screen: !!scr?.track && !scr.isMuted, guest: p.identity.startsWith('guest:'),
     self, hand, participant: p, video: cam, screenPub: scr,
   };
+}
+
+const retryDelays = [300, 700, 1200];
+
+/** One attempt and up to three retries with the same token, as on the website. */
+async function connectWithRetries(room: Room, url: string, token: string, current: () => boolean) {
+  void room.prepareConnection(url, token).catch(() => undefined);
+  for (const delay of [0, ...retryDelays]) {
+    if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+    if (!current()) return;
+    try {
+      await room.connect(url, token, { autoSubscribe: true, websocketTimeout: 15_000, peerConnectionTimeout: 15_000, maxRetries: 0 });
+      return;
+    } catch (error) {
+      if (!current() || delay === retryDelays[retryDelays.length - 1]) throw error;
+      await room.disconnect().catch(() => undefined);
+    }
+  }
 }
 
 let joinRequest: symbol | null = null;
@@ -177,7 +202,7 @@ export const useMeetingCall = create<MeetingStore>((set, get) => {
         const tiles = [
           ...(access.silent ? [] : [tileOf(local, speaking, call.hand, true)]),
           // "EG_" is the hidden recorder (LiveKit egress): never a tile, a count or a host target.
-          ...Array.from(live.remoteParticipants.values()).filter((p) => !p.identity.startsWith('EG_'))
+          ...Array.from(live.remoteParticipants.values()).filter((p) => !p.identity.startsWith('EG_') && !p.identity.startsWith('observer:'))
             .map((p) => tileOf(p, speaking, hands.has(p.identity))),
         ];
         updateCall({ tiles, ...(ready ? { mic: local.isMicrophoneEnabled, camera: local.isCameraEnabled } : {}) });
@@ -214,7 +239,9 @@ export const useMeetingCall = create<MeetingStore>((set, get) => {
           if (call?.room !== live) return;
           const phase = reason === DisconnectReason.PARTICIPANT_REMOVED ? 'removed'
             : reason === DisconnectReason.ROOM_DELETED ? 'ended' : 'dropped';
-          closeCall(call, phase, false);
+          // Only a drop after a real join is recovered; a refused or failed join waits for the person.
+          const recover = phase === 'dropped' && ready && reason !== DisconnectReason.CLIENT_INITIATED;
+          closeCall({ ...call, recover }, phase, false);
         })
         .on(RoomEvent.ParticipantConnected, refresh)
         .on(RoomEvent.ParticipantDisconnected, (who) => { hands.delete(who.identity); refresh(); })
@@ -241,7 +268,7 @@ export const useMeetingCall = create<MeetingStore>((set, get) => {
           try {
             const msg = JSON.parse(bytesToUtf8(payload));
             if (msg?.type === 'chat' && typeof msg.body === 'string') {
-              const message = { name: participant?.name || '', body: msg.body, at: new Date().toISOString() };
+              const message = { name: participant?.name || '', profileId: participant ? meetingProfileId(participant.identity, participant.metadata) : null, body: msg.body, at: new Date().toISOString() };
               updateCall({ messages: [...call.messages, message], unread: call.unread + 1 });
             }
             if (msg?.type === 'hand' && participant?.identity) {
@@ -269,14 +296,14 @@ export const useMeetingCall = create<MeetingStore>((set, get) => {
       set({ call: {
         meeting, access, room: live, phase: 'connecting', connectedAt: null, failure: '', tiles: [],
         mic: !access.silent && startMic, camera: !access.silent && startCamera, front: true, sharing: false, hand: false, messages: [], unread: 0,
-        pinned: '', speakerMode: false, blur: false, ending: false,
+        pinned: '', speakerMode: false, blur: false, ending: false, recover: false,
       } });
 
       void (async () => {
         try {
           await startingAudio;
           if (!current()) return;
-          await live.connect(access.url || '', access.token);
+          await connectWithRetries(live, access.url || '', access.token, current);
         } catch (e) {
           const { call } = get();
           if (call?.access !== access) return;
@@ -340,7 +367,7 @@ export const useMeetingCall = create<MeetingStore>((set, get) => {
       if (!active || !body) return;
       const { call, room } = active;
       const { profile } = useSession.getState();
-      updateCall({ messages: [...call.messages, { name: profile?.full_name || '', body, at: new Date().toISOString() }] });
+      updateCall({ messages: [...call.messages, { name: profile?.full_name || '', profileId: profile?.id ?? null, body, at: new Date().toISOString() }] });
       try {
         await room.localParticipant.publishData(utf8ToBytes(JSON.stringify({ type: 'chat', body })), { reliable: true });
         const session = useSession.getState();
@@ -355,6 +382,23 @@ export const useMeetingCall = create<MeetingStore>((set, get) => {
       if (!call || call.access !== access || call.ending) return false;
       closeCall(call);
       return true;
+    },
+    recover: async () => {
+      const { call } = get();
+      if (!call?.recover || call.phase !== 'dropped' || joinRequest) return;
+      updateCall({ recover: false });
+      const { meeting, mic, camera } = call;
+      try {
+        await requestMeetingJoin(meeting.id, async (connect) => {
+          const access = await meetingRoomToken(meeting.id, undefined, true);
+          connect(meeting, access, mic, camera);
+        });
+      } catch (e) {
+        const latest = get().call;
+        if (!latest || latest.meeting.id !== meeting.id || latest.phase !== 'dropped') return;
+        if (e instanceof Error && e.message === 'MEETING_ENDED') closeCall(latest, 'ended');
+        else updateCall({ failure: errorText(e) });
+      }
     },
     end: async (access, submit) => {
       const { call } = get();

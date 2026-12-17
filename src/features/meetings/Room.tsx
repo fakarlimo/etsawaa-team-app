@@ -8,7 +8,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { VideoTrack } from '@livekit/react-native';
 import { useTranslation } from 'react-i18next';
 import { errorText, useCommand, useRows, useTeamDirectory } from '../../portal/lib/api';
-import { dateText, isAdminRole, type Row } from '../../portal/lib/domain';
+import { dateText, type Row } from '../../portal/lib/domain';
+import { isMeetingHost } from '../../portal/lib/meetings';
 import { meetingControl, meetingRoomToken } from '../../portal/features/meetings/api';
 import { useSession } from '../../state/session';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -47,9 +48,9 @@ export function MeetingRoomPage({ id }: { id: string }) {
     setJoining(true); setError('');
     try {
       await requestMeetingJoin(id, async (connect) => {
-        const access = await meetingRoomToken(id);
-        if (!access.silent && !(await askDevices())) throw new Error(t('Allow the microphone to join the meeting.'));
         const retry = previous?.meeting.id === id;
+        const access = await meetingRoomToken(id, undefined, retry);
+        if (!access.silent && !(await askDevices())) throw new Error(t('Allow the microphone to join the meeting.'));
         connect(currentMeeting, access, retry ? previous.mic : mic, retry ? previous.camera : camera);
       });
     } catch (e) { setError(errorText(e)); } finally { setJoining(false); }
@@ -68,7 +69,7 @@ export function MeetingRoomPage({ id }: { id: string }) {
       <Button kind="soft" title={t('Open')} onPress={() => router.replace(`/meetings/${id}` as Href)} />
     </Screen>
   );
-  if (latest?.ended_at && (meeting.created_by === profile?.id || isAdminRole(profile?.role))) return (
+  if (latest?.ended_at && isMeetingHost(meeting, profile?.id)) return (
     <Screen title={meeting.title}>
       <Empty icon="wifi-off" title={t('The connection stopped')} />
       <Button title={t('The connection dropped: resume')} disabled={command.isPending || joining} onPress={() => command.mutate({ action: 'restart_meeting', payload: { id } }, { onSuccess: () => void enter() })} />
@@ -102,30 +103,34 @@ function RoundButton({ icon, onPress, off, on, danger, label, disabled }: { icon
   );
 }
 
-function TileView({ tile, height, pinned, onPin, host, meetingId, front }: { tile: Tile; height: number; pinned: boolean; onPin: () => void; host: boolean; meetingId: string; front: boolean }) {
+function TileView({ tile, height, pinned, onPin, host, meetingId, creatorId, front }: { tile: Tile; height: number; pinned: boolean; onPin: () => void; host: boolean; meetingId: string; creatorId?: string; front: boolean }) {
   const { t } = useTranslation();
   const [menu, setMenu] = useState(false);
   const me = useSession((s) => s.profile);
   const people = useTeamDirectory().data;
-  // The room token carries no photo, so staff photos come from the team directory (identity = profile id).
-  const avatar = tile.avatar || (tile.self ? me?.avatar_path : null) || people?.find((x) => x.id === tile.identity)?.avatar_path || null;
+  // Identities are per device ("<user-id>:<device>"), so names and photos come from the account behind them.
+  const person = tile.profileId ? people?.find((x) => x.id === tile.profileId) : undefined;
+  const avatar = tile.avatar || (tile.self ? me?.avatar_path : null) || person?.avatar_path || null;
+  const name = tile.name || person?.full_name || t('Guest');
+  // Removing takes the whole account out, so never the meeting's creator or my own other device.
+  const canRemove = !tile.self && tile.profileId !== me?.id && tile.profileId !== creatorId;
   const pub = tile.screen ? tile.screenPub : tile.video;
   const show = !!pub?.track && (tile.screen || tile.camera);
   return (
     <Pressable onPress={onPin} onLongPress={() => host && !tile.self && setMenu(true)} style={{ height, borderRadius: 18, overflow: 'hidden', backgroundColor: '#2A2224', borderWidth: tile.speaking ? 2.5 : pinned ? 2 : 0, borderColor: tile.speaking ? '#22C55E' : '#fff' }}>
       {show ? <VideoTrack trackRef={{ participant: tile.participant, publication: pub!, source: pub!.source }} style={{ flex: 1 }} objectFit={tile.screen ? 'contain' : 'cover'} mirror={tile.self && front && !tile.screen} />
-        : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><PersonAvatar person={{ full_name: tile.name, avatar_path: avatar }} size={Math.min(84, height / 2.4)} /></View>}
+        : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><PersonAvatar person={{ full_name: name, avatar_path: avatar }} size={Math.min(84, height / 2.4)} /></View>}
       <View style={{ position: 'absolute', bottom: 8, start: 8, end: 8, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <View style={{ backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, flexShrink: 1 }}>
-          <Txt v="xs" color="#fff" lines={1}>{tile.name}{tile.self ? ` (${t('You')})` : ''}{tile.guest ? ` · ${t('Guest')}` : ''}</Txt>
+          <Txt v="xs" color="#fff" lines={1}>{name}{tile.self ? ` (${t('You')})` : ''}{tile.guest ? ` · ${t('Guest')}` : ''}</Txt>
         </View>
         {tile.hand ? <View style={{ backgroundColor: '#F59E0B', borderRadius: 10, padding: 4 }}><Icon name="hand" size={13} color="#fff" /></View> : null}
         {tile.muted ? <View style={{ backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 10, padding: 4 }}><Icon name="mic-off" size={13} color="#fff" /></View> : null}
         {tile.screen ? <View style={{ backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 10, padding: 4 }}><Icon name="monitor-up" size={13} color="#fff" /></View> : null}
       </View>
-      <Sheet visible={menu} onClose={() => setMenu(false)} title={tile.name}>
+      <Sheet visible={menu} onClose={() => setMenu(false)} title={name}>
         <Button kind="soft" icon="mic-off" title={t('Mute')} onPress={() => { setMenu(false); void meetingControl(meetingId, 'mute', tile.identity).then(() => toast(t('Muted'))).catch((e) => toast(errorText(e))); }} />
-        <Button kind="ghost" icon="user-x" title={t('Remove from the meeting')} onPress={() => { setMenu(false); void meetingControl(meetingId, 'remove', tile.identity).then(() => toast(t('Removed'))).catch((e) => toast(errorText(e))); }} />
+        {canRemove ? <Button kind="ghost" icon="user-x" title={t('Remove from the meeting')} onPress={() => { setMenu(false); void meetingControl(meetingId, 'remove', tile.identity).then(() => toast(t('Removed'))).catch((e) => toast(errorText(e))); }} /> : null}
       </Sheet>
     </Pressable>
   );
@@ -146,9 +151,14 @@ function LiveRoomView({ call, onRejoin, joining, joinError }: { call: MeetingCal
   const [chatOpen, setChatOpen] = useState(false);
   const [chatText, setChatText] = useState('');
   const [askStop, setAskStop] = useState(false);
+  const [askEnd, setAskEnd] = useState(false);
+  const me = useSession((s) => s.profile?.id);
+  const people = useTeamDirectory().data;
   const pickerRef = useRef(null);
   const { meeting, access, phase, failure, tiles, mic, camera, front, sharing, hand, messages, unread, pinned, speakerMode, blur, ending } = call;
   const { host } = access;
+  // Everyone can leave; only the meeting's creator can end it for everyone.
+  const creator = isMeetingHost(meeting, me);
   const ready = phase === 'in';
   const chatVisible = chatOpen && pathname === `/meetings/${meeting.id}/room`;
   const actions = useMeetingCall.getState();
@@ -173,7 +183,7 @@ function LiveRoomView({ call, onRejoin, joining, joinError }: { call: MeetingCal
       <Empty icon="wifi-off" title={t(phase === 'dropped' ? 'The connection stopped' : 'Could not join the meeting')} text={joinError || failure || t('Check your internet connection, then come back to the meeting.')} />
       <Button icon="video" title={t('Return to the meeting')} disabled={ending || joining || command.isPending} onPress={onRejoin} />
       <Button kind="soft" title={t('Back to the meetings')} disabled={ending} onPress={onLeave} />
-      {host && phase === 'dropped' ? <Button kind="ghost" title={t('End the meeting')} onPress={() => setAskStop(true)} /> : null}
+      {creator && phase === 'dropped' ? <Button kind="ghost" title={t('End the meeting')} onPress={() => setAskStop(true)} /> : null}
       {askStop && phase === 'dropped' ? <>
         <Txt v="body">{t('The meeting stopped without being ended. Did it end, or did the connection drop?')}</Txt>
         <Button title={t('It ended: finalize the recording')} disabled={ending || command.isPending} onPress={() => void onEnd()} />
@@ -222,22 +232,32 @@ function LiveRoomView({ call, onRejoin, joining, joinError }: { call: MeetingCal
         </HRow>
       ) : null}
       <FlatList key={cols} data={shown} numColumns={cols} keyExtractor={(x) => x.identity + (x.screen ? ':s' : '')} contentContainerStyle={{ paddingHorizontal: 10, gap: 8 }} columnWrapperStyle={cols > 1 ? { gap: 8 } : undefined}
-        renderItem={({ item }) => <View style={{ flex: 1 }}><TileView tile={item} height={shown.length === 1 ? areaH : tileH} pinned={pinned === item.identity} onPin={() => actions.pin(item.identity)} host={host} meetingId={meeting.id} front={front} /></View>} />
+        renderItem={({ item }) => <View style={{ flex: 1 }}><TileView tile={item} height={shown.length === 1 ? areaH : tileH} pinned={pinned === item.identity} onPin={() => actions.pin(item.identity)} host={host} meetingId={meeting.id} creatorId={meeting.created_by} front={front} /></View>} />
       {Platform.OS === 'ios' && !access.silent ? <View style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }} pointerEvents="none"><ScreenCapturePickerView ref={pickerRef} /></View> : null}
-      {!access.silent && tiles.find((x) => x.self)?.speaking ? <Txt v="xs" color="rgba(255,255,255,0.8)" style={{ textAlign: 'center' }}>{t('You are speaking')}</Txt> : null}
+      {/* The hint floats above the controls so the buttons never move. */}
+      {!access.silent && tiles.find((x) => x.self)?.speaking ? <View pointerEvents="none" style={{ position: 'absolute', start: 0, end: 0, bottom: insets.bottom + 96 + 4, alignItems: 'center' }}>
+        <View style={{ backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 }}><Txt v="xs" color="#fff">{t('You are speaking')}</Txt></View>
+      </View> : null}
       {access.silent ? <HRow style={{ justifyContent: 'center', height: 96 }}>
-        <RoundButton icon="phone-off" danger label={t('Leave the meeting')} onPress={onLeave} />
+        <RoundButton icon="log-out" danger label={t('Leave the meeting')} onPress={onLeave} />
       </HRow> : <HRow style={{ justifyContent: 'space-evenly', height: 96, paddingHorizontal: 8 }}>
         <RoundButton icon={mic ? 'mic' : 'mic-off'} off={!mic} disabled={!ready} label={t(mic ? 'Mute' : 'Unmute')} onPress={() => void actions.toggleMic()} />
         <RoundButton icon={camera ? 'video' : 'video-off'} off={!camera} disabled={!ready} label={t(camera ? 'Camera off' : 'Camera on')} onPress={() => void actions.toggleCamera()} />
         {camera ? <RoundButton icon="switch-camera" disabled={!ready} label={t('Switch camera')} onPress={actions.flip} /> : null}
         <RoundButton icon={sharing ? 'screen-share-off' : 'monitor-up'} on={sharing} disabled={!ready} label={t(sharing ? 'Stop sharing' : 'Share the screen')} onPress={() => void toggleScreen()} />
         <RoundButton icon="hand" on={hand} disabled={!ready} label={t(hand ? 'Hand raised' : 'Raise hand')} onPress={actions.toggleHand} />
-        <RoundButton icon="phone-off" danger disabled={ending} label={t(host ? 'End the meeting for everyone' : 'Leave the meeting')} onPress={host ? () => void onEnd() : onLeave} />
+        {/* One button keeps the row on narrow phones: the creator's asks "end for everyone" or "leave". */}
+        {creator ? <RoundButton icon="phone-off" danger disabled={ending} label={t('End the meeting')} onPress={() => setAskEnd(true)} />
+          : <RoundButton icon="log-out" danger disabled={ending} label={t('Leave the meeting')} onPress={onLeave} />}
       </HRow>}
+      <Sheet visible={askEnd} onClose={() => setAskEnd(false)} title={t('End the meeting')}>
+        <Button title={t('End the meeting for everyone')} disabled={ending} onPress={() => { setAskEnd(false); void onEnd(); }} />
+        <Button kind="soft" title={t('Leave the meeting')} disabled={ending} onPress={() => { setAskEnd(false); onLeave(); }} />
+        <Button kind="ghost" title={t('Cancel')} onPress={() => setAskEnd(false)} />
+      </Sheet>
       <Sheet visible={chatVisible} onClose={() => setChatOpen(false)} title={t('Chat')}>
         {!messages.length ? <Txt v="small">{t('No messages yet.')}</Txt> : messages.map((m, i) => (
-          <View key={`${m.at}-${i}`} style={{ gap: 2 }}><Txt v="small" style={{ fontFamily: font.bold }}>{m.name || t('Guest')}</Txt><Txt v="body" selectable>{m.body}</Txt></View>
+          <View key={`${m.at}-${i}`} style={{ gap: 2 }}><Txt v="small" style={{ fontFamily: font.bold }}>{m.name || people?.find((x) => x.id === m.profileId)?.full_name || t('Guest')}</Txt><Txt v="body" selectable>{m.body}</Txt></View>
         ))}
         {access.silent ? null : <HRow gap={8}>
           <TextInput value={chatText} onChangeText={setChatText} maxLength={1000} placeholder={t('Write a message')} style={{ flex: 1, minHeight: 44, borderRadius: 22, paddingHorizontal: 14, backgroundColor: c.cardAlt, color: c.ink, fontFamily: font.medium, ...dirStyle(chatText) }} placeholderTextColor={c.inkFaint} />

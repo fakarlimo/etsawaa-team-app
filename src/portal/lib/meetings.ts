@@ -5,11 +5,13 @@ export const JOIN_EARLY_MINUTES = 15;
 /** How long after the planned end the room stays joinable. */
 export const JOIN_GRACE_MINUTES = 15;
 
-export type MeetingState = "coming" | "live" | "past" | "cancelled";
+export type MeetingState = "coming" | "live" | "on_hold" | "past" | "cancelled";
 
 export function meetingState(m: Row, now = Date.now()): MeetingState {
   if (m.status === "cancelled") return "cancelled";
   if (m.status === "live") return "live";
+  // Empty for 30 minutes: paused, and joining opens it again (it ends by itself after 12 hours).
+  if (m.status === "on_hold") return "on_hold";
   if (m.status === "ended") return "past";
   const start = Date.parse(m.starts_at);
   const end = start + Number(m.duration_minutes || 30) * 60000;
@@ -22,6 +24,7 @@ export function canJoinMeeting(m: Row, options: { host: boolean; admin: boolean;
   const now = options.now ?? Date.now();
   const start = Date.parse(m.starts_at);
   const end = start + Number(m.duration_minutes || 30) * 60000;
+  if (m.status === "on_hold") return true;
   if (!["scheduled", "live"].includes(m.status)) return false;
   if (now > end + JOIN_GRACE_MINUTES * 60000) return false;
   if (m.status === "live" || options.host || options.admin) return true;

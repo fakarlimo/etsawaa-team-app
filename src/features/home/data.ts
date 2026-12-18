@@ -85,7 +85,7 @@ export function useHome() {
   const myNotes = notifications.data?.pages[0]?.items ?? [];
   const upcoming = appointments.data ?? [];
   const nextMeeting = (meetings.data ?? [])
-    .filter((m) => (m.status === 'scheduled' || m.status === 'live') && Date.parse(m.starts_at) + m.duration_minutes * 60_000 > Date.now())
+    .filter((m) => m.status === 'on_hold' || ((m.status === 'scheduled' || m.status === 'live') && Date.parse(m.starts_at) + m.duration_minutes * 60_000 > Date.now()))
     .sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at)))[0];
   const todayList = (list.data ?? []).filter((i) => i.employee_id === me && i.starts_on <= day && i.ends_on >= day && !i.ended_at);
   const workedIds = new Set((activity.data ?? []).filter((a) => a.author_id === me).map((a) => a.business_id));

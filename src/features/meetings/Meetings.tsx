@@ -22,6 +22,7 @@ import { PersonAvatar } from '../team/parts';
 export function StateBadge({ state, startsAt }: { state: string; startsAt: string }) {
   const { t } = useTranslation();
   if (state === 'live') return <Tag icon="circle-dot" tone="red" text={t('Live now')} />;
+  if (state === 'on_hold') return <Tag icon="pause" tone="warn" text={t('On hold: join to open it again')} />;
   if (state === 'cancelled') return <Tag icon="circle-x" tone="gray" text={t('Cancelled')} />;
   if (state === 'past') return <Tag icon="circle-check" tone="gray" text={t('Past')} />;
   const left = untilParts(startsAt);
@@ -115,7 +116,7 @@ export function MeetingsList() {
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(timer); }, []);
   const admin = isAdminRole(profile?.role);
   const mine = visibleMeetings(meetingsQ.data ?? [], invites, profile?.id || '', admin).filter((m) => !kind || m.kind === kind).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
-  const coming = mine.filter((m) => ['coming', 'live'].includes(meetingState(m, now)));
+  const coming = mine.filter((m) => ['coming', 'live', 'on_hold'].includes(meetingState(m, now)));
   const past = mine.filter((m) => ['past', 'cancelled'].includes(meetingState(m, now))).sort((a, b) => b.starts_at.localeCompare(a.starts_at));
   const by = useMemo(() => {
     const peopleById = new Map(people.map((p) => [p.id, p]));

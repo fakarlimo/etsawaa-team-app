@@ -75,7 +75,7 @@ export function MeetingPage({ id }: { id: string }) {
       )}
       {parts.length > 1 ? <Card>
         <Txt v="h3">{t('Parts')}</Txt>
-        {parts.map((p) => <HRow key={p.part_no} style={{ justifyContent: 'space-between' }}><Txt v="bodyBold">{t('Part')} {p.part_no}</Txt><Txt v="small" color={c.inkMuted}>{p.started_at ? timeText(p.started_at, i18n.language) : '—'} – {p.ended_at ? timeText(p.ended_at, i18n.language) : '—'}{p.end_reason ? ` · ${t(p.end_reason === 'dropped' ? 'Dropped' : 'Ended')}` : ''}</Txt></HRow>)}
+        {parts.map((p) => <HRow key={p.part_no} style={{ justifyContent: 'space-between' }}><Txt v="bodyBold">{t('Part')} {p.part_no}</Txt><Txt v="small" color={c.inkMuted}>{p.started_at ? timeText(p.started_at, i18n.language) : '—'} – {p.ended_at ? timeText(p.ended_at, i18n.language) : '—'}{p.end_reason ? ` · ${t(p.end_reason === 'dropped' ? 'Dropped' : p.end_reason === 'idle' ? 'Paused: nobody was in the meeting' : 'Ended')}` : ''}</Txt></HRow>)}
       </Card> : null}
     </View>
   );
@@ -125,6 +125,7 @@ export function MeetingPage({ id }: { id: string }) {
           <Tag tone={m.kind === 'merchant' ? 'warn' : 'blue'} text={t(m.kind === 'merchant' ? 'With a merchant' : 'With employees')} />
           {m.status === 'cancelled' ? <Tag tone="gray" text={t('Cancelled')} /> : null}
           {m.status === 'live' ? <Tag icon="circle" tone="red" text={t('Live now')} /> : null}
+          {m.status === 'on_hold' ? <Tag icon="pause" tone="warn" text={t('On hold: join to open it again')} /> : null}
         </HRow>
         {returnToRoom && !ended ? <Button icon="video" title={t('Return to the meeting')} onPress={() => router.navigate(`/meetings/${id}/room` as Href)} />
           : join.wait ? <Txt>{join.wait}</Txt> : join.allowed ? <Button icon={join.silent ? 'eye-off' : 'play'} title={t(join.silent ? 'Join silently' : 'Join')} onPress={() => router.push(`/meetings/${id}/room` as Href)} /> : null}

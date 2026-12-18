@@ -34,6 +34,7 @@ const messages: Record<string, string> = {
   MEET_NOT_CONFIGURED: "The meeting server is not configured yet. Contact your administrator.",
   GUEST_FAILED: "The meeting could not be opened. Try the link again.",
   MEETING_ENDED: "The meeting has ended.",
+  ON_HOLD: "The meeting is on hold because nobody was in it. Join again to open it.",
   MEETING_PART_CLOSED: "This part of the meeting has closed.",
   MICROPHONE_NOT_PUBLISHED: "This participant has no active microphone.",
   ROOM_CLOSE_FAILED: "Closing the room will be retried. Try again in a moment.",

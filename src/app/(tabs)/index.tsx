@@ -111,7 +111,7 @@ export default function Home() {
           <IconBox name="video" tone="blue" />
           <View style={{ flex: 1 }}>
             <Txt v="bodyBold" lines={1}>{h.nextMeeting.title}</Txt>
-            <Txt v="xs" color={c.inkMuted}>{h.nextMeeting.status === 'live' ? t('home.liveNow') : dateText(h.nextMeeting.starts_at, lang, true)} · {t('home.minutes', { n: h.nextMeeting.duration_minutes })}</Txt>
+            <Txt v="xs" color={c.inkMuted}>{h.nextMeeting.status === 'live' ? t('home.liveNow') : h.nextMeeting.status === 'on_hold' ? t('On hold: join to open it again') : dateText(h.nextMeeting.starts_at, lang, true)} · {t('home.minutes', { n: h.nextMeeting.duration_minutes })}</Txt>
           </View>
           {join.wait ? <Txt v="xs">{join.wait}</Txt> : join.allowed ? <Button small kind="blue" title={join.silent ? t('Join silently') : t('home.join')} onPress={() => go(`/meetings/${h.nextMeeting!.id}/room`)} /> : null}
         </Card>

@@ -3,7 +3,7 @@ import { DisconnectReason, Room, RoomEvent, Track, TrackEvent, VideoPresets, typ
 import { bytesToUtf8, utf8ToBytes } from '@noble/ciphers/utils.js';
 import { create } from 'zustand';
 import i18n from '../../portal/lib/i18n';
-import { errorText } from '../../portal/lib/api';
+import { errorText, readRows } from '../../portal/lib/api';
 import type { Row } from '../../portal/lib/domain';
 import { meetingProfileId, meetingRoomToken, sendMeetingChat, type RoomAccess } from '../../portal/features/meetings/api';
 import { useSession } from '../../state/session';
@@ -338,6 +338,8 @@ export const useMeetingCall = create<MeetingStore>((set, get) => {
       if (!call || call.meeting.id !== meeting.id || call.meeting === meeting) return;
       const ended = meeting.status === 'ended' || meeting.status === 'cancelled';
       if (ended && (call.room || call.phase === 'dropped')) closeCall({ ...call, meeting }, 'ended');
+      // A paused meeting (nobody in it) only reopens when someone taps Join, never by itself.
+      else if (meeting.status === 'on_hold' && call.phase === 'dropped') updateCall({ meeting, recover: false });
       else updateCall({ meeting });
     },
     toggleMic: () => changeMedia(Track.Source.Microphone, (local) => local.setMicrophoneEnabled(!local.isMicrophoneEnabled)),
@@ -399,6 +401,10 @@ export const useMeetingCall = create<MeetingStore>((set, get) => {
       updateCall({ recover: false });
       const { meeting, mic, camera } = call;
       try {
+        // Joining a paused meeting would open it again, so an automatic rejoin stops there.
+        const fresh = (await readRows('meetings', undefined, { column: 'id', values: [meeting.id] }))[0];
+        if (fresh?.status === 'on_hold') { const now = get().call; if (now?.meeting.id === meeting.id) updateCall({ meeting: fresh }); return; }
+        if (fresh && ['ended', 'cancelled'].includes(fresh.status)) throw new Error('MEETING_ENDED');
         await requestMeetingJoin(meeting.id, async (connect) => {
           const access = await meetingRoomToken(meeting.id, undefined, true);
           connect(meeting, access, mic, camera);

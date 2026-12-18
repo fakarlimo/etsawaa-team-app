@@ -2,7 +2,7 @@ import * as ScreenOrientation from 'expo-screen-orientation';
 import { useJoin } from './useJoin';
 import { dirStyle } from '../../ui/textDir';
 import { useEffect, useRef, useState } from 'react';
-import { FlatList, NativeModules, PermissionsAndroid, Platform, Pressable, TextInput, View, findNodeHandle, useWindowDimensions } from 'react-native';
+import { FlatList, NativeModules, ScrollView, PermissionsAndroid, Platform, Pressable, TextInput, View, findNodeHandle, useWindowDimensions } from 'react-native';
 import { ScreenCapturePickerView } from '@livekit/react-native-webrtc';
 import { router, usePathname, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -71,7 +71,7 @@ export function MeetingRoomPage({ id }: { id: string }) {
       <Button kind="soft" title={t('Open')} onPress={() => router.replace(`/meetings/${id}` as Href)} />
     </Screen>
   );
-  if (latest?.ended_at && isMeetingHost(meeting, profile?.id)) return (
+  if (latest?.ended_at && meeting.status !== 'on_hold' && isMeetingHost(meeting, profile?.id)) return (
     <Screen title={meeting.title}>
       <Empty icon="wifi-off" title={t('The connection stopped')} />
       <Button title={t('The connection dropped: resume')} disabled={command.isPending || joining} onPress={() => command.mutate({ action: 'restart_meeting', payload: { id } }, { onSuccess: () => void enter() })} />
@@ -89,6 +89,7 @@ export function MeetingRoomPage({ id }: { id: string }) {
           <RoundButton icon={camera ? 'video' : 'video-off'} off={!camera} onPress={() => setCamera(!camera)} label={t(camera ? 'Turn the camera off' : 'Turn the camera on')} />
         </HRow>
       </View>
+      {meeting.status === 'on_hold' ? <HRow gap={6}><Icon name="pause" size={14} color={c.inkMuted} /><Txt v="small">{t('On hold: join to open it again')}</Txt></HRow> : null}
       <HRow gap={6}><Icon name="circle" size={10} color={c.brand} /><Txt v="small">{t('This meeting is recorded')}</Txt></HRow>
       {error ? <Txt v="small" color={c.brand}>{error}</Txt> : null}
       {join.wait ? <Txt>{join.wait}</Txt> : join.allowed ? <Button icon="video" title={t(joining ? 'Connecting…' : 'Join the meeting')} disabled={joining} onPress={() => void enter()} /> : null}
@@ -199,7 +200,7 @@ function LiveRoomView({ call, onRejoin, joining, joinError }: { call: MeetingCal
 
   if (phase === 'dropped' || phase === 'failed') return (
     <Screen title={meeting.title}>
-      <Empty icon="wifi-off" title={t(phase === 'dropped' ? 'The connection stopped' : 'Could not join the meeting')} text={joinError || failure || t('Check your internet connection, then come back to the meeting.')} />
+      <Empty icon="wifi-off" title={t(phase === 'dropped' ? 'The connection stopped' : 'Could not join the meeting')} text={joinError || failure || (meeting.status === 'on_hold' ? t('The meeting is on hold because nobody was in it. Join again to open it.') : t('Check your internet connection, then come back to the meeting.'))} />
       <Button icon="video" title={t(joining ? 'Connecting…' : 'Retry')} disabled={ending || joining || command.isPending} onPress={onRejoin} />
       <Button kind="soft" title={t('Back to the meetings')} disabled={ending} onPress={onLeave} />
       {creator && phase === 'dropped' ? <Button kind="ghost" title={t('End the meeting')} onPress={() => setAskStop(true)} /> : null}
@@ -233,6 +234,17 @@ function LiveRoomView({ call, onRejoin, joining, joinError }: { call: MeetingCal
   const cols = land ? Math.max(1, Math.min(shown.length, 3)) : shown.length <= 2 ? 1 : 2;
   const rows = Math.ceil(shown.length / cols);
   const tileH = Math.max(land ? 100 : 150, (areaH - (rows - 1) * 8) / Math.min(rows, 3));
+  // As on the website: while someone shares a screen, the shared screens fill the stage
+  // and the people sit in a strip (under the screen upright, at the side when sideways).
+  const screens = tiles.filter((x) => x.screen);
+  const stage = !focused && !(pinned && tiles.some((x) => x.identity === pinned)) && !speakerMode && screens.length > 0;
+  const crowd = tiles.filter((x) => !x.screen);
+  const stripH = land ? 0 : crowd.length ? 104 : 0;
+  const stripW = land && crowd.length ? 150 : 0;
+  const stageH = areaH - (stripH ? stripH + 8 : 0);
+  const screenH = land ? stageH : (stageH - (screens.length - 1) * 8) / screens.length;
+  const tileOf = (item: Tile, h: number) => <TileView tile={item} height={h} pinned={pinned === item.identity} onTap={() => setBare(!bare)} onFull={() => toggleFull(item)} full={full} bare={bare} host={host} meetingId={meeting.id} creatorId={meeting.created_by} front={front} />;
+  const sidePad = Math.max(10, insets.left, insets.right);
   return (
     <View style={{ flex: 1, backgroundColor: edge ? '#000' : '#140F10', paddingTop: padTop, paddingBottom: padBottom }}>
       <StatusBar hidden={bare} style="light" />
@@ -260,8 +272,19 @@ function LiveRoomView({ call, onRejoin, joining, joinError }: { call: MeetingCal
           {guests.map((g) => <Button key={g.identity} small title={t('Admit')} onPress={() => void meetingControl(meeting.id, 'admit', g.identity).then(() => toast(t('Admitted'))).catch((e) => toast(errorText(e)))} />)}
         </HRow>
       ) : null}
-      <FlatList key={cols} style={{ flex: 1 }} data={shown} numColumns={cols} keyExtractor={tileKey} contentContainerStyle={{ paddingHorizontal: edge ? 0 : Math.max(10, insets.left, insets.right), paddingTop: bare && !edge ? 8 : 0, gap: 8 }} columnWrapperStyle={cols > 1 ? { gap: 8 } : undefined}
-        renderItem={({ item }) => <View style={{ flex: 1 }}><TileView tile={item} height={shown.length === 1 ? areaH : tileH} pinned={pinned === item.identity} onTap={() => setBare(!bare)} onFull={() => toggleFull(item)} full={full} bare={bare} host={host} meetingId={meeting.id} creatorId={meeting.created_by} front={front} /></View>} />
+      {stage ? (
+        <View style={{ flex: 1, flexDirection: land ? 'row' : 'column', gap: 8, paddingHorizontal: sidePad, paddingTop: bare ? 8 : 0 }}>
+          <View style={{ flex: 1, flexDirection: land ? 'row' : 'column', gap: 8 }}>
+            {screens.map((x) => <View key={tileKey(x)} style={{ flex: 1 }}>{tileOf(x, screenH)}</View>)}
+          </View>
+          {crowd.length ? (
+            <ScrollView horizontal={!land} accessibilityLabel={t('People in the meeting')} style={land ? { width: stripW, flexGrow: 0 } : { height: stripH, flexGrow: 0 }} contentContainerStyle={{ gap: 8 }} showsHorizontalScrollIndicator={false} showsVerticalScrollIndicator={false}>
+              {crowd.map((x) => <View key={tileKey(x)} style={land ? { width: stripW } : { width: 132 }}>{tileOf(x, land ? 96 : stripH)}</View>)}
+            </ScrollView>
+          ) : null}
+        </View>
+      ) : <FlatList key={cols} style={{ flex: 1 }} data={shown} numColumns={cols} keyExtractor={tileKey} contentContainerStyle={{ paddingHorizontal: edge ? 0 : sidePad, paddingTop: bare && !edge ? 8 : 0, gap: 8 }} columnWrapperStyle={cols > 1 ? { gap: 8 } : undefined}
+        renderItem={({ item }) => <View style={{ flex: 1 }}>{tileOf(item, shown.length === 1 ? areaH : tileH)}</View>} />}
       {Platform.OS === 'ios' && !access.silent ? <View style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }} pointerEvents="none"><ScreenCapturePickerView ref={pickerRef} /></View> : null}
       {/* The hint floats above the controls so the buttons never move. */}
       {!access.silent && !bare && tiles.find((x) => x.self)?.speaking ? <View pointerEvents="none" style={{ position: 'absolute', start: 0, end: 0, bottom: insets.bottom + barH + 4, alignItems: 'center' }}>

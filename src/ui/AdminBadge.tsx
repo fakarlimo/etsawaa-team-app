@@ -31,6 +31,11 @@ export function AdminShield({ size = 20 }: { size?: number }) {
   );
 }
 
+// IT staff hold administrator access for technical work; only managing administrators carry the badge.
+export function showsAdminBadge(person: { role?: string | null; job_title?: string | null }) {
+  return person.role === 'administrator' && person.job_title?.trim().toLowerCase() !== 'it';
+}
+
 /** The shield followed by the word "Administrator", where an employee shows level and stars. */
 export function AdminBadge({ color, small }: { color?: string; small?: boolean }) {
   const { t } = useTranslation();

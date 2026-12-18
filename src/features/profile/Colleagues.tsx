@@ -7,7 +7,7 @@ import { rpc } from '../../portal/lib/api';
 import type { Row } from '../../portal/lib/domain';
 import { useTheme } from '../../theme/ThemeProvider';
 import { font } from '../../theme/tokens';
-import { AdminShield } from '../../ui/AdminBadge';
+import { AdminShield, showsAdminBadge } from '../../ui/AdminBadge';
 import { SearchField } from '../../ui/controls';
 import { Sheet } from '../../ui/Overlays';
 import { Card, Row as HRow, Txt } from '../../ui/primitives';
@@ -40,7 +40,7 @@ export function ColleaguesStrip({ person, admin }: { person: Row; admin: boolean
             style={{ flexBasis: '48%', flexGrow: 1, alignItems: 'center', gap: 4, padding: 12, borderRadius: 18, backgroundColor: c.cardAlt }}>
             <PersonAvatar person={p} size={64} story={p.id} />
             <HRow gap={4} style={{ maxWidth: '100%' }}>
-              {p.role === 'administrator' ? <AdminShield size={14} /> : null}
+              {showsAdminBadge(p) ? <AdminShield size={14} /> : null}
               <Txt v="small" lines={1} style={{ fontFamily: font.bold, flexShrink: 1 }}>{p.full_name}</Txt>
             </HRow>
             {p.job_title ? <Txt v="xs" lines={1} color={c.inkMuted}>{t(p.job_title)}</Txt> : null}
@@ -60,7 +60,7 @@ export function ColleaguesStrip({ person, admin }: { person: Row; admin: boolean
           <Pressable key={p.id} onPress={() => router.push(`/people/${p.id}` as Href)} style={{ width: ITEM, alignItems: 'center', gap: 4 }}>
             <PersonAvatar person={p} size={48} story={p.id} />
             <HRow gap={3} style={{ maxWidth: ITEM }}>
-              {p.role === 'administrator' ? <AdminShield size={13} /> : null}
+              {showsAdminBadge(p) ? <AdminShield size={13} /> : null}
               <Txt v="xs" lines={1} style={{ fontFamily: font.bold, flexShrink: 1 }}>{String(p.full_name || '').split(/\s+/)[0]}</Txt>
             </HRow>
           </Pressable>
@@ -105,7 +105,7 @@ function AllColleagues({ visible, onClose, people }: { visible: boolean; onClose
               <HRow gap={10}>
                 <PersonAvatar person={p} size={40} story={p.id} />
                 <View style={{ flex: 1 }}>
-                  <HRow gap={5}><Txt v="body" lines={1} style={{ flexShrink: 1 }}>{p.full_name}</Txt>{p.role === 'administrator' ? <AdminShield size={15} /> : null}</HRow>
+                  <HRow gap={5}><Txt v="body" lines={1} style={{ flexShrink: 1 }}>{p.full_name}</Txt>{showsAdminBadge(p) ? <AdminShield size={15} /> : null}</HRow>
                   {p.job_title ? <Txt v="xs" color={c.inkMuted} lines={1}>{t(p.job_title)}</Txt> : null}
                 </View>
               </HRow>

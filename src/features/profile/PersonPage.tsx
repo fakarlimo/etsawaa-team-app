@@ -25,7 +25,7 @@ import { PersonChatSettings } from '../chats/StartChat';
 import { useChatStories } from '../chats/StoriesStrip';
 import { PostComposer } from '../posts/PostComposer';
 import { PostList } from '../posts/Pages';
-import { AdminBadge } from '../../ui/AdminBadge';
+import { AdminBadge, showsAdminBadge } from '../../ui/AdminBadge';
 import { ColleaguesStrip } from './Colleagues';
 import { IdentityDocuments, LevelStars, MyRatings, NotificationPreferences, PayoutMethods, ProfileDetails, SecurityPanel, StaffGrowthDetails, TrainingBadge, useHasPay } from './parts';
 import { NOTIFY_CHANNELS, NOTIFY_EVENTS } from './notify-events';
@@ -147,7 +147,7 @@ function PersonContent({ person, loading, refetch, tabbed, initialTab }: { perso
         <Txt v="h2" color="#fff">{person.full_name}</Txt>
         <HRow gap={6} style={{ flexWrap: 'wrap' }}>
           {person.job_title ? <Tag text={t(person.job_title)} tone="ok" /> : null}
-          {isAdministrator ? <AdminBadge color="#fff" /> : <><TrainingBadge employeeId={id} /><LevelStars growth={growth.data?.[id]} onHero /></>}
+          {isAdministrator ? (showsAdminBadge(person) ? <AdminBadge color="#fff" /> : null) : <><TrainingBadge employeeId={id} /><LevelStars growth={growth.data?.[id]} onHero /></>}
         </HRow>
         <HRow gap={12} style={{ flexWrap: 'wrap' }}>
           {person.joined_on ? <HRow gap={6}><Icon name="calendar-days" size={14} color="rgba(255,255,255,0.85)" /><Txt v="small" color="rgba(255,255,255,0.85)">{t('With us since {{date}}', { date: dateText(person.joined_on, i18n.language) })}</Txt></HRow> : null}

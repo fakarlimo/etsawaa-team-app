@@ -2571,6 +2571,8 @@ Object.assign(ar, {
   "An update is ready": "يوجد تحديث جاهز",
   "Restart the app to use the latest changes. It takes a few seconds.": "أعد تشغيل التطبيق لاستخدام آخر التغييرات. يستغرق ذلك بضع ثوانٍ.",
   "Restart to update": "إعادة التشغيل للتحديث",
+  "Full screen": "ملء الشاشة",
+  "Exit full screen": "الخروج من ملء الشاشة",
   "Could not connect to the meeting. Check your connection and retry.": "تعذر الاتصال بالاجتماع. تحقق من اتصالك وحاول مرة أخرى.",
   "Choose at least one person to invite.": "اختر شخصًا واحدًا على الأقل لدعوته.",
   "Choose a time that has not passed.": "اختر وقتًا لم يمر بعد.",

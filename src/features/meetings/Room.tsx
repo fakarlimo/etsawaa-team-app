@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { FlatList, NativeModules, PermissionsAndroid, Platform, Pressable, TextInput, View, findNodeHandle, useWindowDimensions } from 'react-native';
 import { ScreenCapturePickerView } from '@livekit/react-native-webrtc';
 import { router, usePathname, type Href } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { VideoTrack } from '@livekit/react-native';
 import { useTranslation } from 'react-i18next';
@@ -104,7 +105,9 @@ function RoundButton({ icon, onPress, off, on, danger, label, disabled }: { icon
   );
 }
 
-function TileView({ tile, height, pinned, onPin, host, meetingId, creatorId, front }: { tile: Tile; height: number; pinned: boolean; onPin: () => void; host: boolean; meetingId: string; creatorId?: string; front: boolean }) {
+const tileKey = (x: Tile) => x.identity + (x.screen ? ':s' : '');
+
+function TileView({ tile, height, pinned, onTap, onFull, full, bare, host, meetingId, creatorId, front }: { tile: Tile; height: number; pinned: boolean; onTap: () => void; onFull: () => void; full: boolean; bare: boolean; host: boolean; meetingId: string; creatorId?: string; front: boolean }) {
   const { t } = useTranslation();
   const [menu, setMenu] = useState(false);
   const me = useSession((s) => s.profile);
@@ -118,7 +121,7 @@ function TileView({ tile, height, pinned, onPin, host, meetingId, creatorId, fro
   const pub = tile.screen ? tile.screenPub : tile.video;
   const show = !!pub?.track && (tile.screen || tile.camera);
   return (
-    <Pressable onPress={onPin} onLongPress={() => host && !tile.self && setMenu(true)} style={{ height, borderRadius: 18, overflow: 'hidden', backgroundColor: '#2A2224', borderWidth: tile.speaking ? 2.5 : pinned ? 2 : 0, borderColor: tile.speaking ? '#22C55E' : '#fff' }}>
+    <Pressable onPress={onTap} onLongPress={() => host && !tile.self && setMenu(true)} style={{ height, borderRadius: full && bare ? 0 : 18, overflow: 'hidden', backgroundColor: full && bare ? '#000' : '#2A2224', borderWidth: full && bare ? 0 : tile.speaking ? 2.5 : pinned ? 2 : 0, borderColor: tile.speaking ? '#22C55E' : '#fff' }}>
       {show ? <VideoTrack trackRef={{ participant: tile.participant, publication: pub!, source: pub!.source }} style={{ flex: 1 }} objectFit={tile.screen ? 'contain' : 'cover'} mirror={tile.self && front && !tile.screen} />
         : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><PersonAvatar person={{ full_name: name, avatar_path: avatar }} size={Math.min(84, height / 2.4)} /></View>}
       <View style={{ position: 'absolute', bottom: 8, start: 8, end: 8, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -129,6 +132,9 @@ function TileView({ tile, height, pinned, onPin, host, meetingId, creatorId, fro
         {tile.muted ? <View style={{ backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 10, padding: 4 }}><Icon name="mic-off" size={13} color="#fff" /></View> : null}
         {tile.screen ? <View style={{ backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 10, padding: 4 }}><Icon name="monitor-up" size={13} color="#fff" /></View> : null}
       </View>
+      {bare ? null : <Pressable accessibilityRole="button" accessibilityLabel={t(full ? 'Exit full screen' : 'Full screen')} onPress={onFull} hitSlop={8} style={{ position: 'absolute', top: 8, end: 8, padding: 7, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.55)' }}>
+        <Icon name={full ? 'minimize' : 'maximize'} size={16} color="#fff" />
+      </Pressable>}
       <Sheet visible={menu} onClose={() => setMenu(false)} title={name}>
         <Button kind="soft" icon="mic-off" title={t('Mute')} onPress={() => { setMenu(false); void meetingControl(meetingId, 'mute', tile.identity).then(() => toast(t('Muted'))).catch((e) => toast(errorText(e))); }} />
         {canRemove ? <Button kind="ghost" icon="user-x" title={t('Remove from the meeting')} onPress={() => { setMenu(false); void meetingControl(meetingId, 'remove', tile.identity).then(() => toast(t('Removed'))).catch((e) => toast(errorText(e))); }} /> : null}
@@ -161,6 +167,10 @@ function LiveRoomView({ call, onRejoin, joining, joinError }: { call: MeetingCal
   const [chatText, setChatText] = useState('');
   const [askStop, setAskStop] = useState(false);
   const [askEnd, setAskEnd] = useState(false);
+  // A tap on the meeting hides the header and the controls so the video fills the screen; another tap brings them back.
+  const [bare, setBare] = useState(false);
+  // One tile (camera or shared screen) shown on its own, edge to edge.
+  const [focus, setFocus] = useState('');
   const me = useSession((s) => s.profile?.id);
   const people = useTeamDirectory().data;
   const pickerRef = useRef(null);
@@ -208,15 +218,25 @@ function LiveRoomView({ call, onRejoin, joining, joinError }: { call: MeetingCal
   );
 
   const guests = tiles.filter((x) => x.guest);
-  const shown = pinned && tiles.find((x) => x.identity === pinned) ? tiles.filter((x) => x.identity === pinned)
+  const focused = focus ? tiles.find((x) => tileKey(x) === focus) : undefined;
+  const full = !!focused;
+  const shown = focused ? [focused] : pinned && tiles.find((x) => x.identity === pinned) ? tiles.filter((x) => x.identity === pinned)
     : speakerMode ? [...tiles].sort((a, b) => Number(b.speaking) - Number(a.speaking)).slice(0, 1) : tiles;
-  const areaH = height - insets.top - insets.bottom - headH - barH - (host && guests.length ? 64 : 0);
+  const edge = full && bare;
+  const padTop = edge ? 0 : insets.top;
+  const padBottom = edge ? 0 : insets.bottom;
+  const banner = host && guests.length ? 64 : 0;
+  const areaH = height - padTop - padBottom - (bare ? 0 : headH + barH) - banner - (bare && !edge ? 8 : 0);
+  const toggleFull = (x: Tile) => {
+    if (full && focus === tileKey(x)) { setFocus(''); setBare(false); } else { setFocus(tileKey(x)); setBare(true); }
+  };
   const cols = land ? Math.max(1, Math.min(shown.length, 3)) : shown.length <= 2 ? 1 : 2;
   const rows = Math.ceil(shown.length / cols);
   const tileH = Math.max(land ? 100 : 150, (areaH - (rows - 1) * 8) / Math.min(rows, 3));
   return (
-    <View style={{ flex: 1, backgroundColor: '#140F10', paddingTop: insets.top, paddingBottom: insets.bottom }}>
-      <HRow style={{ paddingHorizontal: Math.max(14, insets.left, insets.right), height: headH, gap: 10 }}>
+    <View style={{ flex: 1, backgroundColor: edge ? '#000' : '#140F10', paddingTop: padTop, paddingBottom: padBottom }}>
+      <StatusBar hidden={bare} style="light" />
+      {bare ? null : <HRow style={{ paddingHorizontal: Math.max(14, insets.left, insets.right), height: headH, gap: 10 }}>
         <View style={{ flex: 1 }}>
           <Txt v="bodyBold" color="#fff" lines={1}>{meeting.title}</Txt>
           {phase === 'reconnecting' ? <Txt v="xs" color="#fff">{t('Reconnecting…')}</Txt> : (
@@ -232,7 +252,7 @@ function LiveRoomView({ call, onRejoin, joining, joinError }: { call: MeetingCal
           <Icon name="message-square" size={18} color="#fff" />
           {unread > 0 ? <View style={{ position: 'absolute', top: -4, end: -4, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: '#E00505', alignItems: 'center', justifyContent: 'center' }}><Txt v="xs" color="#fff">{unread}</Txt></View> : null}
         </Pressable>
-      </HRow>
+      </HRow>}
       {host && guests.length ? (
         <HRow style={{ marginHorizontal: 12, marginBottom: 8, padding: 10, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.1)', gap: 10 }}>
           <Icon name="door-open" size={18} color="#fff" />
@@ -240,14 +260,14 @@ function LiveRoomView({ call, onRejoin, joining, joinError }: { call: MeetingCal
           {guests.map((g) => <Button key={g.identity} small title={t('Admit')} onPress={() => void meetingControl(meeting.id, 'admit', g.identity).then(() => toast(t('Admitted'))).catch((e) => toast(errorText(e)))} />)}
         </HRow>
       ) : null}
-      <FlatList key={cols} data={shown} numColumns={cols} keyExtractor={(x) => x.identity + (x.screen ? ':s' : '')} contentContainerStyle={{ paddingHorizontal: Math.max(10, insets.left, insets.right), gap: 8 }} columnWrapperStyle={cols > 1 ? { gap: 8 } : undefined}
-        renderItem={({ item }) => <View style={{ flex: 1 }}><TileView tile={item} height={shown.length === 1 ? areaH : tileH} pinned={pinned === item.identity} onPin={() => actions.pin(item.identity)} host={host} meetingId={meeting.id} creatorId={meeting.created_by} front={front} /></View>} />
+      <FlatList key={cols} style={{ flex: 1 }} data={shown} numColumns={cols} keyExtractor={tileKey} contentContainerStyle={{ paddingHorizontal: edge ? 0 : Math.max(10, insets.left, insets.right), paddingTop: bare && !edge ? 8 : 0, gap: 8 }} columnWrapperStyle={cols > 1 ? { gap: 8 } : undefined}
+        renderItem={({ item }) => <View style={{ flex: 1 }}><TileView tile={item} height={shown.length === 1 ? areaH : tileH} pinned={pinned === item.identity} onTap={() => setBare(!bare)} onFull={() => toggleFull(item)} full={full} bare={bare} host={host} meetingId={meeting.id} creatorId={meeting.created_by} front={front} /></View>} />
       {Platform.OS === 'ios' && !access.silent ? <View style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }} pointerEvents="none"><ScreenCapturePickerView ref={pickerRef} /></View> : null}
       {/* The hint floats above the controls so the buttons never move. */}
-      {!access.silent && tiles.find((x) => x.self)?.speaking ? <View pointerEvents="none" style={{ position: 'absolute', start: 0, end: 0, bottom: insets.bottom + barH + 4, alignItems: 'center' }}>
+      {!access.silent && !bare && tiles.find((x) => x.self)?.speaking ? <View pointerEvents="none" style={{ position: 'absolute', start: 0, end: 0, bottom: insets.bottom + barH + 4, alignItems: 'center' }}>
         <View style={{ backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 }}><Txt v="xs" color="#fff">{t('You are speaking')}</Txt></View>
       </View> : null}
-      {access.silent ? <HRow style={{ justifyContent: 'center', height: barH }}>
+      {bare ? null : access.silent ? <HRow style={{ justifyContent: 'center', height: barH }}>
         <RoundButton icon="log-out" danger label={t('Leave the meeting')} onPress={onLeave} />
       </HRow> : <HRow style={{ justifyContent: 'space-evenly', height: barH, paddingHorizontal: Math.max(8, insets.left, insets.right) }}>
         <RoundButton icon={mic ? 'mic' : 'mic-off'} off={!mic} disabled={!ready} label={t(mic ? 'Mute' : 'Unmute')} onPress={() => void actions.toggleMic()} />

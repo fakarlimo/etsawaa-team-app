@@ -1,3 +1,4 @@
+import * as ScreenOrientation from 'expo-screen-orientation';
 import { useJoin } from './useJoin';
 import { dirStyle } from '../../ui/textDir';
 import { useEffect, useRef, useState } from 'react';
@@ -145,7 +146,15 @@ function LiveRoomView({ call, onRejoin, joining, joinError }: { call: MeetingCal
   const { t } = useTranslation();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  // Only the meeting room follows the phone's rotation (to watch a shared screen sideways); the rest of the app stays upright.
+  useEffect(() => {
+    void ScreenOrientation.unlockAsync().catch(() => undefined);
+    return () => { void ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => undefined); };
+  }, []);
+  const land = width > height;
+  const headH = land ? 48 : 64;
+  const barH = land ? 68 : 96;
   const { c } = useTheme();
   const command = useCommand();
   const [chatOpen, setChatOpen] = useState(false);
@@ -181,7 +190,7 @@ function LiveRoomView({ call, onRejoin, joining, joinError }: { call: MeetingCal
   if (phase === 'dropped' || phase === 'failed') return (
     <Screen title={meeting.title}>
       <Empty icon="wifi-off" title={t(phase === 'dropped' ? 'The connection stopped' : 'Could not join the meeting')} text={joinError || failure || t('Check your internet connection, then come back to the meeting.')} />
-      <Button icon="video" title={t('Return to the meeting')} disabled={ending || joining || command.isPending} onPress={onRejoin} />
+      <Button icon="video" title={t(joining ? 'Connecting…' : 'Retry')} disabled={ending || joining || command.isPending} onPress={onRejoin} />
       <Button kind="soft" title={t('Back to the meetings')} disabled={ending} onPress={onLeave} />
       {creator && phase === 'dropped' ? <Button kind="ghost" title={t('End the meeting')} onPress={() => setAskStop(true)} /> : null}
       {askStop && phase === 'dropped' ? <>
@@ -201,13 +210,13 @@ function LiveRoomView({ call, onRejoin, joining, joinError }: { call: MeetingCal
   const guests = tiles.filter((x) => x.guest);
   const shown = pinned && tiles.find((x) => x.identity === pinned) ? tiles.filter((x) => x.identity === pinned)
     : speakerMode ? [...tiles].sort((a, b) => Number(b.speaking) - Number(a.speaking)).slice(0, 1) : tiles;
-  const areaH = height - insets.top - insets.bottom - 64 - 96 - (host && guests.length ? 64 : 0);
-  const cols = shown.length <= 2 ? 1 : 2;
+  const areaH = height - insets.top - insets.bottom - headH - barH - (host && guests.length ? 64 : 0);
+  const cols = land ? Math.max(1, Math.min(shown.length, 3)) : shown.length <= 2 ? 1 : 2;
   const rows = Math.ceil(shown.length / cols);
-  const tileH = Math.max(150, (areaH - (rows - 1) * 8) / Math.min(rows, 3));
+  const tileH = Math.max(land ? 100 : 150, (areaH - (rows - 1) * 8) / Math.min(rows, 3));
   return (
     <View style={{ flex: 1, backgroundColor: '#140F10', paddingTop: insets.top, paddingBottom: insets.bottom }}>
-      <HRow style={{ paddingHorizontal: 14, height: 64, gap: 10 }}>
+      <HRow style={{ paddingHorizontal: Math.max(14, insets.left, insets.right), height: headH, gap: 10 }}>
         <View style={{ flex: 1 }}>
           <Txt v="bodyBold" color="#fff" lines={1}>{meeting.title}</Txt>
           {phase === 'reconnecting' ? <Txt v="xs" color="#fff">{t('Reconnecting…')}</Txt> : (
@@ -231,16 +240,16 @@ function LiveRoomView({ call, onRejoin, joining, joinError }: { call: MeetingCal
           {guests.map((g) => <Button key={g.identity} small title={t('Admit')} onPress={() => void meetingControl(meeting.id, 'admit', g.identity).then(() => toast(t('Admitted'))).catch((e) => toast(errorText(e)))} />)}
         </HRow>
       ) : null}
-      <FlatList key={cols} data={shown} numColumns={cols} keyExtractor={(x) => x.identity + (x.screen ? ':s' : '')} contentContainerStyle={{ paddingHorizontal: 10, gap: 8 }} columnWrapperStyle={cols > 1 ? { gap: 8 } : undefined}
+      <FlatList key={cols} data={shown} numColumns={cols} keyExtractor={(x) => x.identity + (x.screen ? ':s' : '')} contentContainerStyle={{ paddingHorizontal: Math.max(10, insets.left, insets.right), gap: 8 }} columnWrapperStyle={cols > 1 ? { gap: 8 } : undefined}
         renderItem={({ item }) => <View style={{ flex: 1 }}><TileView tile={item} height={shown.length === 1 ? areaH : tileH} pinned={pinned === item.identity} onPin={() => actions.pin(item.identity)} host={host} meetingId={meeting.id} creatorId={meeting.created_by} front={front} /></View>} />
       {Platform.OS === 'ios' && !access.silent ? <View style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }} pointerEvents="none"><ScreenCapturePickerView ref={pickerRef} /></View> : null}
       {/* The hint floats above the controls so the buttons never move. */}
-      {!access.silent && tiles.find((x) => x.self)?.speaking ? <View pointerEvents="none" style={{ position: 'absolute', start: 0, end: 0, bottom: insets.bottom + 96 + 4, alignItems: 'center' }}>
+      {!access.silent && tiles.find((x) => x.self)?.speaking ? <View pointerEvents="none" style={{ position: 'absolute', start: 0, end: 0, bottom: insets.bottom + barH + 4, alignItems: 'center' }}>
         <View style={{ backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 }}><Txt v="xs" color="#fff">{t('You are speaking')}</Txt></View>
       </View> : null}
-      {access.silent ? <HRow style={{ justifyContent: 'center', height: 96 }}>
+      {access.silent ? <HRow style={{ justifyContent: 'center', height: barH }}>
         <RoundButton icon="log-out" danger label={t('Leave the meeting')} onPress={onLeave} />
-      </HRow> : <HRow style={{ justifyContent: 'space-evenly', height: 96, paddingHorizontal: 8 }}>
+      </HRow> : <HRow style={{ justifyContent: 'space-evenly', height: barH, paddingHorizontal: Math.max(8, insets.left, insets.right) }}>
         <RoundButton icon={mic ? 'mic' : 'mic-off'} off={!mic} disabled={!ready} label={t(mic ? 'Mute' : 'Unmute')} onPress={() => void actions.toggleMic()} />
         <RoundButton icon={camera ? 'video' : 'video-off'} off={!camera} disabled={!ready} label={t(camera ? 'Camera off' : 'Camera on')} onPress={() => void actions.toggleCamera()} />
         {camera ? <RoundButton icon="switch-camera" disabled={!ready} label={t('Switch camera')} onPress={actions.flip} /> : null}

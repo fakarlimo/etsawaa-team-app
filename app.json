@@ -2,9 +2,9 @@
   "expo": {
     "name": "Etsawaa",
     "slug": "etsawaa-team",
-    "version": "3.3.1",
+    "version": "3.4.0",
     "scheme": "etsawaa-team",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "locales": {
@@ -22,7 +22,7 @@
           "voip"
         ]
       },
-      "buildNumber": "22",
+      "buildNumber": "23",
       "entitlements": {
         "com.apple.security.application-groups": [
           "group.com.etsawaa.team"
@@ -38,7 +38,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": true,
-      "versionCode": 22,
+      "versionCode": 23,
       "permissions": [
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"
@@ -111,10 +111,25 @@
         }
       ],
       "@bacons/apple-targets",
-      "./plugins/withBackgroundBlur"
+      "./plugins/withBackgroundBlur",
+      [
+        "expo-screen-orientation",
+        {
+          "initialOrientation": "PORTRAIT_UP"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://apps.etsawaa.com/team-app/updates/manifest",
+      "enabled": true,
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
     }
   }
 }

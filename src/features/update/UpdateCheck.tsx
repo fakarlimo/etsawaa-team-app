@@ -20,8 +20,9 @@ type Latest = { version: string; build: number; android?: string; ios?: string; 
 
 /** This install's build number (iOS buildNumber / Android versionCode from app.json). */
 function installedBuild() {
+  // The native build number: an over-the-air update replaces the app config but not the installed build.
   const cfg = Constants.expoConfig;
-  return Number(Platform.OS === 'ios' ? cfg?.ios?.buildNumber : cfg?.android?.versionCode) || 0;
+  return Number(Constants.nativeBuildVersion) || Number(Platform.OS === 'ios' ? cfg?.ios?.buildNumber : cfg?.android?.versionCode) || 0;
 }
 
 async function fetchLatest(): Promise<Latest | null> {

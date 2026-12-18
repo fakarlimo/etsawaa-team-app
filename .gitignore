@@ -47,3 +47,7 @@ dist-apk/
 /reference
 dist-ipa/
 _review/
+
+# Over-the-air update output
+dist-ota/
+ota-out/

@@ -34,6 +34,35 @@ route in `etsawaa-apps.caddy`, `handle_path /team-app/*`).
 - «لاحقًا» hides the notice for 24 hours for that build.
 - Keep the previous APK for a while, then delete old ones to save disk.
 
+## Over-the-air update (no new version, no install)
+
+From 3.4.0 the app has expo-updates with its own server (free, self-hosted). For a change in
+screens or JavaScript only, nothing is installed and the version does not change: the app
+downloads the update in the background and shows «يوجد تحديث جاهز» with «إعادة التشغيل للتحديث»
+(src/features/update/OtaUpdate.tsx). It never offers the restart during a meeting.
+
+- Runtime version = app.json `version` (policy `appVersion`). An update reaches only installs of
+  that exact version. Do NOT bump the version for an OTA update.
+- A native change (new library, permission, plugin, app.json native field) needs a full build
+  with a NEW version; that version starts with no OTA updates.
+
+Steps:
+
+1. `node scripts/ota-publish.mjs` (runs `expo export`, writes `ota-out/<version>/`).
+2. Upload: `tar -C ota-out -cf - . | ssh -i ~/.ssh/etsawa_vps root@77.216.145.160 'mkdir -p /opt/supabase/volumes/proxy/caddy/team-app/updates && tar -xf - -C /opt/supabase/volumes/proxy/caddy/team-app/updates'`
+   The manifests are replaced last by tar order is not guaranteed; if in doubt upload `files/`
+   first, then the two `manifest.json` files.
+3. Check: `curl -s -H 'expo-platform: android' -H 'expo-runtime-version: X.Y.Z' -H 'expo-protocol-version: 1' https://apps.etsawaa.com/team-app/updates/manifest | head -c 300`
+4. Delete `dist-ota/` and `ota-out/` locally. Old files under `updates/<version>/files/` can be
+   removed once the next update is out.
+5. Undo an update: put the previous `manifest.json` files back (keep a copy before step 2).
+
+Server route (etsawaa-apps.caddy, inside `handle_path /team-app/*`): `/updates/manifest` is
+rewritten by the `expo-platform` and `expo-runtime-version` headers to
+`/updates/<version>/<platform>/manifest.json`, with `expo-protocol-version: 1`,
+`expo-sfv-version: 0` and `cache-control: private, max-age=0`; when there is no manifest for that
+version it answers 204 (no update).
+
 ## Caddy reload (if the route ever changes)
 
 The container hashes its proxy password at start, so a reload must do the same:

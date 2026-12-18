@@ -14,6 +14,7 @@ import { SwitchBackBar } from '../features/gates/SwitchBackBar';
 import { clearToast, ToastHost } from '../ui/Overlays';
 import { cancelConfirmation, ConfirmHost } from '../ui/confirm';
 import { hugDone, isAdminRole, useSession } from '../state/session';
+import { OtaUpdate } from '../features/update/OtaUpdate';
 import { UpdateCheck } from '../features/update/UpdateCheck';
 import { MeetingCallHost } from '../features/meetings/MeetingCallHost';
 import { clearMeetingCall } from '../features/meetings/meetingCall';
@@ -119,6 +120,7 @@ function Shell() {
       {allowed && <StoryHost />}
       {allowed && <MeetingCallHost />}
       <UpdateCheck />
+      <OtaUpdate />
       <ConfirmHost />
       <ToastHost />
     </>

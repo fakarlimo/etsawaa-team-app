@@ -1,3 +1,4 @@
+import { useTeamLabel } from '../../portal/lib/team-names';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Pressable, View } from 'react-native';
@@ -84,6 +85,7 @@ export function ColleaguesStrip({ person, admin }: { person: Row; admin: boolean
 function AllColleagues({ visible, onClose, people }: { visible: boolean; onClose: () => void; people: Row[] }) {
   const { t } = useTranslation();
   const { c } = useTheme();
+  const teamLabel = useTeamLabel();
   const [search, setSearch] = useState('');
   const q = search.trim().toLowerCase();
   const found = people.filter((p) => !q || `${p.full_name} ${t(p.job_title || '')}`.toLowerCase().includes(q));
@@ -99,7 +101,7 @@ function AllColleagues({ visible, onClose, people }: { visible: boolean; onClose
       {!found.length ? <Txt v="small" color={c.inkMuted}>{t('No colleagues found')}</Txt> : null}
       {keys.map((k) => (
         <View key={k || 'none'} style={{ gap: 6 }}>
-          <Txt v="bodyBold" color={c.inkMuted}>{k || t('No team')} ({groups.get(k)!.length})</Txt>
+          <Txt v="bodyBold" color={c.inkMuted}>{teamLabel(k) || t('No team')} ({groups.get(k)!.length})</Txt>
           {groups.get(k)!.map((p) => (
             <Pressable key={`${k}-${p.id}`} onPress={() => { onClose(); router.push(`/people/${p.id}` as Href); }}>
               <HRow gap={10}>

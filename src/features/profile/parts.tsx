@@ -1,3 +1,4 @@
+import { useTeamLabel } from '../../portal/lib/team-names';
 import { useState, type ReactNode } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
@@ -185,6 +186,7 @@ const PayoutField = ({ label, value, onChange, ltr }: { label: string; value: st
 /* ---------- personal details ---------- */
 export function ProfileDetails({ person, own, onSaved }: { person: Row; own: boolean; onSaved: () => Promise<unknown> }) {
   const { t, i18n } = useTranslation();
+  const teamLabel = useTeamLabel();
   const mutation = useCommand();
   const [edit, setEdit] = useState(false);
   const date = (v?: string | null) => (v ? dateText(v, i18n.language) : '—');
@@ -192,7 +194,7 @@ export function ProfileDetails({ person, own, onSaved }: { person: Row; own: boo
     <View style={{ gap: 12 }}>
       {own ? <Button kind="soft" icon="pencil" title={t('Edit')} onPress={() => setEdit(true)} /> : null}
       <Card><Txt v="h3">{t('Basic information')}</Txt><KV rows={[[t('Full name'), person.full_name], [t('Staff number'), person.staff_number || '—'], [t('Date of birth'), date(person.birth_date)]]} /></Card>
-      <Card><Txt v="h3">{t('Work')}</Txt><KV rows={[[t('Job title'), person.job_title ? t(person.job_title) : '—'], [t('Team'), person.team || '—'], [t('Hiring date'), date(person.joined_on)], ...(person.joined_on ? [[t('Training'), <TrainingStatus key="tr" employeeId={person.id} />] as [string, ReactNode]] : [])]} /></Card>
+      <Card><Txt v="h3">{t('Work')}</Txt><KV rows={[[t('Job title'), person.job_title ? t(person.job_title) : '—'], [t('Team'), teamLabel(person.team) || '—'], [t('Hiring date'), date(person.joined_on)], ...(person.joined_on ? [[t('Training'), <TrainingStatus key="tr" employeeId={person.id} />] as [string, ReactNode]] : [])]} /></Card>
       <Card><Txt v="h3">{t('Contact information')}</Txt><KV rows={[[t('Email'), person.email || '—'], [t('Phone'), localPhone(person.phone) || '—']]} /></Card>
       <FormSheet visible={edit} onClose={() => setEdit(false)} title="Edit personal details" initial={{ full_name: person.full_name, birth_date: person.birth_date || '', phone: localPhone(person.phone) }}
         fields={[{ name: 'full_name', label: 'Full name', required: true }, { name: 'birth_date', label: 'Date of birth', type: 'date' }, { name: 'phone', label: 'Phone number for WhatsApp and SMS', type: 'tel', help: 'Write the number without the country code.' }]}

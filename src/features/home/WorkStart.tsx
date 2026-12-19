@@ -1,8 +1,12 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useQueries } from '@tanstack/react-query';
 import { I18nManager, Pressable, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { useEmployeeAccountPauses, useRows } from '../../portal/lib/api';
+import { command, useEmployeeAccountPauses, useRows } from '../../portal/lib/api';
+import { money, type Row } from '../../portal/lib/domain';
+import { ruleFor } from '../staff/Attendance';
+import { SearchField } from '../../ui/controls';
 import { awayInPeriod, hideAway } from '../../portal/lib/staff-visibility';
 import { SuspendedToggle } from '../staff/SuspendedToggle';
 import { employeeStarts, notStarted, shiftWorkDay, staffActivity, workDate, workTime, type ActivityKind } from '../../portal/lib/work-activity';
@@ -10,7 +14,7 @@ import { useCairoDay } from '../../portal/lib/use-cairo-day';
 import { useWorkActivity } from '../../portal/lib/use-work-activity';
 import { useTheme } from '../../theme/ThemeProvider';
 import { font } from '../../theme/tokens';
-import { Button, Card, Icon, Row as HRow, Tag, Txt } from '../../ui/primitives';
+import { Button, Card, Icon, Progress, Row as HRow, Tag, Txt } from '../../ui/primitives';
 import { DateField } from '../../ui/DateField';
 import { PersonAvatar } from '../team/parts';
 
@@ -40,6 +44,9 @@ export function WorkStart() {
   const activity = useWorkActivity(day);
   const profiles = useRows('profiles'), employees = useRows('employees'), attendance = useRows('attendance_records');
   const pauses = useEmployeeAccountPauses();
+  const businesses = useRows('business_records');
+  const cycles = useRows('work_cycles'), rules = useRows('compensation_rules'), terms = useRows('employee_cycle_terms'), credits = useRows('target_credits');
+  const [search, setSearch] = useState('');
   const rows = staffActivity(activity.data || [], profiles.data || []);
   const started = employeeStarts(rows);
   // People suspended or deactivated on this day are hidden unless asked for; whoever worked always shows.
@@ -47,7 +54,63 @@ export function WorkStart() {
     { show: showAway, away: (p) => awayInPeriod(p, pauses.data || [], day, day) });
   const idle = awayList.shown;
   const person = (id: string) => profiles.data?.find((p) => p.id === id);
-  const queries = [activity, profiles, employees, attendance, pauses];
+  // Same as the website (ec066eb): target, attendance days, penalties and salary for the pay cycle that holds the chosen day.
+  const cycle = useMemo(() => (cycles.data || []).find((x) => x.starts_on <= day && x.ends_on >= day), [cycles.data, day]);
+  const people = [...started.map((s) => s.author_id), ...idle.map((p) => p.id)];
+  const estimates = useQueries({
+    queries: people.map((id) => ({
+      queryKey: ['estimate', id, cycle?.id, 'payroll'],
+      queryFn: ({ signal }: { signal: AbortSignal }) => command('calculate_statement', { employee_id: id, cycle_id: cycle?.id, kind: 'payroll' }, undefined, signal) as Promise<Row>,
+      enabled: !!cycle,
+      staleTime: 30000,
+      retry: false,
+    })),
+  });
+  const payOf = (id: string) => estimates[people.indexOf(id)]?.data as Row | undefined;
+  const targetOf = (id: string) => {
+    if (!cycle) return { approved: 0, target: 0, percent: 0 };
+    const approved = (credits.data || []).filter((x) => {
+      if (x.employee_id !== id || x.cycle_id !== cycle.id || x.excluded) return false;
+      const b = businesses.data?.find((y) => y.id === x.business_id);
+      return !b || (b.status === 'onboarded' && !b.archived);
+    }).length;
+    const term = (terms.data || []).find((x) => x.employee_id === id && x.cycle_id === cycle.id);
+    const target = Number(term?.target ?? ruleFor(rules.data || [], id, cycle.starts_on)?.target ?? 0);
+    return { approved, target, percent: target ? Math.round((approved / target) * 100) : 0 };
+  };
+  const num = (n: number) => new Intl.NumberFormat(i18n.language === 'ar' ? 'ar-EG' : 'en-GB').format(n);
+  const egp = (v: unknown) => money(Number(v) || 0, 'EGP', i18n.language);
+  const query = search.trim().toLowerCase();
+  const matches = (name?: string) => !query || (name || '').toLowerCase().includes(query);
+  const cycleStats = (id: string) => {
+    const pay = payOf(id), tg = targetOf(id);
+    const present = Number(pay?.present_days || 0) + Number(pay?.paid_leave_days || 0);
+    const absent = Number(pay?.absent_days || 0) + Number(pay?.unpaid_leave_days || 0);
+    const cell = (label: string, value: string, color?: string, sub?: string) => (
+      <View style={{ flex: 1, minWidth: '46%', gap: 1 }}>
+        <Txt v="xs" color={c.inkMuted}>{label}</Txt>
+        <Txt v="small" color={color} style={{ fontFamily: font.bold }}>{value}</Txt>
+        {sub ? <Txt v="xs" color={c.inkMuted}>{sub}</Txt> : null}
+      </View>
+    );
+    return (
+      <View style={{ gap: 8, borderTopWidth: 1, borderTopColor: c.line, paddingTop: 8 }}>
+        <View style={{ gap: 4 }}>
+          <HRow style={{ justifyContent: 'space-between' }}>
+            <Txt v="xs" color={c.inkMuted}>{t('Target this cycle')}</Txt>
+            <Txt v="xs" style={{ fontFamily: font.bold }}>{tg.target ? `${num(tg.percent)}% · ${t('{{approved}} of {{target}}', { approved: num(tg.approved), target: num(tg.target) })}` : t('No target set')}</Txt>
+          </HRow>
+          {tg.target ? <Progress value={tg.percent} tone={tg.percent >= 100 ? 'ok' : tg.percent >= 50 ? 'blue' : 'brand'} /> : null}
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {cell(t('Attendance this cycle'), pay ? `${t('{{count}} present', { count: present })} · ${t('{{count}} absent', { count: absent })}` : '—', absent ? c.brand : undefined)}
+          {cell(t('Penalties'), pay ? egp(pay.penalties) : '—', Number(pay?.penalties) ? c.brand : undefined)}
+          {cell(t('Salary so far'), pay ? egp(pay.amount) : '—', undefined, pay && pay.base_salary != null ? t('of {{amount}}', { amount: egp(pay.base_salary) }) : undefined)}
+        </View>
+      </View>
+    );
+  };
+  const queries = [activity, profiles, employees, attendance, pauses, businesses, cycles, rules, terms, credits];
   const loading = queries.some((q) => q.isLoading);
   const error = queries.some((q) => q.isError);
   const earliest = started[0];
@@ -80,8 +143,10 @@ export function WorkStart() {
             {stat('store', t('Merchants worked on'), String(new Set(rows.map((r) => r.business_id)).size), t('{{count}} activities', { count: rows.length }))}
           </View>
           {!started.length && !idle.length ? <Txt v="small" color={c.inkMuted}>{t('No work activity')}</Txt> : null}
+          {people.length > 6 ? <SearchField value={search} onChange={setSearch} placeholder={t('Search by name')} /> : null}
           {started.map((s) => {
             const p = person(s.author_id);
+            if (!matches(p?.full_name)) return null;
             const k = kinds[s.first.kind as ActivityKind] ?? kinds.comment;
             const [bg, fg] = tone(k.tone);
             return (
@@ -102,10 +167,11 @@ export function WorkStart() {
                   </HRow>
                 </HRow>
                 <Txt v="small" color={c.brand} style={{ fontFamily: font.bold }}>{t(day === today ? '{{count}} merchants today' : '{{count}} merchants on day', { count: s.merchantIds.size })}</Txt>
+                {cycleStats(s.author_id)}
               </View>
             );
           })}
-          {idle.map((p) => (
+          {idle.filter((p) => matches(p.full_name)).map((p) => (
             <View key={p.id} style={{ borderRadius: 16, borderWidth: 1, borderColor: c.line, padding: 12, gap: 8, opacity: 0.85 }}>
               <HRow gap={10}>
                 <PersonAvatar person={p} size={44} story={p?.id} />
@@ -116,6 +182,7 @@ export function WorkStart() {
                 <Txt v="small" color={c.inkMuted}>{t('Not started')}</Txt>
               </HRow>
               <Txt v="xs" color={c.inkMuted}>{t(attendanceLabels[p.attendance] || 'Work attendance not recorded')}</Txt>
+              {cycleStats(p.id)}
             </View>
           ))}
           <SuspendedToggle count={awayList.count} show={showAway} onToggle={() => setShowAway(!showAway)} />

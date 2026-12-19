@@ -1,3 +1,4 @@
+import { useTeamLabel } from '../../portal/lib/team-names';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -48,6 +49,7 @@ export function LangField<T extends object>({ row, field, lang, onChange, label,
 export function JobView({ job, name, actions, notice }: { job: MergedJob; name?: string; actions?: ReactNode; notice?: ReactNode }) {
   const { t, i18n } = useTranslation();
   const { c } = useTheme();
+  const teamLabel = useTeamLabel();
   return (
     <View style={{ gap: 12 }}>
       <View style={{ backgroundColor: c.hero, borderRadius: 24, padding: 18, gap: 8 }}>
@@ -57,7 +59,7 @@ export function JobView({ job, name, actions, notice }: { job: MergedJob; name?:
         <Txt v="xs" color="rgba(255,255,255,0.8)">{name ? t('Job description of {{name}}', { name }) : t('My job description')}</Txt>
         <Txt v="title" color="#fff">{job.title || t('Job description')}</Txt>
         <HRow gap={8} style={{ flexWrap: 'wrap' }}>
-          {job.team ? <Pill text={t('Team: {{name}}', { name: job.team })} /> : null}
+          {job.team ? <Pill text={t('Team: {{name}}', { name: teamLabel(job.team) })} /> : null}
           {job.reports_to ? <Pill text={t('Reports to: {{name}}', { name: job.reports_to })} /> : null}
         </HRow>
         {actions}

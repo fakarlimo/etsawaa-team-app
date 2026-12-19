@@ -11,9 +11,21 @@ import { DateField } from '../../ui/DateField';
 import { Card, Icon, Row as HRow, Txt } from '../../ui/primitives';
 import { PersonAvatar } from '../team/parts';
 
-type Merchant = { store_id: string; store_slug: string; store_name_ar: string; store_name_en: string; products_added: number; products_published: number };
-type StaffRow = { staff_key: string | null; staff_name: string; products_added: number; products_published: number; merchants: Merchant[] };
-type Activity = { day: string; totals: { products_added: number; products_published: number; merchants_active: number }; staff: StaffRow[] };
+export type DayProduct = { id: string; name_ar: string; name_en: string; slug_ar: string; slug_en: string; status: string; created_at: string; published_at: string; added: boolean; published: boolean };
+export type Merchant = { store_id: string; store_slug: string; store_name_ar: string; store_name_en: string; products_added: number; products_published: number; products?: DayProduct[] };
+export type StaffRow = { staff_key: string | null; staff_name: string; products_added: number; products_published: number; merchants: Merchant[] };
+export type Activity = { day: string; totals: { products_added: number; products_published: number; merchants_active: number }; staff: StaffRow[] };
+
+/** The store's activity for one Cairo day, shared by the work-start card and the activity card (website 0b3cfbb). */
+export function useDayActivity(day: string, today: string) {
+  return useQuery({
+    queryKey: ['today-activity', day],
+    queryFn: () => serverCommand<Activity>('today_activity', { day }),
+    staleTime: 60_000,
+    refetchInterval: day === today ? 120_000 : false,
+    retry: false,
+  });
+}
 
 /** Website cd5a91b "Today's activity" (admins): products each employee's merchants added and published on the store. */
 export function TodayActivity() {
@@ -25,13 +37,7 @@ export function TodayActivity() {
   const setDay = (v: string) => setPicked(v === today ? null : v);
   const [open, setOpen] = useState<string | null>(null);
   const directory = useTeamDirectory().data;
-  const query = useQuery({
-    queryKey: ['today-activity', day],
-    queryFn: () => serverCommand<Activity>('today_activity', { day }),
-    staleTime: 60_000,
-    refetchInterval: day === today ? 120_000 : false,
-    retry: false,
-  });
+  const query = useDayActivity(day, today);
   const person = useMemo(() => new Map((directory ?? []).map((p) => [p.id, p])), [directory]);
   const en = i18n.language === 'en';
   const storeName = (m: Merchant) => (en ? m.store_name_en || m.store_name_ar : m.store_name_ar || m.store_name_en) || m.store_slug;

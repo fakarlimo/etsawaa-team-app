@@ -197,6 +197,22 @@ const ar: Record<string, string> = {
   "Collapse {{name}}": "طي قسم {{name}}",
   "Expand {{name}}": "فتح قسم {{name}}",
   "Work starts today": "بداية الشغل اليوم",
+  "Merchants {{name}} onboarded": "التجار الذين ضمّهم {{name}}",
+  "Products added": "المنتجات المضافة",
+  "Products added by {{name}}'s merchants": "المنتجات التي أضافها تجار {{name}}",
+  "Untitled product": "منتج بدون اسم",
+  "No merchants were onboarded on this day": "لم ينضم أي تاجر في هذا اليوم",
+  "No products were added on this day": "لم تُضف أي منتجات في هذا اليوم",
+  "Added at": "وقت الإضافة",
+  "Product": "المنتج",
+  "Product status draft": "مسودة",
+  "Product status pending": "قيد المراجعة",
+  "Product status approved": "منشور",
+  "Product status rejected": "مرفوض",
+  "No employee": "بدون موظف",
+  "Show the list": "عرض القائمة",
+  "Merchants onboarded on this day": "التجار الذين انضموا في هذا اليوم",
+  "Products their merchants added on this day": "المنتجات التي أضافها تجاره في هذا اليوم",
   "Today's activity": "نشاط اليوم",
   "Products that each employee's merchants added and published on the store.": "المنتجات التي أضافها ونشرها تجار كل موظف على المتجر.",
   "The store's activity is not available right now.": "نشاط المتجر غير متاح الآن.",
@@ -2652,6 +2668,10 @@ Object.assign(ar, {
 });
 const english = Object.fromEntries(Object.keys(ar).map((k) => [k, k]));
 english["Store draft"] = "Draft";
+english["Product status draft"] = "Draft";
+english["Product status pending"] = "Under review";
+english["Product status approved"] = "Published";
+english["Product status rejected"] = "Rejected";
 Object.assign(english, {
   "{{count}} records_one": "{{count}} record",
   "{{count}} records match_one": "{{count}} record matches",

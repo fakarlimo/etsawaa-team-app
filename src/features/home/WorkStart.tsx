@@ -9,6 +9,8 @@ import { SearchField } from '../../ui/controls';
 import { toast } from '../../ui/Overlays';
 import { awayInPeriod, hideAway } from '../../portal/lib/staff-visibility';
 import { SuspendedToggle } from '../staff/SuspendedToggle';
+import { useDayActivity } from './TodayActivity';
+import { WorkDayListSheet, joinedOn, type DayList } from './WorkDayLists';
 import { employeeStarts, notStarted, shiftWorkDay, staffActivity, workDate, workTime } from '../../portal/lib/work-activity';
 import { useCairoDay } from '../../portal/lib/use-cairo-day';
 import { useWorkActivity } from '../../portal/lib/use-work-activity';
@@ -41,6 +43,7 @@ export function WorkStart() {
   const businesses = useRows('business_records');
   const cycles = useRows('work_cycles'), rules = useRows('compensation_rules'), terms = useRows('employee_cycle_terms'), credits = useRows('target_credits');
   const [search, setSearch] = useState('');
+  const [list, setList] = useState<DayList | null>(null);
   const rows = staffActivity(activity.data || [], profiles.data || []);
   const started = employeeStarts(rows);
   // People suspended or deactivated on this day are hidden unless asked for; whoever worked always shows.
@@ -48,6 +51,13 @@ export function WorkStart() {
     { show: showAway, away: (p) => awayInPeriod(p, pauses.data || [], day, day) });
   const idle = awayList.shown;
   const person = (id: string) => profiles.data?.find((p) => p.id === id);
+  // Website 0b3cfbb: merchants onboarded on the day, and products the store says their merchants added.
+  const store = useDayActivity(day, today);
+  const joinedToday = joinedOn(businesses.data || [], day);
+  const nameOf = (id: string | null | undefined, fallback?: string) => {
+    const p = id ? person(id) : undefined;
+    return (i18n.language === 'en' ? p?.full_name_en || p?.full_name : p?.full_name) || fallback || t('Unknown person');
+  };
   // Same as the website (ec066eb): target, attendance days, penalties and salary for the pay cycle that holds the chosen day.
   const cycle = useMemo(() => (cycles.data || []).find((x) => x.starts_on <= day && x.ends_on >= day), [cycles.data, day]);
   const people = [...started.map((s) => s.author_id), ...idle.map((p) => p.id)];
@@ -86,16 +96,18 @@ export function WorkStart() {
   const cycleStats = (id: string, merchants?: number) => {
     const pay = payOf(id), tg = targetOf(id);
     const present = Number(pay?.present_days || 0) + Number(pay?.paid_leave_days || 0);
-    const absent = Number(pay?.absent_days || 0) + Number(pay?.unpaid_leave_days || 0);
+    const joined = joinedToday.filter((b) => b.owner_id === id).length;
+    const added = store.data?.staff.find((x) => x.staff_key === id)?.products_added || 0;
     const penalties = Number(pay?.penalties || 0);
     const tip = t('Target this cycle: {{approved}} of {{target}} merchants', { approved: tg.approved, target: tg.target });
     return (
       <View style={{ gap: 6 }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {merchants != null ? chip('store', num(merchants), t('Merchants worked on that day'), c.brand) : null}
+          {chip('badge-check', num(joined), t('Merchants onboarded on this day'), joined ? c.ok : c.inkMuted, joined ? () => setList({ kind: 'joined', employee: id }) : undefined)}
+          {store.isError ? null : chip('package-plus', store.isLoading ? '…' : num(added), t('Products their merchants added on this day'), added ? c.brand : c.inkMuted, added ? () => setList({ kind: 'products', employee: id }) : undefined)}
           {pay ? <>
             {chip('calendar-check', num(present), t('Days present this cycle, paid leave included'), c.ok)}
-            {chip('calendar-x', num(absent), t('Days absent this cycle, unpaid leave included'), absent ? c.brand : c.inkMuted)}
             {chip('gavel', num(penalties), t('Penalties this cycle in EGP'), penalties ? c.brand : c.inkMuted)}
             {chip('wallet', num(Number(pay.amount || 0)), pay.base_salary != null ? t('Salary earned so far this cycle in EGP, out of {{amount}}', { amount: egp(pay.base_salary) }) : t('Salary earned so far this cycle in EGP'), c.blue)}
           </> : null}
@@ -113,12 +125,12 @@ export function WorkStart() {
   const loading = queries.some((q) => q.isLoading);
   const error = queries.some((q) => q.isError);
   const earliest = started[0];
-  const stat = (icon: string, label: string, value: string, sub: string) => (
-    <View style={{ flex: 1, minWidth: '46%', backgroundColor: c.cardAlt, borderRadius: 16, padding: 12, gap: 2 }}>
+  const stat = (icon: string, label: string, value: string, sub: string, onPress?: () => void) => (
+    <Pressable key={label} disabled={!onPress} onPress={onPress} accessibilityRole={onPress ? 'button' : undefined} style={{ flex: 1, minWidth: '46%', backgroundColor: c.cardAlt, borderRadius: 16, padding: 12, gap: 2 }}>
       <HRow gap={6}><Icon name={icon} size={15} color={c.brand} /><Txt v="xs" color={c.inkMuted}>{label}</Txt></HRow>
       <Txt v="h2">{value}</Txt>
-      <Txt v="xs" color={c.inkMuted} lines={1}>{sub}</Txt>
-    </View>
+      <Txt v="xs" color={onPress ? c.blue : c.inkMuted} lines={1}>{sub}</Txt>
+    </Pressable>
   );
   return (
     <Card style={{ gap: 12 }}>
@@ -139,6 +151,8 @@ export function WorkStart() {
             {stat('users', t('Started work'), t('{{started}} of {{total}}', { started: started.length, total: started.length + idle.length }), t('{{count}} have not started', { count: idle.length }))}
             {stat('clock-3', t('Earliest start'), earliest ? workTime(earliest.first.created_at, i18n.language) : '—', earliest ? person(earliest.author_id)?.full_name || t('Unknown person') : '—')}
             {stat('store', t('Merchants worked on'), String(new Set(rows.map((r) => r.business_id)).size), t('{{count}} activities', { count: rows.length }))}
+            {stat('badge-check', t('Merchants onboarded'), num(joinedToday.length), t('Show the list'), () => setList({ kind: 'joined' }))}
+            {stat('package-plus', t('Products added'), store.isLoading ? '…' : store.isError ? '—' : num(store.data?.totals.products_added || 0), store.isError ? t("The store's activity is not available right now.") : t('Show the list'), store.isError ? undefined : () => setList({ kind: 'products' }))}
           </View>
           {!started.length && !idle.length ? <Txt v="small" color={c.inkMuted}>{t('No work activity')}</Txt> : null}
           {people.length > 6 ? <SearchField value={search} onChange={setSearch} placeholder={t('Search by name')} /> : null}
@@ -169,6 +183,7 @@ export function WorkStart() {
           ))}
           <SuspendedToggle count={awayList.count} show={showAway} onToggle={() => setShowAway(!showAway)} />
         </>}
+      <WorkDayListSheet list={list} onClose={() => setList(null)} day={day} businesses={businesses.data || []} activity={store.data} name={nameOf} />
     </Card>
   );
 }

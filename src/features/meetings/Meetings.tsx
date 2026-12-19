@@ -5,12 +5,13 @@ import { Pressable, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { fromZonedTime } from 'date-fns-tz';
 import { useTranslation } from 'react-i18next';
+import { DownloadRecording } from './DownloadRecording';
 import { errorText, useCommand, useRows, useTeamDirectory } from '../../portal/lib/api';
 import { dateText, isAdminRole, type Row } from '../../portal/lib/domain';
-import { canJoinMeeting, meetingState, recordingText, silentWatcher, untilParts, visibleMeetings } from '../../portal/lib/meetings';
+import { canJoinMeeting, meetingState, silentWatcher, untilParts, visibleMeetings } from '../../portal/lib/meetings';
 import { useSession } from '../../state/session';
 import { useTheme } from '../../theme/ThemeProvider';
-import { Button, Card, Empty, Icon, Row as HRow, Tag, Txt } from '../../ui/primitives';
+import { Button, Card, Empty, Row as HRow, Tag, Txt } from '../../ui/primitives';
 import { CheckCircle, Chips, Fab, Field, Note, SearchField } from '../../ui/controls';
 import { DateField } from '../../ui/DateField';
 import { Picker } from '../../ui/Picker';
@@ -153,6 +154,7 @@ export function MeetingsList() {
           <Tag tone="gray" text={`${t('Attended')}: ${attended} · ${t('Absent')}: ${invited.length - attended}`} />
           <Tag tone={m.recording_status === 'ready' ? 'ok' : m.recording_status === 'failed' ? 'red' : 'warn'} text={t(m.recording_status === 'ready' ? 'Recording ready' : m.recording_status === 'failed' ? 'Recording failed' : 'Recording is being prepared')} />
         </HRow> : null}
+        {m.recording_status === 'ready' ? <DownloadRecording meetingId={m.id} title={m.title} /> : null}
         {canJoin || (dropped && host) ? <HRow>
           {canJoin ? <Button icon={silent ? 'eye-off' : 'play'} title={t(silent ? 'Join silently' : 'Join')} style={{ flex: 1 }} onPress={() => router.push(`/meetings/${m.id}/room` as Href)} /> : null}
           {dropped && host ? <Button kind="ghost" title={t('Return to the meeting')} onPress={() => router.push(`/meetings/${m.id}/room` as Href)} /> : null}
@@ -179,35 +181,3 @@ export function MeetingsList() {
 }
 
 /** The administrator view: every meeting with who attended. */
-export function AllMeetings() {
-  const { t, i18n } = useTranslation();
-  const { c } = useTheme();
-  const profile = useSession((s) => s.profile);
-  const meetings = useRows('meetings');
-  const invites = useRows('meeting_invitees').data ?? [];
-  const sessions = useRows('meeting_sessions').data ?? [];
-  const people = useRows('profiles').data ?? [];
-  if (!isAdminRole(profile?.role)) return <Screen title={t('All meetings')}><Empty icon="lock" title={t('Not available')} text={t('This page is for administrators.')} /></Screen>;
-  const list = (past: boolean) => {
-    const rows = (meetings.data ?? []).filter((m) => !past || ['ended', 'cancelled'].includes(m.status)).sort((a, b) => b.starts_at.localeCompare(a.starts_at));
-    if (!rows.length) return <Empty icon="video" title={t('No meetings yet')} />;
-    return <View style={{ gap: 10 }}>{rows.map((m) => {
-      const invited = invites.filter((i) => i.meeting_id === m.id);
-      const present = new Set(sessions.filter((s) => s.meeting_id === m.id && s.profile_id).map((s) => s.profile_id));
-      const absent = invited.filter((i) => !present.has(i.profile_id));
-      return (
-        <Card key={m.id} onPress={() => router.push(`/meetings/${m.id}` as Href)}>
-          <HRow style={{ justifyContent: 'space-between' }}><Txt v="bodyBold" style={{ flex: 1 }}>{m.title}</Txt><Tag tone="gray" text={t(m.kind === 'merchant' ? 'With a merchant' : 'With employees')} /></HRow>
-          <Txt v="small" color={c.inkMuted}>{dateText(m.starts_at, i18n.language, true)} · {t(recordingText(m.recording_status))}</Txt>
-          <Txt v="small">{t('Attended')}: {present.size} / {invited.length}</Txt>
-          {absent.length ? <Txt v="small" color={c.inkMuted}>{t('Absent')}: {absent.map((i) => people.find((p) => p.id === i.profile_id)?.full_name || '—').join('، ')}</Txt> : null}
-        </Card>
-      );
-    })}</View>;
-  };
-  return (
-    <Screen title={t('All meetings')} sub={t('Every meeting with who joined and who did not.')} loading={meetings.isPending} onRefresh={() => void meetings.refetch()}>
-      <SwipeTabs items={[{ key: 'all', label: t('All'), render: () => list(false) }, { key: 'past', label: t('Past'), render: () => list(true) }]} />
-    </Screen>
-  );
-}

@@ -1,3 +1,4 @@
+import { SourceLabel } from '../../ui/SourceIcon';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router, type Href } from 'expo-router';
@@ -68,7 +69,7 @@ export function ReportsPage() {
   const merchant = business.filter((b) => b.kind === 'merchant' && scoped(b.owner_id) && scopedTeam(b.owner_id) && inRange(b.added_on || b.created_at) && (!status || b.status === status));
   const bcols: Column[] = [
     { key: 'name', label: 'Name' }, { key: 'owner', label: 'Employee' }, { key: 'status', label: 'Status', render: (r) => <Badge value={r.status} /> },
-    { key: 'source', label: 'Source', render: (r) => (r.source ? t(r.source) : '—') }, { key: 'category', label: 'Category', render: (r) => (r.category ? t(r.category) : '—') },
+    { key: 'source', label: 'Source', render: (r) => <SourceLabel name={r.source} text={r.source ? t(r.source) : undefined} /> }, { key: 'category', label: 'Category', render: (r) => (r.category ? t(r.category) : '—') },
     { key: 'governorate', label: 'Governorate', render: (r) => (r.governorate ? t(r.governorate) : '—') }, { key: 'added_on', label: 'Added on', render: (r) => d(r.added_on) },
   ];
   if (report === 'Merchant acquisition') { rows = merchant.map((b) => ({ ...b, owner: people.find((p) => p.id === b.owner_id)?.full_name })); columns = bcols; }

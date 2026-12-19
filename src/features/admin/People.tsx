@@ -146,7 +146,7 @@ export function PeoplePage({ users = false }: { users?: boolean }) {
   // Deactivated or suspended accounts are hidden by default; the button shows them again.
   const awayList = hideAway(rows, { show: showAway, away: awayToday });
   return (
-    <Screen title={t(users ? 'Users' : 'Employees')} sub={t('Staff directory')} loading={query.isPending} onRefresh={() => void query.refetch()}
+    <Screen title={t(users ? 'Users' : 'Employees')} sub={t(users ? 'Everyone who has an account, administrators included. Employees shows the team only.' : 'The team only. Users shows everyone who has an account, administrators included.')} loading={query.isPending} onRefresh={() => void query.refetch()}
       top={<SearchField value={search} onChange={setSearch} placeholder={t('Search by name')} />}
       fab={admin ? <Fab tabbed={false} icon="user-plus" label={t(users ? 'Create account' : 'Add employee')} onPress={() => setCreate(true)} /> : undefined}>
       <SuspendedToggle count={awayList.count} show={showAway} onToggle={() => setShowAway(!showAway)} />
@@ -164,11 +164,11 @@ export function PeoplePage({ users = false }: { users?: boolean }) {
         { key: 'active', label: 'Status', render: (r) => <HRow gap={6}>{!awayToday(r) ? <Badge value="active" /> : <Tag tone="warn" text={t('Suspended')} />}<TrainingBadge employeeId={r.id} /></HRow> },
         ...(admin ? [{ key: 'action', label: 'Actions', render: (r: Row) => (r.id !== profile?.id && r.id !== primary ? <HRow gap={6}>
           {users && r.active && r.role === 'employee' ? <Button small kind="soft" icon="log-in" title={t('Switch to this account')} onPress={() => setSwitching(r)} /> : null}
-          <Button small kind={r.active ? 'ghost' : 'soft'} title={t(r.active ? 'Disable account' : 'Enable account')} onPress={() => setToggle(r)} />
+          <Button small kind={r.active ? 'ghost' : 'soft'} title={t(r.active ? 'Suspend account' : 'Enable account')} onPress={() => setToggle(r)} />
         </HRow> : '—') }] : []),
       ]} />
       <Popup visible={!!toggle} onClose={() => setToggle(null)}>
-        <Txt v="h2">{t(toggle?.active ? 'Disable account' : 'Enable account')}</Txt>
+        <Txt v="h2">{t(toggle?.active ? 'Suspend account' : 'Enable account')}</Txt>
         <Txt v="body">{toggle?.full_name}</Txt>
         <HRow><Button kind="ghost" title={t('Cancel')} style={{ flex: 1 }} onPress={() => setToggle(null)} />
           <Button title={t('Confirm')} style={{ flex: 1 }} onPress={() => { const r = toggle!; setToggle(null); mutation.mutate({ action: 'set_user_active', payload: { id: r.id, active: !r.active } }); }} /></HRow>

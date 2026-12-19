@@ -1,3 +1,4 @@
+import { SourceLabel } from '../../ui/SourceIcon';
 import { useState, type ReactNode } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -145,7 +146,7 @@ export function BusinessDetail({ kind }: { kind: Kind }) {
           ...(kind === 'merchant' && r.original_owner_id ? [[t('Original owner'), nameOf(r.original_owner_id) || t('Unknown person')] as [string, ReactNode]] : []),
           ...(admin && kind === 'merchant' ? [[t('Visible to'), r.hidden ? t('Hidden from employees') : r.visible_to ? t('Shown to {{name}}', { name: nameOf(r.visible_to) || t('Unknown person') }) : t('Shown to the owner')] as [string, ReactNode]] : []),
           [t('Added by'), r.added_by_name || nameOf(r.added_by) || '—'],
-          [t('Source'), r.source ? t(r.source) : '—'],
+          [t('Source'), <SourceLabel key="src" name={r.source} text={r.source ? t(r.source) : undefined} />],
           [t('Category'), r.category ? t(r.category) : '—'],
           [t('Governorate'), r.governorate ? t(r.governorate) : '—'],
           [t('Contact name'), r.contact_name || '—'],

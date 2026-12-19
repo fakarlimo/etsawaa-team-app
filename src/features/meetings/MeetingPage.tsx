@@ -9,6 +9,7 @@ import { randomUUID } from 'expo-crypto';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { DownloadRecording } from './DownloadRecording';
 import { errorText, useCommand, usePeopleNames, useRows, useTeamDirectory } from '../../portal/lib/api';
 import { dateText, isAdminRole, type Row } from '../../portal/lib/domain';
 import { attendanceSummary, clockText, personSessions, recordingText, timeText } from '../../portal/lib/meetings';
@@ -66,7 +67,7 @@ export function MeetingPage({ id }: { id: string }) {
 
   const recordingTab = (
     <View style={{ gap: 12 }}>
-      {final ? <RecordingPlayer path={final.storage_path} duration={final.duration_seconds} /> : (
+      {final ? <><RecordingPlayer path={final.storage_path} duration={final.duration_seconds} /><DownloadRecording meetingId={m.id} title={m.title} /></> : (
         <Card style={{ alignItems: 'center' }}>
           <Icon name="file-video" size={28} color={c.inkMuted} />
           <Txt v="body" center>{m.recording_status === 'failed' ? t('The recording could not be made. The parts are listed below.') : processing && m.status !== 'ended' ? t('The recording is made while the meeting runs. It appears here after the meeting ends.') : ended ? t('The recording is being prepared. It will appear here when it is ready.') : t('The recording will appear here after the meeting.')}</Txt>

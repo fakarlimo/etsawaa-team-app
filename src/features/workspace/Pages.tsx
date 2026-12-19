@@ -1,3 +1,4 @@
+import { SourceLabel } from '../../ui/SourceIcon';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { router, type Href } from 'expo-router';
@@ -313,7 +314,7 @@ function EmployeeDayWork({ employee, onClose }: { employee: Row; onClose: () => 
         </HRow>
         <DataCards rows={rows} onRow={(r) => { if (r.place !== 'gone') { onClose(); openMerchant(r.id); } }} columns={[
           { key: 'name', label: 'Name' }, { key: 'status', label: 'Status', render: (r) => <Badge value={r.status} /> },
-          { key: 'source', label: 'Source', render: (r) => t(r.source || '-') }, { key: 'category', label: 'Category', render: (r) => t(r.category || '-') },
+          { key: 'source', label: 'Source', render: (r) => <SourceLabel name={r.source} text={r.source ? t(r.source) : undefined} /> }, { key: 'category', label: 'Category', render: (r) => t(r.category || '-') },
           { key: 'work', label: 'Work done', render: (r) => <ActivityBadges counts={r.work.counts} /> },
           { key: 'first_at', label: 'Time', render: (r) => t('From {{start}} to {{end}}', { start: workTime(r.work.first.created_at, i18n.language), end: workTime(r.work.last.created_at, i18n.language) }) },
           { key: 'place', label: 'Where it is now', render: (r) => (r.place === 'still' ? t('Still with them') : r.place === 'hidden' ? t('Hidden from employees now') : r.place === 'moved' ? t('Moved to {{name}}', { name: nameOf(r.now) }) : t('No longer available')) },

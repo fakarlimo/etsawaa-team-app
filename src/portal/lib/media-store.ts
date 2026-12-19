@@ -68,3 +68,15 @@ export async function signedUrls(bucket: MediaBucket | string, paths: string[], 
   if (error) throw error;
   return Object.fromEntries(unique.map((path, i) => [path, data?.[i]?.signedUrl || ""]));
 }
+
+/** A short link that downloads a meeting's final recording as a file named after the meeting (website 35535c7). */
+export async function meetingRecordingLink(meetingId: string, title: string): Promise<string> {
+  const { data, error } = await supabase.from("meeting_recordings").select("storage_path")
+    .eq("meeting_id", meetingId).eq("kind", "final").eq("status", "ready").limit(1).maybeSingle();
+  if (error) throw error;
+  if (!data?.storage_path) throw new Error("RECORD_NOT_FOUND");
+  const name = `${(title || "meeting").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 80) || "meeting"}.mp4`;
+  const signed = await supabase.storage.from("meeting-recordings").createSignedUrl(data.storage_path, 600, { download: name });
+  if (signed.error) throw signed.error;
+  return signed.data.signedUrl;
+}

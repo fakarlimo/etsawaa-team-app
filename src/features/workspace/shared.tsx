@@ -1,3 +1,4 @@
+import { SourceLabel } from '../../ui/SourceIcon';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router, type Href } from 'expo-router';
@@ -98,7 +99,7 @@ export function useWorkspaceColumns(kind: string, data: SalesData): Column[] {
     ] : []),
     { key: 'last_activity', label: 'Last worked on', render: (r) => (r.last_activity_at ? `${cairoDate(r.last_activity_at) === today ? t('Today') : when(r.last_activity_at)} · ${t(kindName[r.last_activity_kind as string] || 'Comment')}` : t('Never worked on')) },
     ...(kind === 'merchant' ? [{ key: 'visible_to', label: 'Who sees it now', render: (r: Row) => (r.hidden ? <Tag tone="gray" text={t('Hidden (pulled back)')} /> : r.visible_to ? <Tag tone="blue" text={names(r.visible_to) || '—'} /> : t('Shown to the owner')) }] : []),
-    { key: 'source', label: 'Source', render: (r) => (r.source ? t(r.source) : '—') },
+    { key: 'source', label: 'Source', render: (r) => <SourceLabel name={r.source} text={r.source ? t(r.source) : undefined} /> },
     { key: 'last_comment', label: 'Comments', render: (r) => { const at = data.lastContact.get(r.id); return data.comments.find((x) => x.business_id === r.id && x.created_at === at)?.body || '—'; } },
   ];
 }

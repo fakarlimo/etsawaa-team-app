@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useRows } from '../portal/lib/api';
-import { dateText, today, type Row } from '../portal/lib/domain';
+import { dateText, money, today, type Row } from '../portal/lib/domain';
 import { label } from '../portal/lib/i18n';
 import { isBuiltInStatus, statusLabel } from '../portal/lib/status-labels';
 import { useTheme } from '../theme/ThemeProvider';
@@ -29,18 +29,32 @@ export type Column = { key: string; label: string; render?: (r: Row) => ReactNod
  * A website table on a phone: one card per row. The first column is the card
  * title, the rest are label / value lines. A tap opens the row.
  */
-export function DataCards({ rows, columns, onRow, loading, error, retry, empty = 'No records yet', emptyText, trailing, selection, onSelection }: {
+export function DataCards({ rows, columns, onRow, loading, error, retry, empty = 'No records yet', emptyText, trailing, selection, onSelection, totalKey }: {
   rows: Row[]; columns: Column[]; onRow?: (r: Row) => void; loading?: boolean; error?: boolean; retry?: () => void;
   empty?: string; emptyText?: string; trailing?: (r: Row) => ReactNode;
   /** Selectable cards: the ids picked, and the setter. A circle at the start of each card toggles it. */
   selection?: string[]; onSelection?: (ids: string[]) => void;
+  /** Money lists (website 35535c7): the row field to add up; the total of the rows shown sits above the cards. */
+  totalKey?: string;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { c } = useTheme();
   const cols = columns.filter((x) => !x.hide);
   if (loading) return <View style={{ gap: 10 }}>{[0, 1, 2, 3].map((i) => <Bone key={i} style={{ height: 96, borderRadius: 20 }} />)}</View>;
   if (error) return <View style={{ gap: 10, alignItems: 'center' }}><Empty icon="cloud-off" title={t('Something went wrong')} />{retry ? <Button kind="soft" title={t('Retry')} onPress={retry} /> : null}</View>;
-  if (!rows.length) return <Empty icon="inbox" title={t(empty)} text={emptyText ? t(emptyText) : undefined} />;
+  const totals = totalKey ? Object.entries(rows.reduce<Record<string, number>>((sum, r) => {
+    const cur = String(r.currency || 'EGP');
+    sum[cur] = (sum[cur] || 0) + (Number(r[totalKey]) || 0);
+    return sum;
+  }, {})) : [];
+  const totalBar = totalKey ? (
+    <HRow gap={10} style={{ backgroundColor: c.brandSoft, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10 }}>
+      <Txt v="small" style={{ fontFamily: font.bold }}>{t('Total')}</Txt>
+      <Txt v="bodyBold" style={{ flex: 1 }}>{(totals.length ? totals : [['EGP', 0] as [string, number]]).map(([cur, amount]) => money(amount, cur, i18n.language)).join(' · ')}</Txt>
+      <Txt v="xs" color={c.inkMuted}>{t('{{count}} items', { count: rows.length })}</Txt>
+    </HRow>
+  ) : null;
+  if (!rows.length) return <View style={{ gap: 10 }}>{totalBar}<Empty icon="inbox" title={t(empty)} text={emptyText ? t(emptyText) : undefined} /></View>;
   const value = (col: Column, r: Row): ReactNode => {
     const v = col.render ? col.render(r) : r[col.key];
     if (v === null || v === undefined || v === '') return '—';
@@ -49,6 +63,7 @@ export function DataCards({ rows, columns, onRow, loading, error, retry, empty =
   const [head, ...rest] = cols;
   return (
     <View style={{ gap: 10 }}>
+      {totalBar}
       {rows.map((r, i) => {
         const title = value(head, r);
         return (

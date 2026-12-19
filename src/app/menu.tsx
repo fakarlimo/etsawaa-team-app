@@ -42,7 +42,7 @@ export default function Menu() {
     ] },
     ...(admin ? [{ title: 'Finance', items: [['/pay-run', 'Pay salaries', 'banknote'], ['/reward-run', 'Pay rewards', 'gift'], ['/expenses', 'Expenses', 'credit-card'], ['/subscriptions', 'Subscriptions', 'calendar-days'], ['/finance', 'Finance', 'wallet']] as Item[] }] : []),
     { title: 'General', items: [
-      ...(admin ? [['/reports', 'Reports', 'file-chart-column'], ['/meetings/all', 'All meetings', 'video'], ['/users', 'Users', 'user-round'], ['/settings', 'Settings', 'settings'], ['/audit', 'Audit log', 'activity']] as Item[] : []),
+      ...(admin ? [['/reports', 'Reports', 'file-chart-column'], ['/users', 'Users', 'user-round'], ['/settings', 'Settings', 'settings'], ['/audit', 'Audit log', 'activity']] as Item[] : []),
       ['/app-settings', 'menu.appSettings', 'smartphone'],
     ] },
   ];

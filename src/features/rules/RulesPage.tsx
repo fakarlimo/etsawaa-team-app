@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { errorText } from '../../portal/lib/api';
 import { isAdminRole } from '../../portal/lib/domain';
 import {
+  localizeRules,
   cleanRules, groupItems, move, newId, newItem, newSection, ruleIcons, ruleKinds, ruleTones,
   useCompanyRules, useSaveRules, type RuleIcon, type RuleItem, type RuleKind, type RuleSection, type RuleTone, type RulesDoc,
 } from '../../portal/lib/company-rules';
@@ -69,7 +70,7 @@ export function RulesPage() {
   if (draft && !preview) return <RulesEditor draft={draft} setDraft={setDraft} expected={record.updated_at} changed={changed}
     onPreview={() => setPreview(true)} onClose={() => { original.current = JSON.stringify(draft); setDraft(null); }} />;
 
-  const doc = draft ?? record.content;
+  const doc = localizeRules(draft ?? record.content, i18n.language);
   const updated = new Intl.DateTimeFormat(i18n.language === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'long', timeZone: 'Africa/Cairo' }).format(new Date(record.updated_at));
   const jump = (id: string) => scroll.current?.scrollTo({ y: Math.max(0, (tops.current[id] ?? 0) - 8), animated: true });
   return (
@@ -301,7 +302,7 @@ function ItemEditor({ item, first, last, onChange, onMove, onDelete }: {
       <HRow gap={6} style={{ alignItems: 'flex-end' }}>
         <View style={{ flex: 1 }}><Picker label={t('Item type')} value={item.kind} options={kinds} onChange={(kind) => {
           const fresh = newItem(kind);
-          onChange({ ...fresh, id: item.id, text: item.text, value: item.value, note: item.note, tone: item.tone ?? fresh.tone });
+          onChange({ ...fresh, id: item.id, text: item.text, value: item.value, note: item.note, text_en: item.text_en, value_en: item.value_en, note_en: item.note_en, tone: item.tone ?? fresh.tone });
         }} /></View>
         {withTone ? <View style={{ flex: 1 }}><Picker label={t('Color')} value={item.tone ?? 'neutral'} options={tones} onChange={(tone) => onChange({ ...item, tone })} /></View> : null}
       </HRow>

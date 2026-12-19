@@ -10,9 +10,26 @@ export type RuleTone = (typeof ruleTones)[number];
 export const ruleIcons = ["book", "graduation", "clock", "alert", "calendar", "logout", "wallet", "shield", "users", "star", "briefcase", "phone"] as const;
 export type RuleIcon = (typeof ruleIcons)[number];
 
-export type RuleItem = { id: string; kind: RuleKind; text: string; value?: string; note?: string; tone?: RuleTone };
-export type RuleSection = { id: string; title: string; icon?: RuleIcon; items: RuleItem[] };
-export type RulesDoc = { title: string; intro?: string; sections: RuleSection[] };
+// The *_en fields are the optional English text (website f6e883b); Arabic is the fallback.
+export type RuleItem = { id: string; kind: RuleKind; text: string; value?: string; note?: string; tone?: RuleTone; text_en?: string; value_en?: string; note_en?: string };
+export type RuleSection = { id: string; title: string; icon?: RuleIcon; items: RuleItem[]; title_en?: string };
+export type RulesDoc = { title: string; intro?: string; sections: RuleSection[]; title_en?: string; intro_en?: string };
+
+/** The document in the reader's language: English where it is written, Arabic otherwise. */
+export function localizeRules(doc: RulesDoc, lang: string): RulesDoc {
+  if (lang === "ar") return doc;
+  const en = (v: string | undefined, fallback: string | undefined) => v?.trim() || fallback;
+  return {
+    ...doc,
+    title: en(doc.title_en, doc.title) || "",
+    intro: en(doc.intro_en, doc.intro),
+    sections: doc.sections.map((s) => ({
+      ...s,
+      title: en(s.title_en, s.title) || "",
+      items: s.items.map((i) => ({ ...i, text: en(i.text_en, i.text) || "", value: en(i.value_en, i.value), note: en(i.note_en, i.note) })),
+    })),
+  };
+}
 export type RulesRecord = { content: RulesDoc; updated_at: string; updated_by?: string | null };
 
 export const newId = () => Math.random().toString(36).slice(2, 10);

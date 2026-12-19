@@ -9,7 +9,8 @@ import { randomUUID } from 'expo-crypto';
 import { useTranslation } from 'react-i18next';
 import { command, errorText } from '../../portal/lib/api';
 import { dateText, isAdminRole, type Row } from '../../portal/lib/domain';
-import { coverUrl, removeFiles, uploadFile, useProfilePhoto } from '../../portal/lib/media-store';
+import { afterAvatarChange, coverUrl, removeFiles, uploadFile, useProfilePhoto } from '../../portal/lib/media-store';
+import { useQueryClient } from '@tanstack/react-query';
 import { newProfileTab, profileTabs } from '../../portal/lib/profile-path';
 import { useTeam } from '../../portal/features/team/team-api';
 import { useStaffGrowth, useStaffGrowthBadges } from '../../portal/features/staff/StaffGrowthApi';
@@ -62,6 +63,7 @@ function PersonContent({ person, loading, refetch, tabbed, initialTab }: { perso
   const cover = coverUrl(person.cover_path);
   const [composer, setComposer] = useState(false);
   const [feed, setFeed] = useState<'all' | 'mine'>('all');
+  const client = useQueryClient();
   const [viewer, setViewer] = useState<string | null>(null);
   const [photoMenu, setPhotoMenu] = useState<'avatar' | 'cover' | null>(null);
   const [chatSettings, setChatSettings] = useState(false);
@@ -87,6 +89,7 @@ function PersonContent({ person, loading, refetch, tabbed, initialTab }: { perso
       catch (e) { await removeFiles(bucket, [path]).catch(() => undefined); throw e; }
       const old = kind === 'avatar' ? person.avatar_path : person.cover_path;
       if (old) await removeFiles(bucket, [old]).catch(() => undefined);
+      if (kind === 'avatar') afterAvatarChange(client, path, img.uri);
       toast(t('Saved successfully')); await after();
     } catch (e) { toast(errorText(e)); } finally { setBusy(false); }
   }
@@ -96,6 +99,7 @@ function PersonContent({ person, loading, refetch, tabbed, initialTab }: { perso
       if (kind === 'avatar') await command('clear_avatar', {}); else await command('save_cover', { cover_path: null });
       const old = kind === 'avatar' ? person.avatar_path : person.cover_path;
       if (old) await removeFiles(kind === 'avatar' ? 'avatars' : 'covers', [old]).catch(() => undefined);
+      if (kind === 'avatar') afterAvatarChange(client, null);
       toast(t('Saved successfully')); await after();
     } catch (e) { toast(errorText(e)); } finally { setBusy(false); }
   }

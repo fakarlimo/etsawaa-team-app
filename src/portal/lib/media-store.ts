@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { File } from "expo-file-system";
 import { fetch as expoFetch } from "expo/fetch";
 import { supabase } from "./api";
@@ -79,4 +79,17 @@ export async function meetingRecordingLink(meetingId: string, title: string): Pr
   const signed = await supabase.storage.from("meeting-recordings").createSignedUrl(data.storage_path, 600, { download: name });
   if (signed.error) throw signed.error;
   return signed.data.signedUrl;
+}
+
+/**
+ * After my profile photo changes (website dc5ba4a): show the new picture at once from the local file,
+ * then refetch the lists that carry avatar paths so every screen picks up the new path.
+ */
+export function afterAvatarChange(client: QueryClient, path: string | null, localUri?: string) {
+  if (path && localUri) client.setQueryData(["staff-avatar", path], localUri);
+  const lists = new Set(["team-directory", "directory", "profile-colleagues", "team-profile", "staff-picker-directory", "meeting-eligible-people", "people-names", "team", "posts"]);
+  void client.invalidateQueries({ predicate: (q) => {
+    const [head, table] = q.queryKey as unknown[];
+    return lists.has(String(head)) || String(head).startsWith("hug-chat") || (head === "rows" && table === "profiles");
+  } });
 }

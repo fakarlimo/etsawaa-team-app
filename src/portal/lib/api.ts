@@ -59,6 +59,8 @@ const messages: Record<string, string> = {
   IDEMPOTENCY_CONFLICT: "This change was already submitted with different details. Refresh the page.",
   CANNOT_RATE_SELF: "CANNOT_RATE_SELF",
   NOT_ALLOWED: "You do not have permission to perform this action.",
+  SITE_ACTIVITY_UNAVAILABLE: "The store's activity is not available right now.",
+  SITE_ACTIVITY_LIMITED: "Too many store searches. Wait a minute and try again.",
   INVALID_PHONE: "Write an Egyptian mobile number of 11 digits, for example 01001234567.",
   INVALID_SESSION: "The Instance ID must start with ses_.",
   DUPLICATE_RECORD: "A matching record already exists.",

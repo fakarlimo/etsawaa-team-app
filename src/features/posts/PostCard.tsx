@@ -4,7 +4,7 @@ import { router, type Href } from 'expo-router';
 import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';
 import { errorText, rpc } from '../../portal/lib/api';
-import { feelings, postDateTime, postPath, type Post, type PostMedia } from '../../portal/lib/posts';
+import { feelingEmoji, feelings, postDateTime, postPath, type Post, type PostMedia } from '../../portal/lib/posts';
 import { useSession } from '../../state/session';
 import { useTheme } from '../../theme/ThemeProvider';
 import { font } from '../../theme/tokens';
@@ -29,7 +29,7 @@ function PostHead({ post, menu }: { post: Post; menu?: () => void }) {
       <View style={{ flex: 1, gap: 1 }}>
         <Txt v="body">
           <Txt v="bodyBold" onPress={() => router.push(profileOf(post.author.id))}>{post.author.full_name}</Txt>
-          {post.feeling && feelings[post.feeling] ? <Txt v="body" color={c.inkMuted}> · {t(feelings[post.feeling])}</Txt> : null}
+          {post.feeling && feelings[post.feeling] ? <Txt v="body" color={c.inkMuted}> · {feelingEmoji[post.feeling]?.emoji} {t(feelings[post.feeling])}</Txt> : null}
           {post.mentions.length ? <Txt v="body" color={c.inkMuted}> {t('with')} {post.mentions.map((m, i) => (
             <Txt key={m.id} v="bodyBold" color={c.blue} onPress={() => router.push(profileOf(m.id))}>{i ? sep : ''}{m.full_name}</Txt>
           ))}</Txt> : null}

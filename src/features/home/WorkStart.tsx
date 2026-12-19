@@ -1,32 +1,26 @@
 import { useMemo, useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { I18nManager, Pressable, View } from 'react-native';
-import { router, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { command, useEmployeeAccountPauses, useRows } from '../../portal/lib/api';
 import { money, type Row } from '../../portal/lib/domain';
 import { ruleFor } from '../staff/Attendance';
 import { SearchField } from '../../ui/controls';
+import { toast } from '../../ui/Overlays';
 import { awayInPeriod, hideAway } from '../../portal/lib/staff-visibility';
 import { SuspendedToggle } from '../staff/SuspendedToggle';
-import { employeeStarts, notStarted, shiftWorkDay, staffActivity, workDate, workTime, type ActivityKind } from '../../portal/lib/work-activity';
+import { employeeStarts, notStarted, shiftWorkDay, staffActivity, workDate, workTime } from '../../portal/lib/work-activity';
 import { useCairoDay } from '../../portal/lib/use-cairo-day';
 import { useWorkActivity } from '../../portal/lib/use-work-activity';
 import { useTheme } from '../../theme/ThemeProvider';
 import { font } from '../../theme/tokens';
-import { Button, Card, Icon, Progress, Row as HRow, Tag, Txt } from '../../ui/primitives';
+import { Button, Card, Icon, Row as HRow, Tag, Txt } from '../../ui/primitives';
 import { DateField } from '../../ui/DateField';
 import { PersonAvatar } from '../team/parts';
 
 const attendanceLabels: Record<string, string> = {
   present: 'Present, no activity recorded', paid_leave: 'On leave', unpaid_leave: 'On leave',
   absent: 'Absent', not_marked: 'Work attendance not recorded',
-};
-const kinds: Record<ActivityKind, { icon: string; label: string; tone: 'ok' | 'blue' | 'warn' | 'brand' }> = {
-  created: { icon: 'store', label: 'New merchant', tone: 'brand' },
-  comment: { icon: 'message-square', label: 'Activity comment', tone: 'blue' },
-  photo: { icon: 'image', label: 'Activity photo', tone: 'ok' },
-  voice: { icon: 'mic', label: 'Activity voice note', tone: 'warn' },
 };
 
 /**
@@ -82,31 +76,36 @@ export function WorkStart() {
   const egp = (v: unknown) => money(Number(v) || 0, 'EGP', i18n.language);
   const query = search.trim().toLowerCase();
   const matches = (name?: string) => !query || (name || '').toLowerCase().includes(query);
-  const cycleStats = (id: string) => {
+  // Website 8908b1c: on phones each person is two short lines, then icon numbers; tapping a number says what it means.
+  const chip = (icon: string, value: string, tip: string, color: string, onPress?: () => void) => (
+    <Pressable key={icon} accessibilityRole="button" accessibilityLabel={`${tip}: ${value}`} onPress={onPress ?? (() => toast(tip))}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: c.cardAlt, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 4 }}>
+      <Icon name={icon} size={14} color={color} /><Txt v="xs" color={color} style={{ fontFamily: font.bold }}>{value}</Txt>
+    </Pressable>
+  );
+  const cycleStats = (id: string, merchants?: number) => {
     const pay = payOf(id), tg = targetOf(id);
     const present = Number(pay?.present_days || 0) + Number(pay?.paid_leave_days || 0);
     const absent = Number(pay?.absent_days || 0) + Number(pay?.unpaid_leave_days || 0);
-    const cell = (label: string, value: string, color?: string, sub?: string) => (
-      <View style={{ flex: 1, minWidth: '46%', gap: 1 }}>
-        <Txt v="xs" color={c.inkMuted}>{label}</Txt>
-        <Txt v="small" color={color} style={{ fontFamily: font.bold }}>{value}</Txt>
-        {sub ? <Txt v="xs" color={c.inkMuted}>{sub}</Txt> : null}
-      </View>
-    );
+    const penalties = Number(pay?.penalties || 0);
+    const tip = t('Target this cycle: {{approved}} of {{target}} merchants', { approved: tg.approved, target: tg.target });
     return (
-      <View style={{ gap: 8, borderTopWidth: 1, borderTopColor: c.line, paddingTop: 8 }}>
-        <View style={{ gap: 4 }}>
-          <HRow style={{ justifyContent: 'space-between' }}>
-            <Txt v="xs" color={c.inkMuted}>{t('Target this cycle')}</Txt>
-            <Txt v="xs" style={{ fontFamily: font.bold }}>{tg.target ? `${num(tg.percent)}% · ${t('{{approved}} of {{target}}', { approved: num(tg.approved), target: num(tg.target) })}` : t('No target set')}</Txt>
-          </HRow>
-          {tg.target ? <Progress value={tg.percent} tone={tg.percent >= 100 ? 'ok' : tg.percent >= 50 ? 'blue' : 'brand'} /> : null}
+      <View style={{ gap: 6 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {merchants != null ? chip('store', num(merchants), t('Merchants worked on that day'), c.brand) : null}
+          {pay ? <>
+            {chip('calendar-check', num(present), t('Days present this cycle, paid leave included'), c.ok)}
+            {chip('calendar-x', num(absent), t('Days absent this cycle, unpaid leave included'), absent ? c.brand : c.inkMuted)}
+            {chip('gavel', num(penalties), t('Penalties this cycle in EGP'), penalties ? c.brand : c.inkMuted)}
+            {chip('wallet', num(Number(pay.amount || 0)), pay.base_salary != null ? t('Salary earned so far this cycle in EGP, out of {{amount}}', { amount: egp(pay.base_salary) }) : t('Salary earned so far this cycle in EGP'), c.blue)}
+          </> : null}
         </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {cell(t('Attendance this cycle'), pay ? `${t('{{count}} present', { count: present })} · ${t('{{count}} absent', { count: absent })}` : '—', absent ? c.brand : undefined)}
-          {cell(t('Penalties'), pay ? egp(pay.penalties) : '—', Number(pay?.penalties) ? c.brand : undefined)}
-          {cell(t('Salary so far'), pay ? egp(pay.amount) : '—', undefined, pay && pay.base_salary != null ? t('of {{amount}}', { amount: egp(pay.base_salary) }) : undefined)}
-        </View>
+        {tg.target ? <Pressable accessibilityLabel={tip} onPress={() => toast(tip)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: c.cardAlt, overflow: 'hidden' }}>
+            <View style={{ width: `${Math.min(100, tg.percent)}%`, height: '100%', borderRadius: 3, backgroundColor: tg.percent >= 100 ? c.ok : tg.percent >= 50 ? c.blue : c.brand }} />
+          </View>
+          <Txt v="xs" style={{ fontFamily: font.bold }}>{num(tg.percent)}%</Txt>
+        </Pressable> : <Txt v="xs" color={c.inkMuted}>{t('No target set')}</Txt>}
       </View>
     );
   };
@@ -114,7 +113,6 @@ export function WorkStart() {
   const loading = queries.some((q) => q.isLoading);
   const error = queries.some((q) => q.isError);
   const earliest = started[0];
-  const tone = (k: 'ok' | 'blue' | 'warn' | 'brand') => ({ ok: [c.okSoft, c.ok], blue: [c.blueSoft, c.blue], warn: [c.warnSoft, c.warn], brand: [c.brandSoft, c.brand] }[k]);
   const stat = (icon: string, label: string, value: string, sub: string) => (
     <View style={{ flex: 1, minWidth: '46%', backgroundColor: c.cardAlt, borderRadius: 16, padding: 12, gap: 2 }}>
       <HRow gap={6}><Icon name={icon} size={15} color={c.brand} /><Txt v="xs" color={c.inkMuted}>{label}</Txt></HRow>
@@ -147,38 +145,22 @@ export function WorkStart() {
           {started.map((s) => {
             const p = person(s.author_id);
             if (!matches(p?.full_name)) return null;
-            const k = kinds[s.first.kind as ActivityKind] ?? kinds.comment;
-            const [bg, fg] = tone(k.tone);
             return (
-              <View key={s.author_id} style={{ borderRadius: 16, borderWidth: 1, borderColor: c.line, borderStartWidth: 4, borderStartColor: c.brand, padding: 12, gap: 8 }}>
+              <View key={s.author_id} style={{ borderRadius: 14, borderWidth: 1, borderColor: c.line, borderStartWidth: 4, borderStartColor: c.brand, padding: 10, gap: 8 }}>
                 <HRow gap={10}>
-                  <PersonAvatar person={p ?? { full_name: '' }} size={44} story={s.author_id} />
-                  <View style={{ flex: 1 }}>
-                    <Txt v="bodyBold" lines={1}>{p?.full_name || t('Unknown person')}</Txt>
-                    <Txt v="xs" color={c.inkMuted} lines={1}>{t(p?.job_title || employees.data?.find((e) => e.id === s.author_id)?.title || '')}</Txt>
-                  </View>
+                  <PersonAvatar person={p ?? { full_name: '' }} size={36} story={s.author_id} />
+                  <Txt v="bodyBold" lines={1} style={{ flex: 1 }}>{p?.full_name || t('Unknown person')}</Txt>
                   <Txt v="bodyBold">{workTime(s.first.created_at, i18n.language)}</Txt>
                 </HRow>
-                <Txt v="xs" color={c.inkMuted}>{t('Started on merchant')}</Txt>
-                <HRow gap={8} style={{ flexWrap: 'wrap' }}>
-                  <Pressable onPress={() => router.push(`/merchants/${s.first.business_id}` as Href)}><Txt v="bodyBold" color={c.blue}>{s.first.business_name}</Txt></Pressable>
-                  <HRow gap={4} style={{ backgroundColor: bg, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 }}>
-                    <Icon name={k.icon} size={13} color={fg} /><Txt v="xs" color={fg} style={{ fontFamily: font.bold }}>{t(k.label)}</Txt>
-                  </HRow>
-                </HRow>
-                <Txt v="small" color={c.brand} style={{ fontFamily: font.bold }}>{t(day === today ? '{{count}} merchants today' : '{{count}} merchants on day', { count: s.merchantIds.size })}</Txt>
-                {cycleStats(s.author_id)}
+                {cycleStats(s.author_id, s.merchantIds.size)}
               </View>
             );
           })}
           {idle.filter((p) => matches(p.full_name)).map((p) => (
-            <View key={p.id} style={{ borderRadius: 16, borderWidth: 1, borderColor: c.line, padding: 12, gap: 8, opacity: 0.85 }}>
+            <View key={p.id} style={{ borderRadius: 14, borderWidth: 1, borderColor: c.line, padding: 10, gap: 8, opacity: 0.85 }}>
               <HRow gap={10}>
-                <PersonAvatar person={p} size={44} story={p?.id} />
-                <View style={{ flex: 1 }}>
-                  <HRow gap={6}><Txt v="bodyBold" lines={1} style={{ flexShrink: 1 }}>{p.full_name}</Txt>{p.active === false || p.suspended ? <Tag tone="warn" text={t('Suspended')} /> : null}</HRow>
-                  <Txt v="xs" color={c.inkMuted} lines={1}>{t(p.job_title || p.title || '')}</Txt>
-                </View>
+                <PersonAvatar person={p} size={36} story={p?.id} />
+                <HRow gap={6} style={{ flex: 1 }}><Txt v="bodyBold" lines={1} style={{ flexShrink: 1 }}>{p.full_name}</Txt>{p.active === false || p.suspended ? <Tag tone="warn" text={t('Suspended')} /> : null}</HRow>
                 <Txt v="small" color={c.inkMuted}>{t('Not started')}</Txt>
               </HRow>
               <Txt v="xs" color={c.inkMuted}>{t(attendanceLabels[p.attendance] || 'Work attendance not recorded')}</Txt>

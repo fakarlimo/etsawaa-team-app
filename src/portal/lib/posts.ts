@@ -6,6 +6,13 @@ export const feelings = {
   loved: "Feeling loved", motivated: "Feeling motivated", tired: "Feeling tired", sad: "Feeling sad",
 } as const;
 export type Feeling = keyof typeof feelings;
+/** The emoji shown with each feeling (website 8908b1c); code is the Noto animated emoji name, like the reactions. */
+export const feelingEmoji: Record<Feeling, { emoji: string; code: string }> = {
+  happy: { emoji: "\u{1F60A}", code: "1f60a" }, proud: { emoji: "\u{1F60C}", code: "1f60c" },
+  grateful: { emoji: "\u{1F64F}", code: "1f64f" }, excited: { emoji: "\u{1F929}", code: "1f929" },
+  loved: { emoji: "\u{1F970}", code: "1f970" }, motivated: { emoji: "\u{1F4AA}", code: "1f4aa" },
+  tired: { emoji: "\u{1F634}", code: "1f634" }, sad: { emoji: "\u{1F622}", code: "1f622" },
+};
 export type PostPerson = { id: string; full_name: string; avatar_path?: string | null };
 export type PostMedia = {
   id: string; storage_path: string; media_type: "photo" | "video"; width: number; height: number;

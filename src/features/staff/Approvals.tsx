@@ -24,7 +24,7 @@ export function ApprovalsPage() {
   const mutation = useCommand();
   const admin = isAdminRole(profile?.role);
   const names = (id: string) => profiles.find((p) => p.id === id)?.full_name || t('Employee');
-  const rows = (query.data ?? []).filter((r) => r.kind === 'document').filter((r) => !status || r.status === status)
+  const rows = (query.data ?? []).filter((r) => !status || r.status === status)
     .map<Row>((r) => ({ ...r, name: names(r.employee_id), submitter: names(r.submitted_by), amount: r.payload.amount, reason: r.payload.reason || r.payload.note, day: r.payload.day || r.payload.effective_on }));
   const dups = duplicates.filter((r) => !status || r.status === status).map<Row>((r) => ({ ...r, name: r.candidate?.name }));
   return (

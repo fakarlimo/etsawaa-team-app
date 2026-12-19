@@ -12,12 +12,13 @@ export function profilePath(person?: PersonAddress | null, tab?: string, own = f
 export function profileTabs({ own, admin, hasPay, stars, administrator }: {
   own: boolean; admin: boolean; hasPay: boolean; stars: boolean; administrator: boolean;
 }) {
-  const work = own && (!admin || stars || hasPay);
-  void administrator;
+  // Website 8908b1c: the "Rating" tab (ratings and stars) is for non-administrators; payout methods live in Settings.
+  const work = own && !administrator && (!admin || stars);
+  void hasPay;
   return [
     { id: "posts", label: "Posts" },
     { id: "about", label: "About" },
-    ...(work ? [{ id: "work", label: "My work" }] : []),
+    ...(work ? [{ id: "work", label: "Rating" }] : []),
     ...(own ? [{ id: "settings", label: "Settings" }] : []),
   ];
 }
@@ -27,7 +28,7 @@ export function newProfileTab(old?: string | null) {
   const map: Record<string, string> = {
     events: "posts", media: "posts", achievements: "posts", posts: "posts",
     details: "about", documents: "about", about: "about",
-    ratings: "work", stars: "work", payout: "work", work: "work",
+    ratings: "work", stars: "work", payout: "settings", work: "work",
     security: "settings", privacy: "settings", notifications: "settings", settings: "settings",
   };
   return old ? map[old.replace(/^#/, "")] : undefined;

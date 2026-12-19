@@ -26,7 +26,7 @@ import { useChatStories } from '../chats/StoriesStrip';
 import { PostComposer } from '../posts/PostComposer';
 import { PostList } from '../posts/Pages';
 import { AdminBadge, showsAdminBadge } from '../../ui/AdminBadge';
-import { ColleaguesStrip } from './Colleagues';
+import { Chips } from '../../ui/controls';
 import { IdentityDocuments, LevelStars, MyRatings, NotificationPreferences, PayoutMethods, ProfileDetails, SecurityPanel, StaffGrowthDetails, TrainingBadge, useHasPay } from './parts';
 import { NOTIFY_CHANNELS, NOTIFY_EVENTS } from './notify-events';
 
@@ -60,6 +60,7 @@ function PersonContent({ person, loading, refetch, tabbed, initialTab }: { perso
   const avatar = useProfilePhoto(person.avatar_path);
   const cover = coverUrl(person.cover_path);
   const [composer, setComposer] = useState(false);
+  const [feed, setFeed] = useState<'all' | 'mine'>('all');
   const [viewer, setViewer] = useState<string | null>(null);
   const [photoMenu, setPhotoMenu] = useState<'avatar' | 'cover' | null>(null);
   const [chatSettings, setChatSettings] = useState(false);
@@ -100,11 +101,11 @@ function PersonContent({ person, loading, refetch, tabbed, initialTab }: { perso
 
   const postsTab = (
     <View style={{ gap: 12 }}>
-      {own ? <ColleaguesStrip person={person} admin={me?.role === 'administrator'} /> : null}
       {own ? <Pressable onPress={() => setComposer(true)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: c.card, borderRadius: 20, padding: 12 }}>
-        <Avatar uri={avatar} name={person.full_name} size={36} /><Txt v="body" color={c.inkMuted} style={{ flex: 1 }}>{t('Write a post…')}</Txt><Icon name="image-plus" size={20} color={c.brand} />
+        <Avatar uri={avatar} name={person.full_name} size={36} /><Txt v="body" color={c.inkMuted} style={{ flex: 1 }}>{t("What's on your mind?")}</Txt><Icon name="image-plus" size={20} color={c.ok} /><Icon name="smile" size={20} color={c.warn} />
       </Pressable> : null}
-      {id ? <PostList author={id} /> : null}
+      {own ? <Chips<'all' | 'mine'> bleed={false} value={feed} onChange={setFeed} items={[{ key: 'all', label: t('Feed') }, { key: 'mine', label: t('My posts') }]} /> : null}
+      {id ? <PostList key={own ? feed : 'person'} author={own && feed === 'all' ? undefined : id} /> : null}
     </View>
   );
   const aboutTab = (
@@ -117,11 +118,11 @@ function PersonContent({ person, loading, refetch, tabbed, initialTab }: { perso
     <View style={{ gap: 12 }}>
       {!admin ? <MyRatings /> : null}
       {starsOn ? <StaffGrowthDetails profileId={id} /> : null}
-      {hasPay ? <PayoutMethods profileId={id} /> : null}
     </View>
   );
   const settingsTab = (
     <View style={{ gap: 12 }}>
+      {hasPay ? <PayoutMethods profileId={id} /> : null}
       <SecurityPanel />
       <Button kind="soft" icon="shield-check" title={t('Chat privacy')} onPress={() => router.push('/chat-privacy' as Href)} />
       {admin ? <NotificationPreferences userId={id} events={NOTIFY_EVENTS} channels={NOTIFY_CHANNELS} /> : null}

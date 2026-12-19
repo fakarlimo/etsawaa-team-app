@@ -18,7 +18,7 @@ const ITEM = 64;
 
 /**
  * Own profile, above the composer: one row of colleagues that fits the width (never scrolls or wraps),
- * then "+N / Show all". An employee sees their team; an administrator sees everyone.
+ * then "+N / Show all" only when some do not fit (website b6c3d4c). An employee sees their team; an administrator sees everyone.
  * Only active people who are not suspended.
  */
 export function ColleaguesStrip({ person, admin }: { person: Row; admin: boolean }) {
@@ -31,25 +31,6 @@ export function ColleaguesStrip({ person, admin }: { person: Row; admin: boolean
   const [open, setOpen] = useState(false);
   const people = q.data ?? [];
   if (!people.length) return null;
-  // Like the website: 4 or fewer colleagues show as cards (photo, name, job title), with no "Show all".
-  if (people.length <= 4) return (
-    <Card style={{ gap: 8 }}>
-      <Txt v="h3">{t(admin ? 'All colleagues' : 'Your team colleagues')} <Txt v="small" color={c.inkMuted}>({people.length})</Txt></Txt>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {people.map((p) => (
-          <Pressable key={p.id} onPress={() => router.push(`/people/${p.id}` as Href)}
-            style={{ flexBasis: '48%', flexGrow: 1, alignItems: 'center', gap: 4, padding: 12, borderRadius: 18, backgroundColor: c.cardAlt }}>
-            <PersonAvatar person={p} size={64} story={p.id} />
-            <HRow gap={4} style={{ maxWidth: '100%' }}>
-              {showsAdminBadge(p) ? <AdminShield size={14} /> : null}
-              <Txt v="small" lines={1} style={{ fontFamily: font.bold, flexShrink: 1 }}>{p.full_name}</Txt>
-            </HRow>
-            {p.job_title ? <Txt v="xs" lines={1} color={c.inkMuted}>{t(p.job_title)}</Txt> : null}
-          </Pressable>
-        ))}
-      </View>
-    </Card>
-  );
   const fit = Math.max(1, Math.floor((width + 6) / (ITEM + 6)));
   const shown = people.length <= fit ? people : people.slice(0, fit - 1);
   const more = people.length - shown.length;
@@ -75,7 +56,6 @@ export function ColleaguesStrip({ person, admin }: { person: Row; admin: boolean
           </Pressable>
         ) : null}
       </View>
-      {more === 0 && people.length > 1 ? <Pressable onPress={() => setOpen(true)}><Txt v="small" color={c.blue}>{t('Show all')}</Txt></Pressable> : null}
       <AllColleagues visible={open} onClose={() => setOpen(false)} people={people} />
     </Card>
   );

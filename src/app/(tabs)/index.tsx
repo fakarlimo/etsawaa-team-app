@@ -1,6 +1,7 @@
 import { openPath } from '../../ui/nav';
 import { useJoin } from '../../features/meetings/useJoin';
 import { WorkStart } from '../../features/home/WorkStart';
+import { LiveMeetingBar } from '../../features/meetings/LiveMeetingBar';
 import { AttendanceQuickCard, useAttendanceToday } from '../../features/staff/AttendanceQuick';
 import { LatestPosts } from '../../features/posts/Pages';
 import { AnnouncementCard, AnnouncementForm, type Announcement } from '../../features/team/announcements';
@@ -64,6 +65,7 @@ export default function Home() {
   const cardW = width - 32;
 
   const top = (
+    <View>
       <Row gap={8} style={{ minHeight: 48 }}>
         <HeaderButton icon="menu" label={t('common.menu')} onPress={() => go('/menu')} />
         <Image source={require('../../../assets/brand/hug-logo.webp')} style={{ height: 40, width: 52 }} contentFit="contain" />
@@ -72,6 +74,8 @@ export default function Home() {
         <HeaderButton icon={dark ? 'sun' : 'moon'} label={t('common.theme')} onPress={() => setTheme(dark ? 'light' : 'dark')} />
         <HeaderButton icon="bell" label={t('common.notifications')} dot={h.unread > 0} onPress={() => go('/notifications')} />
       </Row>
+      <LiveMeetingBar />
+    </View>
   );
   const hero = (
     <View>

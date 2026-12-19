@@ -27,6 +27,7 @@ import { PostComposer } from '../posts/PostComposer';
 import { PostList } from '../posts/Pages';
 import { AdminBadge, showsAdminBadge } from '../../ui/AdminBadge';
 import { Chips } from '../../ui/controls';
+import { ColleaguesStrip } from './Colleagues';
 import { IdentityDocuments, LevelStars, MyRatings, NotificationPreferences, PayoutMethods, ProfileDetails, SecurityPanel, StaffGrowthDetails, TrainingBadge, useHasPay } from './parts';
 import { NOTIFY_CHANNELS, NOTIFY_EVENTS } from './notify-events';
 
@@ -101,6 +102,7 @@ function PersonContent({ person, loading, refetch, tabbed, initialTab }: { perso
 
   const postsTab = (
     <View style={{ gap: 12 }}>
+      {own ? <ColleaguesStrip person={person} admin={me?.role === 'administrator'} /> : null}
       {own ? <Pressable onPress={() => setComposer(true)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: c.card, borderRadius: 20, padding: 12 }}>
         <Avatar uri={avatar} name={person.full_name} size={36} /><Txt v="body" color={c.inkMuted} style={{ flex: 1 }}>{t("What's on your mind?")}</Txt><Icon name="image-plus" size={20} color={c.ok} /><Icon name="smile" size={20} color={c.warn} />
       </Pressable> : null}

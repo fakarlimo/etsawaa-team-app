@@ -3,7 +3,8 @@ import { Pressable, View } from 'react-native';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import { useTranslation } from 'react-i18next';
-import { errorText, rpc } from '../../portal/lib/api';
+import { errorText, rpc, useTeamDirectory } from '../../portal/lib/api';
+import { PersonAvatar } from '../team/parts';
 import { reactionMeta, REACTIONS, summarizeReactions, tapReaction, type Reaction, type ReactionRow } from '../../portal/lib/team';
 import { useTheme } from '../../theme/ThemeProvider';
 import { font } from '../../theme/tokens';
@@ -27,6 +28,9 @@ export function PostReactions({ kind, itemId, reactions, mine, onChanged, compac
   const [local, setLocal] = useState<{ mine: Reaction | null; at: number } | null>(null);
   const current = (local ? local.mine : (mine as Reaction | null)) ?? null;
   const summary = summarizeReactions(reactions);
+  // Website dcd80b4: each person's photo in the reactions list, from the team directory.
+  const directory = useTeamDirectory();
+  const photoOf = (id: string) => (directory.data ?? []).find((p) => p.id === id)?.avatar_path ?? null;
   const send = (next: Reaction | null, chosen: Reaction) => {
     setPicker(false);
     setLocal({ mine: next, at: Date.now() });
@@ -70,6 +74,7 @@ export function PostReactions({ kind, itemId, reactions, mine, onChanged, compac
       <Sheet visible={who} onClose={() => setWho(false)} title={t('{{count}} reactions', { count: summary.total })}>
         {reactions.map((r) => (
           <HRow key={r.profile_id} gap={10}>
+            <PersonAvatar person={{ full_name: r.full_name, avatar_path: photoOf(r.profile_id) }} size={36} />
             {REACTIONS.includes(r.reaction as Reaction) ? <Emoji r={r.reaction as Reaction} size={22} /> : null}
             <Txt v="body" style={{ flex: 1 }}>{r.full_name}</Txt>
           </HRow>

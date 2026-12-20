@@ -132,7 +132,14 @@ export function PayRunPage({ kind = 'payroll' }: { kind?: Kind }) {
     catch (e) { if (String((e as Error)?.message).includes('RATINGS_NOT_APPROVED')) setRatingBlocked(l.person.full_name); }
   };
   const title = t(reward ? 'Pay rewards' : 'Pay salaries');
-  const statusText = (l: Line) => (l.state === 'paid' ? t('Received {{date}}', { date: l.paidOn ? dateText(l.paidOn, i18n.language) : '' }) : l.state === 'due' ? t('Fixed, waiting to be received') : l.state === 'nothing' ? t('Nothing to pay') : l.state === 'review' ? t('Needs review') : t('Estimate'));
+  const statusText = (l: Line) => (l.state === 'paid' ? t('Received {{date}}', { date: l.paidOn ? dateText(l.paidOn, i18n.language) : '' }) : l.state === 'due' ? t('Fixed, waiting to be received') : l.state === 'nothing' ? t('Nothing to pay') : l.state === 'review' ? t('Needs review') : t(l.reasons.length ? 'Missing data' : 'Estimate'));
+  // Website 54f3239: the reasons show under the status, and tapping it explains what it means.
+  const statusExplain = (l: Line) => (l.state === 'paid' ? t('This amount was paid to the employee.')
+    : l.state === 'due' ? t('The amount is fixed and ready. Mark it paid when the employee receives it.')
+      : l.state === 'nothing' ? t('Nothing is due to this employee in this cycle.')
+        : l.state === 'review' ? t('The cycle has ended but the amount is not fixed yet. Check the reasons, then fix it.')
+          : l.reasons.length ? t('The amount is an estimate until these details are complete. It is fixed automatically on {{date}} when the data is complete.', { date: dateText(autoDay, i18n.language) })
+            : t('The amount is an estimate and can still change until the cycle ends on {{date}}.', { date: dateText(cycle?.ends_on, i18n.language) }));
   const statusTone = (l: Line) => (l.state === 'paid' ? 'ok' : l.state === 'due' ? 'blue' : l.state === 'review' ? 'warn' : 'gray') as 'ok' | 'blue' | 'warn' | 'gray';
   const selectable = dueLines.map((l) => l.statement!.id as string);
   return (
@@ -217,8 +224,8 @@ export function PayRunPage({ kind = 'payroll' }: { kind?: Kind }) {
                 </View>
               </View>
               {!reward && fixedAmount(l) === 0 && Number(l.data?.advances_carried) > 0 ? <Txt v="xs" color={c.warn}>{t('Advance carry', { amount: egp(l.data?.advances_carried), next: dateText(new Date(Date.parse(cycle.ends_on) + 86400000).toISOString().slice(0, 10), i18n.language) })}</Txt> : null}
+              <PayStatus tone={statusTone(l)} text={statusText(l)} reasons={l.reasons} explain={statusExplain(l)} />
               <HRow gap={8} style={{ flexWrap: 'wrap' }}>
-                <Tag tone={statusTone(l)} text={statusText(l)} />
                 {m ? <Txt v="xs" color={c.inkMuted} lines={1} style={{ flexShrink: 1 }}>{t(payoutName({ kind: m.kind, provider: m.provider }))} · {m.account}</Txt> : <Tag tone="warn" text={t('No payout method added')} />}
               </HRow>
               <HRow gap={8} style={{ flexWrap: 'wrap' }}>
@@ -238,6 +245,19 @@ export function PayRunPage({ kind = 'payroll' }: { kind?: Kind }) {
       </>}
       {transfer ? <TransferSheet person={transfer.person} statement={transfer.statement} onClose={() => setTransfer(null)} /> : null}
     </Screen>
+  );
+}
+
+/** The status with its reasons under it; tapping it shows what the status means. */
+function PayStatus({ tone, text, reasons, explain }: { tone: 'ok' | 'blue' | 'warn' | 'gray'; text: string; reasons: string[]; explain: string }) {
+  const { c } = useTheme();
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={{ gap: 4, alignItems: 'flex-start' }}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} hitSlop={8} onPress={() => setOpen(!open)}><Tag icon="info" tone={tone} text={text} /></Pressable>
+      {reasons.map((r) => <Txt key={r} v="xs" color={c.brand}>{r}</Txt>)}
+      {open ? <Txt v="small" color={c.inkMuted}>{explain}</Txt> : null}
+    </View>
   );
 }
 

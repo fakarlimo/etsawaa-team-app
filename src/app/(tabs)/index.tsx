@@ -1,7 +1,6 @@
 import { openPath } from '../../ui/nav';
 import { useJoin } from '../../features/meetings/useJoin';
 import { WorkStart } from '../../features/home/WorkStart';
-import { TodayActivity } from '../../features/home/TodayActivity';
 import { LiveMeetingBar } from '../../features/meetings/LiveMeetingBar';
 import { AttendanceQuickCard, useAttendanceToday } from '../../features/staff/AttendanceQuick';
 import { LatestPosts } from '../../features/posts/Pages';
@@ -111,7 +110,6 @@ export default function Home() {
   return (
     <Screen top={top} hero={hero} tabbed loading={h.loading} onRefresh={() => void h.refetch()} refreshing={h.refreshing}>
       {h.admin ? <WorkStart /> : null}
-      {h.admin ? <TodayActivity /> : null}
       {h.nextMeeting ? (
         <Card onPress={() => go(`/meetings/${h.nextMeeting!.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <IconBox name="video" tone="blue" />

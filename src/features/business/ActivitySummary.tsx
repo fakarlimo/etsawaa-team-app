@@ -15,6 +15,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { font } from '../../theme/tokens';
 import { Card, Empty, Icon, Row as HRow, Tag, Txt } from '../../ui/primitives';
 import { LevelStars } from '../profile/parts';
+import { useDayActivity } from '../home/TodayActivity';
 import { SuspendedToggle, useStaffDirectory } from '../staff/SuspendedToggle';
 import { PersonAvatar } from '../team/parts';
 
@@ -38,6 +39,8 @@ export function ActivitySummary({ day, author, activity, prior, onboarded, onAut
   const today = useCairoDay();
   const byId = new Map(profiles.map((p) => [String(p.id), { ...p, ...directory.find((d) => d.id === p.id) }]));
   const suspended = (id: string) => { const p = byId.get(id); return !!p && staffSuspended(p, pauses, today, { starts_on: day, ends_on: day }); };
+  // Website 5c83e30: products the store says each person's merchants added that day.
+  const store = useDayActivity(day, today, admin);
   const starts = employeeStarts(activity);
   const { shown, count } = hideAway(starts, { show, away: (s) => suspended(s.author_id), keep: (s) => s.author_id === author, hasRecords: () => day < today });
   const growth = useStaffGrowthBadges(shown.map((s) => s.author_id), admin).data;
@@ -85,6 +88,11 @@ export function ActivitySummary({ day, author, activity, prior, onboarded, onAut
               {firstTime !== null ? <Tag text={t('Followed up: {{count}}', { count: worked.size - firstTime })} /> : null}
               {joined !== null ? <Tag tone="blue" text={t('Onboarded: {{count}}', { count: joined })} /> : null}
               <Tag tone="red" text={t('Worked on total: {{count}}', { count: worked.size })} />
+              {admin ? <>
+                <Tag text={t('Added, not worked on: {{count}}', { count: [...s.createdIds].filter((id) => !worked.has(id)).length })} />
+                <Tag tone="red" text={t('Total in the table: {{count}}', { count: s.merchantIds.size })} />
+                {store.data || store.isError ? <Tag tone="ok" text={t('Products added: {{value}}', { value: store.data ? store.data.staff.filter((x) => x.staff_key === s.author_id).reduce((n, x) => n + x.products_added, 0) : '—' })} /> : null}
+              </> : null}
             </View>
           </Pressable>
         );

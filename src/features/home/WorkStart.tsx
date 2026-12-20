@@ -11,7 +11,7 @@ import { toast } from '../../ui/Overlays';
 import { awayInPeriod, hideAway } from '../../portal/lib/staff-visibility';
 import { SuspendedToggle } from '../staff/SuspendedToggle';
 import { useDayActivity } from './TodayActivity';
-import { WorkDayListSheet, joinedOn, type DayList } from './WorkDayLists';
+import { DayListSheet, EmployeeDaySheet, joinedOn, type DayList, type DayShared, type DayTab } from './WorkDayLists';
 import { employeeStarts, notStarted, shiftWorkDay, staffActivity, workDate, workTime } from '../../portal/lib/work-activity';
 import { useCairoDay } from '../../portal/lib/use-cairo-day';
 import { useWorkActivity } from '../../portal/lib/use-work-activity';
@@ -45,6 +45,7 @@ export function WorkStart() {
   const cycles = useRows('work_cycles'), rules = useRows('compensation_rules'), terms = useRows('employee_cycle_terms'), credits = useRows('target_credits');
   const [search, setSearch] = useState('');
   const [list, setList] = useState<DayList | null>(null);
+  const [focus, setFocus] = useState<{ id: string; tab?: DayTab } | null>(null);
   const rows = staffActivity(activity.data || [], profiles.data || []);
   const started = employeeStarts(rows);
   // People suspended or deactivated on this day are hidden unless asked for; whoever worked always shows.
@@ -59,6 +60,8 @@ export function WorkStart() {
     const p = id ? person(id) : undefined;
     return (i18n.language === 'en' ? p?.full_name_en || p?.full_name : p?.full_name) || fallback || t('Unknown person');
   };
+  const shared: DayShared = { day, rows, businesses: businesses.data || [], activity: store.data, storeError: store.isError, storeLoading: store.isLoading, person, name: nameOf };
+  const titleOf = (id: string) => person(id)?.job_title || employees.data?.find((e) => e.id === id)?.title || '';
   // Same as the website (ec066eb): target, attendance days, penalties and salary for the pay cycle that holds the chosen day.
   const cycle = useMemo(() => (cycles.data || []).find((x) => x.starts_on <= day && x.ends_on >= day), [cycles.data, day]);
   const people = [...started.map((s) => s.author_id), ...idle.map((p) => p.id)];
@@ -105,8 +108,8 @@ export function WorkStart() {
       <View style={{ gap: 6 }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {merchants != null ? chip('store', num(merchants), t('Merchants worked on that day'), c.brand) : null}
-          {chip('badge-check', num(joined), t('Merchants onboarded on this day'), joined ? c.ok : c.inkMuted, joined ? () => setList({ kind: 'joined', employee: id }) : undefined)}
-          {store.isError ? null : chip('package-plus', store.isLoading ? '…' : num(added), t('Products their merchants added on this day'), added ? c.brand : c.inkMuted, added ? () => setList({ kind: 'products', employee: id }) : undefined)}
+          {chip('badge-check', num(joined), t('Merchants onboarded on this day'), joined ? c.ok : c.inkMuted, joined ? () => setFocus({ id, tab: 'merchants' }) : undefined)}
+          {store.isError ? null : chip('package-plus', store.isLoading ? '…' : num(added), t('Products their merchants added on this day'), added ? c.brand : c.inkMuted, added ? () => setFocus({ id, tab: 'products' }) : undefined)}
           {pay ? <>
             {chip('calendar-check', num(present), t('Days present this cycle, paid leave included'), c.ok)}
             {chip('gavel', num(penalties), t('Penalties this cycle in EGP'), penalties ? c.brand : c.inkMuted)}
@@ -151,9 +154,9 @@ export function WorkStart() {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {stat('users', t('Started work'), t('{{started}} of {{total}}', { started: started.length, total: started.length + idle.length }), t('{{count}} have not started', { count: idle.length }))}
             {stat('clock-3', t('Earliest start'), earliest ? workTime(earliest.first.created_at, i18n.language) : '—', earliest ? person(earliest.author_id)?.full_name || t('Unknown person') : '—')}
-            {stat('store', t('Merchants worked on'), String(new Set(rows.map((r) => r.business_id)).size), t('{{count}} activities', { count: rows.length }))}
-            {stat('badge-check', t('Merchants onboarded'), num(joinedToday.length), t('Show the list'), () => setList({ kind: 'joined' }))}
-            {stat('package-plus', t('Products added'), store.isLoading ? '…' : store.isError ? '—' : num(store.data?.totals.products_added || 0), store.isError ? t("The store's activity is not available right now.") : t('Show the list'), store.isError ? undefined : () => setList({ kind: 'products' }))}
+            {stat('store', t('Merchants worked on'), String(new Set(rows.map((r) => r.business_id)).size), t('{{count}} activities', { count: rows.length }), () => setList('worked'))}
+            {stat('badge-check', t('Merchants onboarded'), num(joinedToday.length), t('Show the list'), () => setList('joined'))}
+            {stat('package-plus', t('Products added'), store.isLoading ? '…' : store.isError ? '—' : num(store.data?.totals.products_added || 0), store.isError ? t("The store's activity is not available right now.") : t('Show the list'), store.isError ? undefined : () => setList('products'))}
           </View>
           {!started.length && !idle.length ? <Txt v="small" color={c.inkMuted}>{t('No work activity')}</Txt> : null}
           {people.length > 6 ? <SearchField value={search} onChange={setSearch} placeholder={t('Search by name')} /> : null}
@@ -164,7 +167,7 @@ export function WorkStart() {
               <View key={s.author_id} style={{ borderRadius: 14, borderWidth: 1, borderColor: c.line, borderStartWidth: 4, borderStartColor: c.brand, padding: 10, gap: 8 }}>
                 <HRow gap={10}>
                   <PersonAvatar person={p ?? { full_name: '' }} size={36} story={s.author_id} />
-                  <Txt v="bodyBold" lines={1} style={{ flex: 1 }}>{p?.full_name || t('Unknown person')}</Txt>
+                  <Pressable accessibilityRole="button" accessibilityHint={t("Show this employee's day")} hitSlop={8} onPress={() => setFocus({ id: s.author_id })} style={{ flex: 1 }}><Txt v="bodyBold" lines={1}>{nameOf(s.author_id)}</Txt></Pressable>
                   <Txt v="bodyBold">{workTime(s.first.created_at, i18n.language)}</Txt>
                 </HRow>
                 {cycleStats(s.author_id, s.merchantIds.size)}
@@ -175,7 +178,7 @@ export function WorkStart() {
             <View key={p.id} style={{ borderRadius: 14, borderWidth: 1, borderColor: c.line, padding: 10, gap: 8, opacity: 0.85 }}>
               <HRow gap={10}>
                 <PersonAvatar person={p} size={36} story={p?.id} />
-                <HRow gap={6} style={{ flex: 1 }}><Txt v="bodyBold" lines={1} style={{ flexShrink: 1 }}>{p.full_name}</Txt>{p.active === false || p.suspended ? <SuspendedMark /> : null}</HRow>
+                <Pressable accessibilityRole="button" accessibilityHint={t("Show this employee's day")} hitSlop={8} onPress={() => setFocus({ id: p.id })} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}><Txt v="bodyBold" lines={1} style={{ flexShrink: 1 }}>{nameOf(p.id)}</Txt>{p.active === false || p.suspended ? <SuspendedMark /> : null}</Pressable>
                 <Txt v="small" color={c.inkMuted}>{t('Not started')}</Txt>
               </HRow>
               <Txt v="xs" color={c.inkMuted}>{t(attendanceLabels[p.attendance] || 'Work attendance not recorded')}</Txt>
@@ -184,7 +187,8 @@ export function WorkStart() {
           ))}
           <SuspendedToggle count={awayList.count} show={showAway} onToggle={() => setShowAway(!showAway)} />
         </>}
-      <WorkDayListSheet list={list} onClose={() => setList(null)} day={day} businesses={businesses.data || []} activity={store.data} name={nameOf} />
+      {list ? <DayListSheet list={list} onClose={() => setList(null)} shared={shared} /> : null}
+      {focus ? <EmployeeDaySheet employee={focus.id} initialTab={focus.tab} jobTitle={titleOf(focus.id)} onClose={() => setFocus(null)} shared={shared} /> : null}
     </Card>
   );
 }

@@ -129,7 +129,7 @@ export function MeetingPage({ id }: { id: string }) {
           {m.status === 'on_hold' ? <Tag icon="pause" tone="warn" text={t('On hold: join to open it again')} /> : null}
         </HRow>
         {returnToRoom && !ended ? <Button icon="video" title={t('Return to the meeting')} onPress={() => router.navigate(`/meetings/${id}/room` as Href)} />
-          : join.wait ? <Txt>{join.wait}</Txt> : join.allowed ? <Button icon={join.silent ? 'eye-off' : 'play'} title={t(join.silent ? 'Join silently' : 'Join')} onPress={() => router.push(`/meetings/${id}/room` as Href)} /> : null}
+          : join.wait ? <Txt>{join.wait}</Txt> : join.empty ? <Txt v="small">{t('Nobody is in the meeting right now. You can join silently when it continues.')}</Txt> : join.allowed ? <Button icon={join.silent ? 'eye-off' : 'play'} title={t(join.silent ? 'Join silently' : 'Join')} onPress={() => router.push(`/meetings/${id}/room` as Href)} /> : null}
       </View> : undefined}>
       {meeting ? <SwipeTabs items={[
         { key: 'recording', label: t('The recording'), render: () => recordingTab },

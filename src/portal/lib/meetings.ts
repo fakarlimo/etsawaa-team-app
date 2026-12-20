@@ -104,3 +104,12 @@ export function silentWatcher(m: Row, invites: Row[], me?: { id?: string; role?:
   if (!me?.id || me.role !== "administrator" || m.created_by === me.id) return false;
   return !invites.some((i) => i.meeting_id === m.id && i.profile_id === me.id);
 }
+
+/** True while the meeting's latest part is open, i.e. someone can be in the room (website f31f11a).
+ * A silent watcher never opens a room, so it can only join while this is true. */
+export function meetingRoomOpen(meetingId: string, parts: Row[]) {
+  const mine = parts.filter((p) => p.meeting_id === meetingId);
+  if (!mine.length) return false;
+  const latest = mine.reduce((a, b) => (b.part_no > a.part_no ? b : a));
+  return !latest.ended_at;
+}

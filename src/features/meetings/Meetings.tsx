@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { DownloadRecording } from './DownloadRecording';
 import { errorText, useCommand, useRows, useTeamDirectory } from '../../portal/lib/api';
 import { dateText, isAdminRole, type Row } from '../../portal/lib/domain';
-import { canJoinMeeting, meetingState, silentWatcher, untilParts, visibleMeetings } from '../../portal/lib/meetings';
+import { canJoinMeeting, meetingRoomOpen, meetingState, silentWatcher, untilParts, visibleMeetings } from '../../portal/lib/meetings';
 import { useSession } from '../../state/session';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Button, Card, Empty, Row as HRow, Tag, Txt } from '../../ui/primitives';
@@ -131,7 +131,8 @@ export function MeetingsList() {
     const state = meetingState(m, now);
     const host = m.created_by === profile?.id;
     const silent = silentWatcher(m, invites, profile);
-    const canJoin = silent ? m.status === 'live' : canJoinMeeting(m, { host, admin, now });
+    const roomEmpty = silent && m.status === 'live' && !meetingRoomOpen(m.id, parts);
+    const canJoin = silent ? m.status === 'live' && !roomEmpty : canJoinMeeting(m, { host, admin, now });
     const guests = (by.invitesOf.get(m.id) || []).map((i) => by.peopleById.get(i.profile_id)).filter(Boolean) as Row[];
     const invited = by.invitesOf.get(m.id) || [];
     const ids = by.presentOf.get(m.id) || new Set();
@@ -155,6 +156,7 @@ export function MeetingsList() {
           <Tag tone={m.recording_status === 'ready' ? 'ok' : m.recording_status === 'failed' ? 'red' : 'warn'} text={t(m.recording_status === 'ready' ? 'Recording ready' : m.recording_status === 'failed' ? 'Recording failed' : 'Recording is being prepared')} />
         </HRow> : null}
         {m.recording_status === 'ready' ? <DownloadRecording meetingId={m.id} title={m.title} /> : null}
+        {roomEmpty ? <Txt v="small" color={c.inkMuted}>{t('Nobody is in the meeting right now. You can join silently when it continues.')}</Txt> : null}
         {canJoin || (dropped && host) ? <HRow>
           {canJoin ? <Button icon={silent ? 'eye-off' : 'play'} title={t(silent ? 'Join silently' : 'Join')} style={{ flex: 1 }} onPress={() => router.push(`/meetings/${m.id}/room` as Href)} /> : null}
           {dropped && host ? <Button kind="ghost" title={t('Return to the meeting')} onPress={() => router.push(`/meetings/${m.id}/room` as Href)} /> : null}

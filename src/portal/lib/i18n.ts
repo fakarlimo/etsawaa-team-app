@@ -197,6 +197,7 @@ const ar: Record<string, string> = {
   "Collapse {{name}}": "طي قسم {{name}}",
   "Expand {{name}}": "فتح قسم {{name}}",
   "Work starts today": "بداية الشغل اليوم",
+  "Nobody is in the meeting right now. You can join silently when it continues.": "لا يوجد أحد في الاجتماع الآن. يمكنك الدخول بصمت عندما يستكمل.",
   "Merchants {{name}} onboarded": "التجار الذين ضمّهم {{name}}",
   "Products added": "المنتجات المضافة",
   "Products added by {{name}}'s merchants": "المنتجات التي أضافها تجار {{name}}",

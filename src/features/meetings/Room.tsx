@@ -65,9 +65,9 @@ export function MeetingRoomPage({ id }: { id: string }) {
   );
   if (join.silent) return (
     <Screen title={meeting.title} sub={`${dateText(meeting.starts_at, i18n.language, true)} · ${t('{{count}} minutes', { count: meeting.duration_minutes })}`}>
-      <Empty icon="eye-off" title={t(meeting.status === 'live' ? 'Join silently' : 'You can join silently once the meeting starts.')} text={meeting.status === 'live' ? t('You join silently: nobody in the meeting sees or hears you, and you are not counted as attending. You can watch and listen only.') : undefined} />
+      <Empty icon="eye-off" title={t(join.allowed ? 'Join silently' : join.empty ? 'Nobody is in the meeting right now. You can join silently when it continues.' : 'You can join silently once the meeting starts.')} text={join.allowed ? t('You join silently: nobody in the meeting sees or hears you, and you are not counted as attending. You can watch and listen only.') : undefined} />
       {error ? <Txt v="small" color={c.brand}>{error}</Txt> : null}
-      {meeting.status === 'live' ? <Button icon="eye-off" title={t(joining ? 'Connecting…' : 'Join silently')} disabled={joining} onPress={() => void enter()} /> : null}
+      {join.allowed ? <Button icon="eye-off" title={t(joining ? 'Connecting…' : 'Join silently')} disabled={joining} onPress={() => void enter()} /> : null}
       <Button kind="soft" title={t('Open')} onPress={() => router.replace(`/meetings/${id}` as Href)} />
     </Screen>
   );

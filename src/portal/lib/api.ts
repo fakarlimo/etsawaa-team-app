@@ -36,6 +36,7 @@ const messages: Record<string, string> = {
   MEETING_ENDED: "The meeting has ended.",
   ON_HOLD: "The meeting is on hold because nobody was in it. Join again to open it.",
   MEETING_PART_CLOSED: "This part of the meeting has closed.",
+  MEETING_EMPTY: "Nobody is in the meeting right now. You can join silently when it continues.",
   MICROPHONE_NOT_PUBLISHED: "This participant has no active microphone.",
   ROOM_CLOSE_FAILED: "Closing the room will be retried. Try again in a moment.",
   MEETING_NOT_OPEN: "The meeting room opens 15 minutes before the start.",

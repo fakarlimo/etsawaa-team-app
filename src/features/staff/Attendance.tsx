@@ -1,3 +1,4 @@
+import { SuspendedMark } from '../../ui/SuspendedMark';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -112,7 +113,7 @@ export function AttendancePage() {
           <Card key={e.id} style={{ gap: 8, opacity: off ? 0.5 : 1 }}>
             <HRow gap={10}>
               <PersonAvatar person={e} size={38} story={e.id} />
-              <View style={{ flex: 1 }}><Txt v="bodyBold">{e.full_name}</Txt>{suspended ? <Tag tone="warn" text={t('Suspended')} /> : null}</View>
+              <View style={{ flex: 1 }}><Txt v="bodyBold">{e.full_name}</Txt>{suspended ? <SuspendedMark /> : null}</View>
               {st ? <Tag text={t(ATT_LABEL[st])} tone={st === 'present' ? 'ok' : st === 'absent' ? 'red' : st === 'paid_leave' ? 'blue' : 'warn'} /> : <Txt v="xs" color={c.inkMuted}>{off ? '' : day > now ? '' : t('Not marked')}</Txt>}
             </HRow>
             {editable && !off && day <= now && !paused ? (

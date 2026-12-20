@@ -1,3 +1,4 @@
+import { SuspendedMark } from '../../ui/SuspendedMark';
 import { useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { router, type Href } from 'expo-router';
@@ -11,7 +12,7 @@ import { useSession } from '../../state/session';
 import { switchToAccount } from '../../state/switch-account';
 import { useTheme } from '../../theme/ThemeProvider';
 import { font } from '../../theme/tokens';
-import { Button, Card, Icon, Progress, Row as HRow, Tag, Txt } from '../../ui/primitives';
+import { Button, Card, Icon, Progress, Row as HRow, Txt } from '../../ui/primitives';
 import { Fab, KV, SearchField } from '../../ui/controls';
 import { Badge, DataCards } from '../../ui/data';
 import { DateField } from '../../ui/DateField';
@@ -161,7 +162,7 @@ export function PeoplePage({ users = false }: { users?: boolean }) {
           { key: 'achieved', label: 'Target achieved', render: (r: Row) => { if (r.target == null) return '—'; const pct = r.target ? Math.round((r.achieved / r.target) * 100) : 0; return <View style={{ gap: 3, alignSelf: 'stretch' }}><Txt v="small" style={{ fontFamily: font.bold }}>{r.achieved}{r.target ? ` (${pct}%)` : ''}</Txt>{r.target ? <Progress value={Math.min(100, pct) / 100} tone={pct >= 100 ? 'ok' : 'brand'} /> : null}</View>; } },
         ]),
         { key: 'joined_on', label: 'Hiring date', render: (r) => (r.joined_on ? dateText(r.joined_on, i18n.language) : '—') },
-        { key: 'active', label: 'Status', render: (r) => <HRow gap={6}>{!awayToday(r) ? <Badge value="active" /> : <Tag tone="warn" text={t('Suspended')} />}<TrainingBadge employeeId={r.id} /></HRow> },
+        { key: 'active', label: 'Status', render: (r) => <HRow gap={6}>{!awayToday(r) ? <Badge value="active" /> : <SuspendedMark />}<TrainingBadge employeeId={r.id} /></HRow> },
         ...(admin ? [{ key: 'action', label: 'Actions', render: (r: Row) => (r.id !== profile?.id && r.id !== primary ? <HRow gap={6}>
           {users && r.active && r.role === 'employee' ? <Button small kind="soft" icon="log-in" title={t('Switch to this account')} onPress={() => setSwitching(r)} /> : null}
           <Button small kind={r.active ? 'ghost' : 'soft'} title={t(r.active ? 'Suspend account' : 'Enable account')} onPress={() => setToggle(r)} />
@@ -309,7 +310,7 @@ export function EmployeeDetailPage({ id }: { id: string }) {
           </View>
         </HRow>
         <HRow gap={6} style={{ flexWrap: 'wrap' }}>
-          {p.active ? <Badge value="active" /> : <Tag tone="warn" text={t('Suspended')} />}
+          {p.active ? <Badge value="active" /> : <SuspendedMark />}
           {canManageLevels ? <LevelBadge level={growth.data?.[p.id]?.level} /> : null}
           <TrainingBadge employeeId={p.id} />
         </HRow>

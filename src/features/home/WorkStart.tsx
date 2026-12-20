@@ -1,3 +1,4 @@
+import { SuspendedMark } from '../../ui/SuspendedMark';
 import { useMemo, useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { I18nManager, Pressable, View } from 'react-native';
@@ -16,7 +17,7 @@ import { useCairoDay } from '../../portal/lib/use-cairo-day';
 import { useWorkActivity } from '../../portal/lib/use-work-activity';
 import { useTheme } from '../../theme/ThemeProvider';
 import { font } from '../../theme/tokens';
-import { Button, Card, Icon, Row as HRow, Tag, Txt } from '../../ui/primitives';
+import { Button, Card, Icon, Row as HRow, Txt } from '../../ui/primitives';
 import { DateField } from '../../ui/DateField';
 import { PersonAvatar } from '../team/parts';
 
@@ -174,7 +175,7 @@ export function WorkStart() {
             <View key={p.id} style={{ borderRadius: 14, borderWidth: 1, borderColor: c.line, padding: 10, gap: 8, opacity: 0.85 }}>
               <HRow gap={10}>
                 <PersonAvatar person={p} size={36} story={p?.id} />
-                <HRow gap={6} style={{ flex: 1 }}><Txt v="bodyBold" lines={1} style={{ flexShrink: 1 }}>{p.full_name}</Txt>{p.active === false || p.suspended ? <Tag tone="warn" text={t('Suspended')} /> : null}</HRow>
+                <HRow gap={6} style={{ flex: 1 }}><Txt v="bodyBold" lines={1} style={{ flexShrink: 1 }}>{p.full_name}</Txt>{p.active === false || p.suspended ? <SuspendedMark /> : null}</HRow>
                 <Txt v="small" color={c.inkMuted}>{t('Not started')}</Txt>
               </HRow>
               <Txt v="xs" color={c.inkMuted}>{t(attendanceLabels[p.attendance] || 'Work attendance not recorded')}</Txt>

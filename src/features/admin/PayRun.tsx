@@ -1,3 +1,4 @@
+import { SuspendedMark } from '../../ui/SuspendedMark';
 import { useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { router, type Href } from 'expo-router';
@@ -58,7 +59,8 @@ export function PayRunPage({ kind = 'payroll' }: { kind?: Kind }) {
   const canPay = profile?.role === 'administrator';
   const reward = kind === 'incentive';
   const now = today();
-  const cycle = cycles.find((x) => x.id === cycleId) || lastEndedCycle(cycles, now) || cycles.find((x) => x.starts_on <= now && x.ends_on >= now);
+  const cycle = cycles.find((x) => x.id === cycleId) || cycles.find((x) => x.starts_on <= now && x.ends_on >= now) || lastEndedCycle(cycles, now);
+  // Website 6994e09: open on the cycle that holds today; the last ended cycle only when none is open.
   const ratingSummary = useRatingSummary(cycle?.id).data ?? [];
   const { settings: ratingSettings } = useRatingSettings();
   const [ratingBlocked, setRatingBlocked] = useState('');
@@ -188,7 +190,7 @@ export function PayRunPage({ kind = 'payroll' }: { kind?: Kind }) {
                 <PersonAvatar person={l.person} size={40} story={l.person.id} />
                 <View style={{ flex: 1, gap: 4 }}>
                   <HRow gap={6} style={{ flexWrap: 'wrap' }}><Txt v="bodyBold">{l.person.full_name}</Txt>
-                    {suspended ? <Tag tone="warn" text={t('Suspended')} /> : null}
+                    {suspended ? <SuspendedMark /> : null}
                     <TrainingBadge employeeId={l.person.id} /></HRow>
                   <HRow gap={6} style={{ flexWrap: 'wrap' }}>
                     <Tag tone="gray" text={t(commission ? 'Commission' : 'Fixed salary')} />

@@ -1,3 +1,4 @@
+import { SuspendedMark } from '../../ui/SuspendedMark';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -11,7 +12,7 @@ import { useRatings } from '../../portal/features/ratings/useRatings';
 import { useSession } from '../../state/session';
 import { useTheme } from '../../theme/ThemeProvider';
 import { font } from '../../theme/tokens';
-import { Button, Card, Empty, Icon, Row as HRow, Tag, Txt } from '../../ui/primitives';
+import { Button, Card, Empty, Icon, Row as HRow, Txt } from '../../ui/primitives';
 import { Field, KV, SearchField } from '../../ui/controls';
 import { CycleNav } from '../../ui/data';
 import { Popup, Sheet } from '../../ui/Overlays';
@@ -76,7 +77,7 @@ export function RatingsPage({ initialCycle }: { initialCycle?: string }) {
           <HRow gap={10}>
             <PersonAvatar person={{ full_name: e.full_name, avatar_path: e.avatar_path }} size={40} story={e.id} />
             <View style={{ flex: 1 }}>
-              <HRow gap={6}><Txt v="bodyBold">{e.full_name}</Txt><StaffGroupIcon profileId={e.id} />{e.suspended ? <Tag tone="warn" text={t('Suspended')} /> : null}{e.summary.review ? <Icon name="lock-keyhole" size={14} color={c.inkMuted} /> : null}</HRow>
+              <HRow gap={6}><Txt v="bodyBold">{e.full_name}</Txt><StaffGroupIcon profileId={e.id} />{e.suspended ? <SuspendedMark /> : null}{e.summary.review ? <Icon name="lock-keyhole" size={14} color={c.inkMuted} /> : null}</HRow>
               {e.job_title ? <Txt v="xs" color={c.inkMuted}>{e.job_title}</Txt> : null}
             </View>
             <View style={{ alignItems: 'flex-end' }}>

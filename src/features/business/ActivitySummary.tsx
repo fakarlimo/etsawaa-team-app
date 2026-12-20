@@ -1,5 +1,8 @@
+import { SuspendedMark } from '../../ui/SuspendedMark';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Image } from 'expo-image';
+import { coverUrl } from '../../portal/lib/media-store';
 import { useTranslation } from 'react-i18next';
 import { useEmployeeAccountPauses, useRows } from '../../portal/lib/api';
 import { isAdminRole } from '../../portal/lib/domain';
@@ -62,15 +65,18 @@ export function ActivitySummary({ day, author, activity, prior, onboarded, onAut
         const title = p ? String(p.job_title || p.title || '') : '';
         return (
           <Pressable key={s.author_id} onPress={() => onAuthor(selected ? '' : s.author_id)} accessibilityRole="button" accessibilityState={{ selected }}
-            style={{ gap: 8, padding: 12, borderRadius: 18, backgroundColor: selected ? c.blueSoft : c.cardAlt, borderWidth: 1.5, borderColor: selected ? c.blue : 'transparent' }}>
+            style={{ gap: 8, padding: 12, borderRadius: 18, overflow: 'hidden', backgroundColor: c.brand, borderWidth: 2, borderColor: selected ? c.blue : 'transparent' }}>
+            {/* Website 6994e09: the person's cover fills the card under a dark layer; without one, the brand red. */}
+            {p?.cover_path ? <Image source={{ uri: coverUrl(p.cover_path) }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: p?.cover_path ? 'rgba(0,0,0,0.5)' : 'rgba(0,0,0,0.18)' }]} />
             <HRow gap={10}>
               <PersonAvatar person={p ?? { full_name: '' }} size={44} story={s.author_id} />
               <View style={{ flex: 1 }}>
-                <Txt v="bodyBold" lines={1}>{String(p?.full_name || t('Unknown person'))}</Txt>
-                {title ? <Txt v="xs" color={c.inkMuted} lines={1}>{t(title)}</Txt> : null}
-                <Txt v="xs" color={c.inkMuted}>{t('From {{start}} to {{end}}', { start: workTime(s.first.created_at, i18n.language), end: workTime(s.last.created_at, i18n.language) })}</Txt>
+                <Txt v="bodyBold" color="#fff" lines={1}>{String(p?.full_name || t('Unknown person'))}</Txt>
+                {title ? <Txt v="xs" color="rgba(255,255,255,0.85)" lines={1}>{t(title)}</Txt> : null}
+                <Txt v="xs" color="rgba(255,255,255,0.85)">{t('From {{start}} to {{end}}', { start: workTime(s.first.created_at, i18n.language), end: workTime(s.last.created_at, i18n.language) })}</Txt>
               </View>
-              {suspended(s.author_id) ? <Tag tone="warn" text={t('Suspended')} /> : null}
+              {suspended(s.author_id) ? <SuspendedMark color="#fff" /> : null}
             </HRow>
             <LevelStars growth={growth?.[s.author_id]} />
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>

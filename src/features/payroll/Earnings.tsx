@@ -1,3 +1,4 @@
+import { SuspendedMark } from '../../ui/SuspendedMark';
 import { useMemo, useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { router, type Href } from 'expo-router';
@@ -199,7 +200,7 @@ function PerformanceBoard({ cycle, onSelect, selected }: { cycle: Row; onSelect:
           <HRow gap={10}>
             <View style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: i === 0 ? '#F5B301' : i === 1 ? '#C0C0C0' : i === 2 ? '#CD7F32' : c.cardAlt }}><Txt v="small" style={{ fontFamily: font.bold }}>{i + 1}</Txt></View>
             <Txt v="bodyBold" style={{ flex: 1 }}>{r.name}</Txt>
-            {!r.active || accountPauseOverlaps(pauses, r.id, cycle.starts_on, cycle.ends_on) ? <Tag tone="warn" text={t('Suspended')} /> : null}
+            {!r.active || accountPauseOverlaps(pauses, r.id, cycle.starts_on, cycle.ends_on) ? <SuspendedMark /> : null}
           </HRow>
           <HRow gap={10} style={{ flexWrap: 'wrap' }}>
             <Txt v="xs">{t('Approved merchants')}: {r.approved}</Txt><Txt v="xs">{t('Target')}: {r.target}</Txt><Txt v="xs">{t('New merchants')}: {r.added}</Txt><Txt v="xs">{t('Lead to approved rate')}: {r.conversion}%</Txt>
@@ -238,7 +239,7 @@ function SalaryPeople({ selected, onSelect }: { selected: string; onSelect: (id:
         return (
           <Pressable key={p.id} onPress={() => onSelect(p.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, backgroundColor: selected === p.id ? c.brandSoft : c.card }}>
             <View style={{ flex: 1 }}>
-              <HRow gap={6} style={{ flexWrap: 'wrap' }}><Txt v="bodyBold">{p.full_name}</Txt>{awayToday(p) ? <Tag tone="warn" text={t('Suspended')} /> : null}<TrainingBadge employeeId={p.id} /></HRow>
+              <HRow gap={6} style={{ flexWrap: 'wrap' }}><Txt v="bodyBold">{p.full_name}</Txt>{awayToday(p) ? <SuspendedMark /> : null}<TrainingBadge employeeId={p.id} /></HRow>
               {p.job_title ? <Txt v="xs" color={c.inkMuted}>{t(p.job_title)}</Txt> : null}
             </View>
             <Txt v="small" style={{ fontFamily: font.bold }} color={paid ? c.ink : c.inkMuted}>{paid && rule ? (rule.pay_mode === 'commission' ? t('Commission') : money(rule.base_salary, 'EGP', i18n.language)) : t('No salary')}</Txt>

@@ -32,8 +32,8 @@ export default function SignedIn() {
       </Animated.View>
       <Animated.View entering={FadeIn.duration(250)}>
         <Row gap={16} style={{ marginTop: 6 }}>
-          <Image source={require('../../../assets/brand/etsawaa-app-icon.webp')} style={{ width: 40, height: 40 }} contentFit="contain" />
-          <Image source={require('../../../assets/brand/hug-logo.webp')} style={{ width: 54, height: 40 }} contentFit="contain" />
+          <Image source={require('../../../assets/brand/etsawaa-app-icon.webp')} style={{ width: 56, height: 56 }} contentFit="contain" />
+          <Image source={require('../../../assets/brand/hug-logo.webp')} style={{ width: 76, height: 72 }} contentFit="contain" />
         </Row>
       </Animated.View>
     </View>

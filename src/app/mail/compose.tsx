@@ -83,7 +83,7 @@ export default function Compose() {
         return;
       }
       const from = m.replyTo?.length ? m.replyTo : (m.from ?? []);
-      const head = t('mail.quoteHead', { date: new Date(m.receivedAt).toLocaleString(i18n.language === 'ar' ? 'ar-EG' : 'en-GB'), name: m.from?.[0]?.name || m.from?.[0]?.email || '' });
+      const head = t('mail.quoteHead', { date: new Date(m.receivedAt).toLocaleString(i18n.language === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hourCycle: 'h12' }), name: m.from?.[0]?.name || m.from?.[0]?.email || '' });
       setQuote({ head, text: messageText(m), html: m.editableHtml });
       if (p.mode === 'forward') {
         { const sj = m.subject ?? ''; setSubject(/^fwd?:/i.test(sj) ? sj : `Fwd: ${sj}`); }

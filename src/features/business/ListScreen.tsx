@@ -8,7 +8,7 @@ import type { TFunction } from 'i18next';
 import Storage from 'expo-sqlite/kv-store';
 import { rpc, useCommand, useDeleteMerchants, useDirectory, usePeopleNames, useRows } from '../../portal/lib/api';
 import { dateText, isAdminRole, type Row } from '../../portal/lib/domain';
-import { activityListParams, businessStatusScope, categoryCounts, filterBusinesses, mediaTone, mergeBusinessMeta, missingMerchantData, recordSort, recordSorts, sortRecords, statusOwnerCounts } from '../../portal/lib/merchant-list';
+import { activityListParams, businessStatusScope, categoryCounts, filterBusinesses, mediaTone, mergeBusinessMeta, missingMerchantData, noOriginalOwner, recordSort, recordSorts, sortRecords, statusOwnerCounts } from '../../portal/lib/merchant-list';
 import { customFilterVisibleTo, filterMembers, lastContactMap, sortStatuses, statusVisibleTo } from '../../portal/lib/workspace';
 import { daysLeft, remainingText, workMarks } from '../../portal/lib/work-lists';
 import { statusLabel } from '../../portal/lib/status-labels';
@@ -19,7 +19,8 @@ import { useSession } from '../../state/session';
 import { useTheme } from '../../theme/ThemeProvider';
 import { font, STATUS, type StatusKey } from '../../theme/tokens';
 import { BAR_SPACE, Screen } from '../../ui/Screen';
-import { Button, Card, Empty, HeaderButton, Icon, Row as HRow, StatusPill, Tag, Txt } from '../../ui/primitives';
+import { Button, Card, Empty, HeaderButton, Icon, IconBox, Row as HRow, StatusPill, Tag, Txt } from '../../ui/primitives';
+import { PersonAvatar } from '../team/parts';
 import { CheckCircle, Chips, Fab, Field, FilterButton, Note, SearchField, SelectionBar, StatusBoxes, ToggleRow } from '../../ui/controls';
 import { Picker } from '../../ui/Picker';
 import { useAwayToday } from '../staff/SuspendedToggle';
@@ -61,6 +62,7 @@ export function BusinessList({ kind, tab }: { kind: Kind; tab?: boolean }) {
   const businesses = useMemo(() => mergeBusinessMeta(query.data || [], meta.data || []), [query.data, meta.data]);
   const people = useDirectory().data ?? [];
   const names = usePeopleNames().data ?? [];
+  const profiles = useRows('profiles').data ?? [];
   const awayToday = useAwayToday();
   const nameOf = (id?: string) => names.find((p) => p.id === id)?.full_name || people.find((p) => p.id === id)?.full_name;
   const numbers = useRows('contact_numbers').data ?? [];
@@ -159,8 +161,9 @@ export function BusinessList({ kind, tab }: { kind: Kind; tab?: boolean }) {
         <Card>
           <Txt v="bodyBold">{t('Employees by merchant status')}</Txt>
           {statusPeople.slice(0, 12).map((p: Row) => (
-            <Pressable key={p.id} onPress={() => set('added_by', params.get('added_by') === p.id ? '' : p.id)} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6 }}>
-              <Txt v="small" style={{ fontFamily: params.get('added_by') === p.id ? font.heavy : font.medium }}>{p.full_name}</Txt>
+            <Pressable key={p.id} onPress={() => set('added_by', params.get('added_by') === p.id ? '' : p.id)} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, paddingVertical: 5 }}>
+              {p.id === noOriginalOwner ? <IconBox name="user-round" tone="gray" size={36} /> : <PersonAvatar person={profiles.find((x) => x.id === p.id) ?? people.find((x) => x.id === p.id) ?? p} size={36} />}
+              <Txt v="small" lines={1} style={{ flex: 1, fontFamily: params.get('added_by') === p.id ? font.heavy : font.medium }}>{p.id === noOriginalOwner ? t('No owner') : p.full_name}</Txt>
               <Txt v="small" color={c.inkMuted}>{p.count ?? p.total ?? ''}</Txt>
             </Pressable>
           ))}

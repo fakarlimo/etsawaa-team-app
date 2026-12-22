@@ -1,5 +1,5 @@
 import { openPath } from '../ui/nav';
-import { Linking, Pressable, View } from 'react-native';
+import { Linking, Pressable, View, useWindowDimensions } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useRows, usePrimaryAdmin } from '../portal/lib/api';
@@ -9,14 +9,25 @@ import { isAdminRole } from '../portal/lib/domain';
 import { useTheme } from '../theme/ThemeProvider';
 import { Screen } from '../ui/Screen';
 import { Avatar, Card, Icon, IconBox, Row, Section, Txt } from '../ui/primitives';
-import { SearchField } from '../ui/controls';
+import { rowsOf, SearchField } from '../ui/controls';
 
 type Item = [string, string, string];
+
+const TILE_PAD = 6;
+/** About how wide a word is in the bold font, for a font size of 1 (measured on Tajawal, a little generous). */
+const wordWidth = (word: string) => [...word].reduce((sum, ch) => sum + (/[iljtrfs']/.test(ch) ? 0.38 : /[mwMW]/.test(ch) ? 0.9 : /[A-Z\u0600-\u06FF]/.test(ch) ? 0.72 : 0.6), 0);
+/** Tile name: breaks between words only. If the longest word is wider than the tile, the text gets smaller instead. */
+function TileLabel({ text, width }: { text: string; width: number }) {
+  const { fontScale } = useWindowDimensions();
+  const size = Math.min(13 * fontScale, width / Math.max(...text.split(/\s+/).map(wordWidth)));
+  return <Txt v="small" center fixed style={{ fontFamily: 'Tajawal_700Bold', fontSize: size, lineHeight: size * 1.45 }}>{text}</Txt>;
+}
 
 /** Everything from the website sidebar, grouped the same way and shown by role. */
 export default function Menu() {
   const { t } = useTranslation();
   const { c } = useTheme();
+  const { width } = useWindowDimensions();
   const profile = useSession((s) => s.profile);
   const photo = useProfilePhoto(profile?.avatar_path);
   const admin = isAdminRole(profile?.role);
@@ -61,14 +72,14 @@ export default function Menu() {
       {groups.filter((g) => g.items.length).map((g) => (
         <View key={g.title} style={{ gap: 10 }}>
           <Section title={t(g.title)} />
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-            {g.items.map(([to, label, icon]) => (
-              <Pressable key={to} onPress={() => openPath(to)} style={({ pressed }) => ({ width: '31%', flexGrow: 1, backgroundColor: pressed ? c.cardAlt : c.card, borderRadius: 20, padding: 12, gap: 8, minHeight: 96 })}>
+          {rowsOf(g.items, 3).map((row) => <View key={row[0][0]} style={{ flexDirection: 'row', gap: 10 }}>
+            {row.map(([to, label, icon]) => (
+              <Pressable key={to} onPress={() => openPath(to)} style={({ pressed }) => ({ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? c.cardAlt : c.card, borderRadius: 20, paddingVertical: 12, paddingHorizontal: TILE_PAD, gap: 8, minHeight: 100 })}>
                 <IconBox name={icon} size={38} />
-                <Txt v="small" style={{ fontFamily: 'Tajawal_700Bold' }} lines={2}>{t(label)}</Txt>
+                <TileLabel text={t(label)} width={(width - 32 - 20) / 3 - TILE_PAD * 2} />
               </Pressable>
             ))}
-          </View>
+          </View>)}
         </View>
       ))}
       <Section title={t('menu.links')} />

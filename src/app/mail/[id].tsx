@@ -73,7 +73,7 @@ export default function MailRead() {
             <Avatar uri={photoOf(m?.from?.[0]?.email)} name={m?.from?.[0]?.name || m?.from?.[0]?.email || 'Mail'} size={44} />
             <View style={{ flex: 1, gap: 2 }}>
               <Txt v="bodyBold" lines={1}>{m?.from?.[0]?.name || m?.from?.[0]?.email || 'Loading sender'}</Txt>
-              <Txt v="xs" color={c.inkMuted} lines={1}>{m ? new Date(m.receivedAt).toLocaleString(i18n.language === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : 'Loading date'}</Txt>
+              <Txt v="xs" color={c.inkMuted} lines={1}>{m ? new Date(m.receivedAt).toLocaleString(i18n.language === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hourCycle: 'h12' }) : 'Loading date'}</Txt>
             </View>
             <Icon name={details ? 'chevron-up' : 'chevron-down'} size={18} color={c.inkMuted} />
           </Row>

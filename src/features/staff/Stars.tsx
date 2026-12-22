@@ -122,7 +122,7 @@ function StarEditor({ person, day, onClose }: { person: StarCyclePerson; day: st
           <Txt v="h3">{t('Star history')}</Txt>
           {history.data.entries.map((e) => (
             <HRow key={e.id} style={{ alignItems: 'flex-start' }}>
-              <View style={{ flex: 1 }}><Txt v="bodyBold">{e.created_by}</Txt><Txt v="xs" color={c.inkMuted}>{new Intl.DateTimeFormat(i18n.language, { dateStyle: 'short', timeStyle: 'short', timeZone: 'Africa/Cairo' }).format(new Date(e.created_at))}</Txt>{e.reason ? <Txt v="small">{e.reason}</Txt> : null}</View>
+              <View style={{ flex: 1 }}><Txt v="bodyBold">{e.created_by}</Txt><Txt v="xs" color={c.inkMuted}>{new Intl.DateTimeFormat(i18n.language, { day: 'numeric', month: 'numeric', year: '2-digit', hour: 'numeric', minute: '2-digit', hourCycle: 'h12', timeZone: 'Africa/Cairo' }).format(new Date(e.created_at))}</Txt>{e.reason ? <Txt v="small">{e.reason}</Txt> : null}</View>
               <Stars value={e.stars} signed />
             </HRow>
           ))}

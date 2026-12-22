@@ -42,7 +42,7 @@ function ChatRow({ room, me, count, keyed, ring }: { room: ChatSummary; me: stri
         <HRow gap={6}>
           {room.membership.pinned ? <Icon name="pin" size={13} color={c.inkMuted} /> : null}
           <Txt v="bodyBold" lines={1} style={{ flex: 1 }}>{t(chatTitle(room, me))}</Txt>
-          {last && stillLive(last) ? <Txt v="xs" color={count ? c.brand : c.inkMuted}>{new Intl.DateTimeFormat(i18n.language, { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' }).format(new Date(last.created_at))}</Txt> : null}
+          {last && stillLive(last) ? <Txt v="xs" color={count ? c.brand : c.inkMuted}>{new Intl.DateTimeFormat(i18n.language, { hour: 'numeric', minute: '2-digit', hourCycle: 'h12', timeZone: 'Africa/Cairo' }).format(new Date(last.created_at))}</Txt> : null}
         </HRow>
         <HRow gap={6}>
           <Txt v="small" color={c.inkMuted} lines={1} style={{ flex: 1 }}>{summary?.text === label ? label : t(label)}</Txt>

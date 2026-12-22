@@ -32,7 +32,7 @@ type Queued = { draft: SendDraft; error?: string; busy: boolean };
 const drafts = new Map<string, string>();
 const dateKey = (v: string) => new Intl.DateTimeFormat('en-CA', { dateStyle: 'short', timeZone: 'Africa/Cairo' }).format(new Date(v));
 const preview = (m: Open, fallback: string) => m.payload?.text?.slice(0, 220) || m.payload?.reply_preview || fallback;
-const timeLabel = (iso: string, lang: string) => new Intl.DateTimeFormat(lang, { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' }).format(new Date(iso));
+const timeLabel = (iso: string, lang: string) => new Intl.DateTimeFormat(lang, { hour: 'numeric', minute: '2-digit', hourCycle: 'h12', timeZone: 'Africa/Cairo' }).format(new Date(iso));
 
 export function Conversation({ me, room, rooms, identity, storyReply, ring }: { me: string; room: ChatSummary; rooms: ChatSummary[]; identity: ChatPrivateKey; storyReply?: ChatPayload; ring?: boolean }) {
   const { t, i18n } = useTranslation();
@@ -186,7 +186,7 @@ export function Conversation({ me, room, rooms, identity, storyReply, ring }: { 
   const mentions = candidates !== undefined && room.kind !== 'direct' ? roster.filter((p) => p.user_id !== me && p.full_name.toLocaleLowerCase().includes(candidates.toLocaleLowerCase()) && p.full_name !== candidates).slice(0, 5) : [];
   const subtitle = actor ? t(actor.mode === 'recording' ? 'Recording a voice message…' : 'Typing…')
     : room.kind === 'direct' ? peer && (activity.online.includes(peer.user_id) || (peer.last_seen_at && Date.now() - Date.parse(peer.last_seen_at) < 35_000)) ? t('Online')
-      : peer?.last_seen_at ? t('Last seen {{time}}', { time: new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Cairo' }).format(new Date(peer.last_seen_at)) })
+      : peer?.last_seen_at ? t('Last seen {{time}}', { time: new Intl.DateTimeFormat(i18n.language, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hourCycle: 'h12', timeZone: 'Africa/Cairo' }).format(new Date(peer.last_seen_at)) })
         : t('Messages are encrypted from device to device.') : `${t('Group members')} · ${roster.length}`;
   const pinned = room.pinned_message_id ? live.find((m) => m.row.id === room.pinned_message_id) : undefined;
 

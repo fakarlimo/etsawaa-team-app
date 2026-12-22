@@ -21,7 +21,7 @@ export function CallLogRow({ call, me, label }: { call: Call; me: string; label:
   const { c } = useTheme();
   const out = callOutcome(call, me);
   const missed = out.tone === 'red';
-  const time = new Intl.DateTimeFormat(i18n.language, { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' }).format(new Date(call.created_at));
+  const time = new Intl.DateTimeFormat(i18n.language, { hour: 'numeric', minute: '2-digit', hourCycle: 'h12', timeZone: 'Africa/Cairo' }).format(new Date(call.created_at));
   const text = `${t(out.key === 'Missed call' ? 'Missed call' : call.kind === 'video' ? 'Video call' : 'Voice call')}${out.key && out.key !== 'Missed call' ? ` · ${t(out.key)}` : !out.key ? ` · ${clockText(callSeconds(call))}` : ''}`;
   const live = call.status !== 'ended';
   return (

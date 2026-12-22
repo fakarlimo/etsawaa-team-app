@@ -68,7 +68,7 @@ export default function Home() {
     <View>
       <Row gap={8} style={{ minHeight: 48 }}>
         <HeaderButton icon="menu" label={t('common.menu')} onPress={() => go('/menu')} />
-        <Image source={require('../../../assets/brand/hug-logo.webp')} style={{ height: 40, width: 52 }} contentFit="contain" />
+        <Image source={require('../../../assets/brand/hug-logo.webp')} style={{ height: 60, width: 64 }} contentFit="contain" />
         <View style={{ flex: 1 }} />
         <HeaderButton icon="languages" label={t('common.language')} onPress={() => setLanguage(lang === 'ar' ? 'en' : 'ar', (l) => i18n.changeLanguage(l))} />
         <HeaderButton icon={dark ? 'sun' : 'moon'} label={t('common.theme')} onPress={() => setTheme(dark ? 'light' : 'dark')} />

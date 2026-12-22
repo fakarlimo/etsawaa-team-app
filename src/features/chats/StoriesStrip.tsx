@@ -200,7 +200,7 @@ function StoryViewer({ me, list, initial, onClose }: { me: string; list: Story[]
           <View style={{ flexDirection: 'row', gap: 4 }}>{list.map((s, i) => <View key={s.id} style={{ flex: 1, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.3)', overflow: 'hidden' }}><View style={{ height: 3, width: `${(i < index ? 1 : i === index ? progress : 0) * 100}%`, backgroundColor: '#fff' }} /></View>)}</View>
           <HRow gap={10}>
             <ChatAvatar person={current} size={36} />
-            <View style={{ flex: 1 }}><Txt v="bodyBold" color="#fff">{current.full_name}</Txt><Txt v="xs" color="rgba(255,255,255,0.75)">{new Intl.DateTimeFormat(i18n.language, { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' }).format(new Date(current.created_at))}</Txt></View>
+            <View style={{ flex: 1 }}><Txt v="bodyBold" color="#fff">{current.full_name}</Txt><Txt v="xs" color="rgba(255,255,255,0.75)">{new Intl.DateTimeFormat(i18n.language, { hour: 'numeric', minute: '2-digit', hourCycle: 'h12', timeZone: 'Africa/Cairo' }).format(new Date(current.created_at))}</Txt></View>
             <Pressable hitSlop={10} onPress={onClose}><Icon name="x" size={26} color="#fff" /></Pressable>
           </HRow>
         </View>

@@ -94,7 +94,7 @@ export function mailTime(iso: string, lang: string) {
   const d = new Date(iso);
   const now = new Date();
   const locale = lang === 'ar' ? 'ar-EG' : 'en-GB';
-  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
+  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit', hourCycle: 'h12' });
   const diff = (now.getTime() - d.getTime()) / 86400000;
   if (diff < 6) return d.toLocaleDateString(locale, { weekday: 'long' });
   return d.toLocaleDateString(locale, { day: 'numeric', month: 'short', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) });

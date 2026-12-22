@@ -20,7 +20,7 @@ import { useAwayToday } from '../features/staff/SuspendedToggle';
 
 const emptyRows: Row[] = [];
 const cairoDay = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(iso));
-const cairoTime = (iso: string, lang: string) => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
+const cairoTime = (iso: string, lang: string) => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { timeZone: 'Africa/Cairo', hour: 'numeric', minute: '2-digit', hourCycle: 'h12' }).format(new Date(iso));
 type Ev = { id: string; day: string; at?: string; title: string; tone: 'red' | 'blue' | 'ok' | 'violet' | 'warn'; kind: 'appt' | 'meeting' | 'payment'; row: Row };
 
 /** Appointments, meetings and (for admins) upcoming payments: month grid + day agenda, and a list tab. */

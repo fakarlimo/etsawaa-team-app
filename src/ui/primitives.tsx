@@ -8,8 +8,10 @@ import { useSkeleton } from './Skeleton';
 
 /* ---------- text ---------- */
 type Variant = keyof typeof T;
-export function Txt({ v = 'body', color, style, children, lines, center, selectable, onPress }: {
+export function Txt({ v = 'body', color, style, children, lines, center, selectable, onPress, fixed }: {
   v?: Variant; color?: string; style?: StyleProp<TextStyle>; children: ReactNode; lines?: number; center?: boolean; selectable?: boolean; onPress?: () => void;
+  /** The given size already includes the phone's text size setting. */
+  fixed?: boolean;
 }) {
   const { c, fontFallback } = useTheme();
   const { loading, pulse } = useSkeleton();
@@ -21,7 +23,7 @@ export function Txt({ v = 'body', color, style, children, lines, center, selecta
       </Animated.Text>
     );
   }
-  return <Text selectable={selectable} onPress={onPress} suppressHighlighting numberOfLines={lines} style={[base, style, fontFallback && { fontFamily: undefined }]}>{children}</Text>;
+  return <Text selectable={selectable} allowFontScaling={!fixed} onPress={onPress} suppressHighlighting numberOfLines={lines} style={[base, style, fontFallback && { fontFamily: undefined }]}>{children}</Text>;
 }
 
 /** A block that turns grey while the screen loads (for pictures, bars, rings). */

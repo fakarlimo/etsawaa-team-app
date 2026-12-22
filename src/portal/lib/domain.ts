@@ -193,7 +193,7 @@ export const dateText = (v: string | undefined, locale = "en", time = false) =>
         day: "numeric",
         month: "short",
         year: "numeric",
-        ...(time ? { hour: "2-digit", minute: "2-digit" } : {}),
+        ...(time ? { hour: "numeric", minute: "2-digit", hourCycle: "h12" } : {}),
       }).format(new Date(v.length === 10 ? `${v}T12:00:00Z` : v))
     : "—";
 export function canAccess(role: Role, page: string) {

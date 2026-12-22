@@ -84,6 +84,10 @@ export function Chips<T extends string>({ items, value, onChange, bleed = true }
   );
 }
 
+/** Splits a list into rows, so a grid never depends on percentage widths fitting the screen. */
+export const rowsOf = <T,>(items: T[], size: number): T[][] =>
+  Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, i * size + size));
+
 /* ---------- status boxes (merchants, workspace) ---------- */
 export type StatBox = { key: string; label: string; count: number; tone?: { bg: string; fg: string } | null; hidden?: boolean };
 /**
@@ -94,14 +98,14 @@ export function StatusBoxes({ items, selected, onPress }: { items: StatBox[]; se
   const { c } = useTheme();
   const { loading } = useSkeleton();
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-      {items.map((it) => {
+    <View style={{ gap: 6 }}>
+      {rowsOf(items, 3).map((row) => <View key={row[0].key} style={{ flexDirection: 'row', gap: 6 }}>{row.map((it) => {
         const on = selected.includes(it.key);
         const bg = it.tone?.bg ?? c.card;
         const fg = it.tone?.fg ?? c.ink;
         return (
           <Pressable key={it.key} onPress={() => onPress(it.key)} accessibilityRole="button" accessibilityState={{ selected: on }}
-            style={{ width: '31.8%', minHeight: 70, borderRadius: 16, padding: 3, borderWidth: 2.5, borderColor: on ? (it.tone?.bg ?? c.ink) : 'transparent' }}>
+            style={{ flex: 1, minHeight: 70, borderRadius: 16, padding: 3, borderWidth: 2.5, borderColor: on ? (it.tone?.bg ?? c.ink) : 'transparent' }}>
             <View style={{ flex: 1, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 8, gap: 2, backgroundColor: loading ? c.skeletonSoft : bg, borderWidth: it.tone ? 0 : 1, borderColor: c.line }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                 <Text numberOfLines={2} style={{ flex: 1, fontFamily: font.bold, fontSize: 11.5, lineHeight: 15, color: loading ? 'transparent' : fg, opacity: it.tone ? 0.92 : 0.75 }}>{it.label}</Text>
@@ -111,7 +115,8 @@ export function StatusBoxes({ items, selected, onPress }: { items: StatBox[]; se
             </View>
           </Pressable>
         );
-      })}
+      })}{/* Keeps the cards the same width when the last row is not full. */}
+      {Array.from({ length: 3 - row.length }, (_, i) => <View key={i} style={{ flex: 1 }} />)}</View>)}
     </View>
   );
 }

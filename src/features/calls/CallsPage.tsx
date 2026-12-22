@@ -16,7 +16,7 @@ import { PersonAvatar } from '../team/parts';
 import { callName, callOutcome, callRecordingDelete, callRecordingsMine, callsActive, callSeconds, callsHistory, othersOf, recordingLink, type Call, type CallRecording } from './api';
 import { useCalls } from './callStore';
 
-const when = (iso: string, lang: string) => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Cairo' }).format(new Date(iso));
+const when = (iso: string, lang: string) => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hourCycle: 'h12', timeZone: 'Africa/Cairo' }).format(new Date(iso));
 
 /** Calls: history, ongoing calls with Join, and my own recordings. */
 export function CallsPage() {

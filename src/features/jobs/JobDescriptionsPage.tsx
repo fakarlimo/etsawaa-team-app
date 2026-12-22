@@ -327,7 +327,7 @@ function EmployeeForm({ state, onClose }: { state: JobState; onClose: () => void
             <Card style={{ gap: 6 }}>
               <Txt v="h3">{t('Reading history')}</Txt>
               {state.reads.map((r) => <Txt key={r} v="small" color={c.inkMuted}>{new Intl.DateTimeFormat(i18n.language === 'ar' ? 'ar-EG' : 'en-GB',
-                { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Cairo' }).format(new Date(r))}</Txt>)}
+                { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hourCycle: 'h12', timeZone: 'Africa/Cairo' }).format(new Date(r))}</Txt>)}
             </Card>
           ) : null}
         </>}

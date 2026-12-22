@@ -54,7 +54,7 @@ export function postDateTime(value: string, language: string, now = new Date()) 
   const date = new Date(value);
   const lang = language === "ar" ? "ar-EG" : "en-GB";
   const day = new Intl.DateTimeFormat(lang, { dateStyle: "long", timeZone });
-  const time = new Intl.DateTimeFormat(lang, { hour: "numeric", minute: "2-digit", hour12: true, timeZone });
+  const time = new Intl.DateTimeFormat(lang, { hour: "numeric", minute: "2-digit", hourCycle: "h12", timeZone });
   const dayText = day.format(date) === day.format(now) ? (language === "ar" ? "اليوم" : "Today") : day.format(date);
   return dayText + (language === "ar" ? "، " : ", ") + time.format(date);
 }

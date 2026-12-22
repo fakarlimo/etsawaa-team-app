@@ -63,10 +63,10 @@ export function clockText(seconds: number) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-/** "10:42" for a timestamp, in Cairo time and the page language. */
+/** "10:42 am" for a timestamp, in Cairo time and the page language. */
 export function timeText(value: string, locale = "en") {
   return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
-    timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit",
+    timeZone: "Africa/Cairo", hour: "numeric", minute: "2-digit", hourCycle: "h12",
   }).format(new Date(value));
 }
 

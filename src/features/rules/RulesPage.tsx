@@ -85,7 +85,7 @@ export function RulesPage() {
           </Card>
         ) : null}
         <View style={{ backgroundColor: c.hero, borderRadius: 24, padding: 18, gap: 8, overflow: 'hidden' }}>
-          <Image source={require('../../../assets/brand/hug-logo.webp')} style={{ width: 64, height: 50 }} contentFit="contain" />
+          <Image source={require('../../../assets/brand/hug-logo.webp')} style={{ width: 118, height: 112 }} contentFit="contain" />
           <Txt v="xs" color="rgba(255,255,255,0.8)">Etsawaa · Hug</Txt>
           <Txt v="title" color="#fff">{doc.title}</Txt>
           {doc.intro ? <Txt v="small" color="rgba(255,255,255,0.9)" style={{ lineHeight: 22 }}>{doc.intro}</Txt> : null}

@@ -49,7 +49,7 @@ export function shiftWorkDay(day: string, offset: number) {
 
 export const workTime = (timestamp: string, language: string) =>
   new Intl.DateTimeFormat(language === "ar" ? "ar-EG" : "en-GB", {
-    timeZone: "Africa/Cairo", hour: "numeric", minute: "2-digit", hour12: true,
+    timeZone: "Africa/Cairo", hour: "numeric", minute: "2-digit", hourCycle: "h12",
   }).format(new Date(timestamp));
 
 export const workDate = (day: string, language: string) =>

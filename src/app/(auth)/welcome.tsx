@@ -27,7 +27,7 @@ export default function Welcome() {
   useEffect(() => { if (both) router.replace('/signed-in'); }, [both]);
   const step = (done: boolean, logo: number, title: string, sub: string, onPress: () => void, wide?: boolean) => (
     <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: c.card, borderRadius: radius.card, padding: 16, borderWidth: 2, borderColor: done ? c.ok : 'transparent', opacity: pressed ? 0.85 : 1 })}>
-      <Image source={logo} style={{ width: wide ? 54 : 48, height: 48 }} contentFit="contain" />
+      <Image source={logo} style={{ width: wide ? 72 : 48, height: wide ? 68 : 48 }} contentFit="contain" />
       <View style={{ flex: 1, gap: 2 }}>
         <Txt v="h3">{title}</Txt>
         <Txt v="small" color={c.inkMuted} lines={1}>{sub}</Txt>

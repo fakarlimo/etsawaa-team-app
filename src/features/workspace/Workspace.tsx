@@ -325,7 +325,7 @@ function PastDay({ day, data, progress }: { day: string; data: SalesData; progre
   const worked = rows.filter((r) => r.worked).length;
   const shown = rows.filter((r) => !tab || (tab === 'worked' ? r.worked : !r.worked));
   const locale = i18n.language === 'ar' ? 'ar-EG' : 'en-GB';
-  const when = (at: string) => new Intl.DateTimeFormat(locale, cairoDate(at) === day ? { timeZone: 'Africa/Cairo', hour: 'numeric', minute: '2-digit' } : { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(at));
+  const when = (at: string) => new Intl.DateTimeFormat(locale, cairoDate(at) === day ? { timeZone: 'Africa/Cairo', hour: 'numeric', minute: '2-digit', hourCycle: 'h12' } : { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hourCycle: 'h12' }).format(new Date(at));
   const short = (d: string) => new Intl.DateTimeFormat(locale, { timeZone: 'UTC', day: 'numeric', month: 'short' }).format(new Date(`${d}T00:00:00Z`));
   const kindName: Record<string, string> = { comment: 'Comment', voice: 'Voice note', photo: 'Photo', status: 'Status change' };
   return (

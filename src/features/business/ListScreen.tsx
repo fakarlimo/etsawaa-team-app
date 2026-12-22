@@ -25,7 +25,8 @@ import { CheckCircle, Chips, Fab, Field, FilterButton, Note, SearchField, Select
 import { Picker } from '../../ui/Picker';
 import { SuspendedMark } from '../../ui/SuspendedMark';
 import { sortStaff } from '../../portal/lib/staff-order';
-import { useAwayToday } from '../staff/SuspendedToggle';
+import { hideAway } from '../../portal/lib/staff-visibility';
+import { SuspendedToggle, useAwayToday } from '../staff/SuspendedToggle';
 import { DateField } from '../../ui/DateField';
 import { Popup, Sheet, toast } from '../../ui/Overlays';
 import { SkeletonScope } from '../../ui/Skeleton';
@@ -70,6 +71,7 @@ export function BusinessList({ kind, tab }: { kind: Kind; tab?: boolean }) {
   const names = usePeopleNames().data ?? [];
   const profiles = useRows('profiles').data ?? [];
   const awayToday = useAwayToday();
+  const [showAway, setShowAway] = useState(false);
   const nameOf = (id?: string) => names.find((p) => p.id === id)?.full_name || people.find((p) => p.id === id)?.full_name;
   const numbers = useRows('contact_numbers').data ?? [];
   const comments = useRows('business_comments').data ?? [];
@@ -121,7 +123,9 @@ export function BusinessList({ kind, tab }: { kind: Kind; tab?: boolean }) {
   const base = businessStatusScope(scoped, kind, listParams);
   const categories = kind === 'merchant' ? categoryCounts(scoped, kind, listParams) : [];
   const statusRows = status ? base.filter((r) => r.status === status) : base;
-  const statusPeople = admin && kind === 'merchant' && status ? sortStaff(statusOwnerCounts(statusRows, names), profiles).filter((p) => p.count > 0 || !awayToday(p)).sort((a, b) => Number(!!awayToday(a)) - Number(!!awayToday(b))) : [];
+  const statusPeople = admin && kind === 'merchant' && status ? sortStaff(statusOwnerCounts(statusRows, names), profiles) : [];
+  // Suspended and inactive people stay hidden until asked for; someone already picked as the filter stays.
+  const statusStaff = hideAway(statusPeople, { show: showAway, away: (p) => p.id !== noOriginalOwner && awayToday(p), keep: (p) => p.id === params.get('added_by') });
   const sort = recordSort(params.get('sort'));
   const rows = sortRecords(filterBusinesses(scoped, kind, listParams), sort).map<Row>((x) => ({
     ...x,
@@ -166,7 +170,7 @@ export function BusinessList({ kind, tab }: { kind: Kind; tab?: boolean }) {
       {statusPeople.length ? (
         <Card>
           <Txt v="bodyBold">{t('Employees by merchant status')}</Txt>
-          {statusPeople.slice(0, 12).map((p: Row) => (
+          {statusStaff.shown.map((p: Row) => (
             <Pressable key={p.id} onPress={() => set('added_by', params.get('added_by') === p.id ? '' : p.id)} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, paddingVertical: 5 }}>
               {p.id === noOriginalOwner ? <IconBox name="user-round" tone="gray" size={36} /> : <PersonAvatar person={profiles.find((x) => x.id === p.id) ?? people.find((x) => x.id === p.id) ?? p} size={36} />}
               <Txt v="small" lines={1} style={{ flex: 1, fontFamily: params.get('added_by') === p.id ? font.heavy : font.medium }}>{p.id === noOriginalOwner ? t('No owner') : p.full_name}</Txt>
@@ -174,6 +178,7 @@ export function BusinessList({ kind, tab }: { kind: Kind; tab?: boolean }) {
               <Txt v="small" color={c.inkMuted}>{p.count ?? p.total ?? ''}</Txt>
             </Pressable>
           ))}
+          <SuspendedToggle count={statusStaff.count} show={showAway} onToggle={() => setShowAway(!showAway)} />
         </Card>
       ) : null}
       {activityDay && !activity.data ? <Note icon="activity">{t('merchants.activityOn', { day: dateText(activityDay, i18n.language) })}</Note> : null}

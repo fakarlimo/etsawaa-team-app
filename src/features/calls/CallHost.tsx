@@ -89,7 +89,7 @@ export function CallHost() {
   return (
     <>
       {incoming ? <IncomingCall call={incoming} me={me} name={callName(incoming, me)} onDecline={() => decline(incoming)}
-        onAnswer={(record) => { setDeclined((d) => [...d, ringKey(incoming, me)]); void useCalls.getState().answer(incoming, record); }} /> : null}
+        onAnswer={(record, voiceOnly) => { setDeclined((d) => [...d, ringKey(incoming, me)]); void useCalls.getState().answer(incoming, record, voiceOnly); }} /> : null}
       <CallBar />
     </>
   );

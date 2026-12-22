@@ -9,7 +9,7 @@ import { PersonAvatar } from '../team/parts';
 import { othersOf, type Call } from './api';
 
 /** Full screen over everything: who calls, Answer, Decline and "record this call". */
-export function IncomingCall({ call, me, name, onAnswer, onDecline }: { call: Call; me: string; name: string; onAnswer: (record: boolean) => void; onDecline: () => void }) {
+export function IncomingCall({ call, me, name, onAnswer, onDecline }: { call: Call; me: string; name: string; onAnswer: (record: boolean, voiceOnly?: boolean) => void; onDecline: () => void }) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const [record, setRecord] = useState(false);
@@ -42,6 +42,7 @@ export function IncomingCall({ call, me, name, onAnswer, onDecline }: { call: Ca
         </Row>
         <Row style={{ alignSelf: 'stretch', justifyContent: 'space-around', marginTop: 24 }}>
           <Big icon="phone-off" color="#E00505" label={t('Decline')} onPress={onDecline} />
+          {call.kind === 'video' ? <Big icon="phone" color="#2563EB" label={t('Voice only')} onPress={() => onAnswer(record, true)} /> : null}
           <Big icon={call.kind === 'video' ? 'video' : 'phone'} color="#16A34A" label={t('Answer')} onPress={() => onAnswer(record)} />
         </Row>
       </View>

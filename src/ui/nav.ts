@@ -11,6 +11,8 @@ const TABS = new Set(['/', '/chats', '/merchants', '/mail', '/account']);
 export function openPath(href: string) {
   const [path, query] = href.split('?');
   const clean = path.replace(/\/+$/, '') || '/';
+  // Missed-call notifications link to the website's calls view.
+  if (clean === '/chats' && /(^|&)view=calls(&|$)/.test(query ?? '')) { router.push('/calls' as Href); return; }
   if (clean === '/profile' || TABS.has(clean)) {
     const tab = clean === '/profile' ? '/account' : clean === '/' ? '' : clean;
     router.navigate(`/(tabs)${tab}${query ? `?${query}` : ''}` as Href);

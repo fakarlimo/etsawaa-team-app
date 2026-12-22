@@ -40,7 +40,7 @@ type Target = { chat_id?: string; people?: string[]; label: string };
 type Store = {
   active: ActiveCall | null;
   start: (target: Target, kind: CallKind, record?: boolean) => Promise<void>;
-  answer: (call: Call | { id: string; kind?: CallKind; label?: string }, record?: boolean) => Promise<void>;
+  answer: (call: Call | { id: string; kind?: CallKind; label?: string }, record?: boolean, voiceOnly?: boolean) => Promise<void>;
   hangup: () => void;
   sync: (calls: Call[]) => void;
   toggleMic: () => Promise<void>;
@@ -129,11 +129,11 @@ export const useCalls = create<Store>((set, get) => {
     closeTimer = setTimeout(() => get().close(), 1600);
   };
 
-  const join = (call: Call, access: CallAccess, outgoing: boolean, startMic = true) => {
+  const join = (call: Call, access: CallAccess, outgoing: boolean, startMic = true, voiceOnly = false) => {
     const before = get().active;
     const kind = call.kind;
     const saveData = before?.saveData ?? false;
-    const camOn = before?.room ? before.camera : kind === 'video' && !saveData;
+    const camOn = before?.room ? before.camera : kind === 'video' && !saveData && !voiceOnly;
     dispose?.(true);
     const room = new Room({
       adaptiveStream: true,
@@ -332,14 +332,14 @@ export const useCalls = create<Store>((set, get) => {
       } finally { busy = false; }
     },
 
-    answer: async (incoming, record = false) => {
+    answer: async (incoming, record = false, voiceOnly = false) => {
       if (busy) return;
       busy = true;
       ringer.stop();
       callsNative?.cancelCall(incoming.id);
       try {
         const kind = ('kind' in incoming && incoming.kind) || 'audio';
-        if (!(await askCallDevices(kind === 'video'))) { toast(i18n.t('Allow the microphone to join the meeting.')); return; }
+        if (!(await askCallDevices(kind === 'video' && !voiceOnly))) { toast(i18n.t('Allow the microphone to join the meeting.')); return; }
         const a = get().active;
         if (a?.call?.id === incoming.id && a.room) { router.navigate(CALL_ROUTE); return; }
         if (!(await freeLine())) return;
@@ -353,7 +353,7 @@ export const useCalls = create<Store>((set, get) => {
         try {
           const { call, access } = await callJoin(incoming.id, record);
           if (get().active?.phase !== 'starting') { void callLeave(call.id).catch(() => undefined); return; }
-          join(call, access, false);
+          join(call, access, false, true, voiceOnly);
         } catch (e) {
           const code = (e as Error)?.message;
           if (code === 'CALL_ENDED') finish(i18n.t('Call ended'));

@@ -197,6 +197,7 @@ const ar: Record<string, string> = {
   "Collapse {{name}}": "طي قسم {{name}}",
   "Expand {{name}}": "فتح قسم {{name}}",
   "Work starts today": "بداية الشغل اليوم",
+  "Voice only": "رد بالصوت فقط",
   "Calls": "المكالمات",
   "Voice call": "مكالمة صوتية",
   "Video call": "مكالمة فيديو",

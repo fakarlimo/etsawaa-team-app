@@ -86,7 +86,7 @@ export function RulesPage() {
         ) : null}
         <View style={{ backgroundColor: c.hero, borderRadius: 24, padding: 18, gap: 8, overflow: 'hidden' }}>
           <Image source={require('../../../assets/brand/hug-logo.webp')} style={{ width: 118, height: 112 }} contentFit="contain" />
-          <Txt v="xs" color={c.onHeroMuted}>Etsawaa · Hug</Txt>
+          <Txt v="xs" color={c.onHeroMuted} style={{ alignSelf: 'flex-start' }}>Etsawaa · Hug</Txt>
           <Txt v="title" color={c.onHero}>{doc.title}</Txt>
           {doc.intro ? <Txt v="small" color={c.onHeroMuted} style={{ lineHeight: 22 }}>{doc.intro}</Txt> : null}
           <HRow gap={8} style={{ flexWrap: 'wrap' }}>

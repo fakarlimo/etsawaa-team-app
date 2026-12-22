@@ -94,8 +94,8 @@ export function Button({ title, icon, kind = 'primary', small, onPress, style, d
   return (
     <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled || loading}
       style={({ pressed }) => [{ minHeight: small ? 38 : 48, borderRadius: small ? 12 : radius.button, paddingHorizontal: small ? 14 : 18, backgroundColor: loading ? c.skeleton : bg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, opacity: disabled ? 0.5 : pressed ? 0.85 : 1, alignSelf: full ? 'stretch' : undefined }, style]}>
-      {icon ? <Icon name={icon} size={small ? 16 : 18} color={loading ? 'transparent' : fg} /> : null}
-      <Text style={{ fontFamily: fontFallback ? undefined : font.heavy, fontSize: small ? 13.5 : 15, color: loading ? 'transparent' : fg }}>{title}</Text>
+      {icon ? <View style={{ flexShrink: 0 }}><Icon name={icon} size={small ? 16 : 18} color={loading ? 'transparent' : fg} /></View> : null}
+      <Text style={{ flexShrink: 1, textAlign: 'center', fontFamily: fontFallback ? undefined : font.heavy, fontSize: small ? 13.5 : 15, color: loading ? 'transparent' : fg }}>{title}</Text>
     </Pressable>
   );
 }

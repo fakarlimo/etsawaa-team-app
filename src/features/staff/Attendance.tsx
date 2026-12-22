@@ -102,7 +102,7 @@ export function AttendancePage() {
       {dayStrip}
       <HRow style={{ justifyContent: 'space-between' }}>
         <Txt v="h3">{dateText(day, i18n.language)}</Txt>
-        {editable && day <= now ? <Button small kind="soft" icon="check-check" title={`${t('Mark everyone present on this day')} (${unmarked(day).length})`} disabled={!unmarked(day).length || mutation.isPending} onPress={() => setConfirmDay(day)} /> : null}
+        {editable && day <= now ? <Button small kind="soft" icon="check-check" title={`${t('Mark everyone present on this day')} (${unmarked(day).length})`} style={{ flexShrink: 1, paddingVertical: 6 }} disabled={!unmarked(day).length || mutation.isPending} onPress={() => setConfirmDay(day)} /> : null}
       </HRow>
       {!employees.length && !loading ? <Empty icon="clipboard-check" title={t('No employees in this cycle.')} /> : employees.map((e) => {
         const off = !inRange(e, day);
@@ -123,8 +123,8 @@ export function AttendancePage() {
                   const on = st === s;
                   return (
                     <Pressable key={s} disabled={mutation.isPending} onPress={() => (on ? mutation.mutate({ action: 'clear_attendance', payload: { employee_id: e.id, day } }) : save(day, [{ employee_id: e.id, status: s }]))}
-                      style={{ flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 12, backgroundColor: on ? col.fg : col.bg }}>
-                      <Txt v="xs" color={on ? '#fff' : col.fg} style={{ fontFamily: font.bold }}>{t(ATT_LABEL[s])}</Txt>
+                      style={{ flex: 1, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', paddingVertical: 8, borderRadius: 12, backgroundColor: on ? col.fg : col.bg }}>
+                      <Txt v="xs" center color={on ? '#fff' : col.fg} style={{ fontFamily: font.bold }}>{t(ATT_LABEL[s])}</Txt>
                     </Pressable>
                   );
                 })}
@@ -171,8 +171,8 @@ export function AttendancePage() {
         {editable ? <SearchField value={search} onChange={setSearch} placeholder={t('Search by name')} /> : null}
       </View>}>
       {editable ? <HRow>
-        <Button kind="soft" icon="calendar-range" title={t('Record a period')} style={{ flex: 1 }} onPress={() => setRangeOpen(true)} />
-        {cycle.starts_on <= now && cycle.ends_on >= now ? <Button icon="check" title={`${t('Mark today present for everyone')} (${unmarked(now).length})`} style={{ flex: 1 }} disabled={!unmarked(now).length || mutation.isPending} onPress={() => setConfirmDay(now)} /> : null}
+        <Button kind="soft" icon="calendar-range" title={t('Record a period')} style={{ flex: 1, alignSelf: 'stretch' }} onPress={() => setRangeOpen(true)} />
+        {cycle.starts_on <= now && cycle.ends_on >= now ? <Button icon="check" title={`${t('Mark today present for everyone')} (${unmarked(now).length})`} style={{ flex: 1, paddingVertical: 6 }} disabled={!unmarked(now).length || mutation.isPending} onPress={() => setConfirmDay(now)} /> : null}
       </HRow> : null}
       {editable ? <SuspendedToggle count={awayList.count} show={showAway} onToggle={() => setShowAway(!showAway)} /> : null}
       {editable ? <SwipeTabs items={[{ key: 'day', label: t('Day'), render: () => dayTab }, { key: 'summary', label: t('Summary'), render: () => summaryTab }]} /> : summaryTab}

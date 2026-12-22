@@ -108,10 +108,11 @@ export function StatusBoxes({ items, selected, onPress }: { items: StatBox[]; se
             style={{ flex: 1, minHeight: 70, borderRadius: 16, padding: 3, borderWidth: 2.5, borderColor: on ? (it.tone?.bg ?? c.ink) : 'transparent' }}>
             <View style={{ flex: 1, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 8, gap: 2, backgroundColor: loading ? c.skeletonSoft : bg, borderWidth: it.tone ? 0 : 1, borderColor: c.line }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <Text numberOfLines={2} style={{ flex: 1, fontFamily: font.bold, fontSize: 11.5, lineHeight: 15, color: loading ? 'transparent' : fg, opacity: it.tone ? 0.92 : 0.75 }}>{it.label}</Text>
+                {/* The box hugs its text, so label and number start on the app's side whatever they contain. */}
+                <View style={{ flex: 1, alignItems: 'flex-start' }}><Text numberOfLines={2} style={{ fontFamily: font.bold, fontSize: 11.5, lineHeight: 15, color: loading ? 'transparent' : fg, opacity: it.tone ? 0.92 : 0.75 }}>{it.label}</Text></View>
                 {it.hidden && !loading ? <Icon name="eye-off" size={12} color={fg} /> : null}
               </View>
-              <Text style={{ fontFamily: font.heavy, fontSize: 21, color: loading ? 'transparent' : fg }}>{it.count}</Text>
+              <Text style={{ alignSelf: 'flex-start', fontFamily: font.heavy, fontSize: 21, color: loading ? 'transparent' : fg }}>{it.count}</Text>
             </View>
           </Pressable>
         );

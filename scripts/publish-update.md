@@ -70,3 +70,14 @@ The container hashes its proxy password at start, so a reload must do the same:
 ```
 docker exec supabase-caddy sh -c 'export PROXY_AUTH_PASSWORD=$(caddy hash-password --plaintext "$PROXY_AUTH_PASSWORD") && caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile && caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile'
 ```
+
+## Two runtimes since 3.5.0 (2026-12-22)
+
+3.5.0 (build 24) added native call rings for Android only. `latest.json` lists only the Android
+file, so iPhones are not asked to install and stay on 3.4.0. Every over-the-air update must
+therefore be published twice, from the same code:
+
+1. `node scripts/ota-publish.mjs` (runtime 3.5.0), upload, check.
+2. `OTA_RUNTIME=3.4.0 node scripts/ota-publish.mjs` (runtime 3.4.0), upload, check.
+
+The calls code checks whether the native ring module exists, so the same bundle runs on both.

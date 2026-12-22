@@ -15,7 +15,9 @@ const dist = join(root, 'dist-ota');
 const out = join(root, 'ota-out');
 
 const config = JSON.parse(execSync('npx expo config --json --type public', { encoding: 'utf8' }));
-const runtime = config.version; // runtimeVersion policy "appVersion"
+// runtimeVersion policy "appVersion". OTA_RUNTIME=3.4.0 publishes the same bundle for older installs
+// (iPhones stay on 3.4.0: 3.5.0 only added Android call rings).
+const runtime = process.env.OTA_RUNTIME || config.version;
 if (!/^\d+\.\d+\.\d+$/.test(runtime)) throw new Error(`Unexpected runtime version ${runtime}`);
 
 rmSync(dist, { recursive: true, force: true });

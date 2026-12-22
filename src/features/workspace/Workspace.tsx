@@ -10,6 +10,7 @@ import { statusLabel } from '../../portal/lib/status-labels';
 import { hasLinkedStore, requireLinkedStore, storeChoicePayload, type StoreChoice } from '../../portal/lib/site-stores';
 import { cairoDate, cairoToday, dayKind, dayLabel, filterMembers, sortStatuses, workspaceStaff } from '../../portal/lib/workspace';
 import { daysLeft, lastWorkChoices, matchesLastWork, matchesWorkList, periodLabel, remainingText, workItemsFor, workSources, workedWithin, type LastWorkChoice, type WorkListChoice } from '../../portal/lib/work-lists';
+import { sortStaff } from '../../portal/lib/staff-order';
 import { useSession } from '../../state/session';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Button, Card, HeaderButton, Icon, Progress, Row as HRow, Tag, Txt } from '../../ui/primitives';
@@ -85,6 +86,7 @@ export function WorkspacePage() {
   const isMerchant = kind === 'merchant';
   const dayK = dayKind(day);
   const progress = useWorkProgress(day, isMerchant).data ?? [];
+  const workedIds = useMemo(() => new Set(progress.filter((r) => r.worked).map((r) => r.item_id)), [progress]);
   const currentProgress = useWorkProgress(cairoToday(), isMerchant).data ?? [];
   const statuses = sortStatuses(kind, visibility);
   const nameOf = (id?: string | null) => (id ? people.find((p) => p.id === id)?.full_name || '' : '');
@@ -137,7 +139,7 @@ export function WorkspacePage() {
     setSelection([]); setDialog('');
   };
   const columns = useWorkspaceColumns(kind, data);
-  const allStaff = workspaceStaff(data.directory);
+  const allStaff = sortStaff(workspaceStaff(data.directory));
   const awayToday = useAwayToday();
   const [showAway, setShowAway] = useState(false);
   const staff = allStaff.filter((p) => !awayToday(p) || p.id === owner);
@@ -206,7 +208,7 @@ export function WorkspacePage() {
             <SwipeRow>
               {boardStaff.shown.map((p) => {
                 const items = workItemsFor(workItems, p.id).filter((i) => i.starts_on <= day && i.ends_on >= day && (!i.ended_at || cairoDate(String(i.ended_at)) >= day));
-                const worked = items.filter((i) => progress.some((r) => r.item_id === i.id && r.worked)).length;
+                const worked = items.filter((i) => workedIds.has(i.id)).length;
                 return <EmployeeCard key={p.id} employeeId={p.id} name={p.full_name} items={items} worked={worked} day={day} onAdd={(id) => { setAssignFor(id); setDialog('assign'); }} />;
               })}
             </SwipeRow>

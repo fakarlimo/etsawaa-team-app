@@ -1,3 +1,4 @@
+import Storage from "expo-sqlite/kv-store";
 import { chatArabic } from "./chat-strings";
 import { getLocales } from "expo-localization";
 import { appAr, appEn } from "../../i18n/app-strings";
@@ -2721,7 +2722,8 @@ Object.assign(ar, {
   "Approved bonuses in this cycle, paid with the rewards and not part of this statement's total.": "البونص المعتمد في هذه الدورة، يُصرف مع المكافآت وليس داخل إجمالي هذا البيان.",
   "This amount is added to the reward payment, not to the salary statement.": "يُضاف هذا المبلغ إلى صرف المكافآت، وليس إلى بيان الراتب.",
 });
-const english = Object.fromEntries(Object.keys(ar).map((k) => [k, k]));
+// Plural keys end in _one, _two…: the ending chooses the form and is never shown.
+const english = Object.fromEntries(Object.keys(ar).map((k) => [k, k.replace(/_(zero|one|two|few|many|other)$/, "")]));
 english["Store draft"] = "Draft";
 english["Join the call"] = "Join";
 english["Product status draft"] = "Draft";
@@ -2729,6 +2731,12 @@ english["Product status pending"] = "Under review";
 english["Product status approved"] = "Published";
 english["Product status rejected"] = "Rejected";
 Object.assign(english, {
+  "{{count}} posts_one": "{{count}} post",
+  "{{count}} new posts_one": "{{count}} new post",
+  "{{count}} comments_one": "{{count}} comment",
+  "{{count}} shares_one": "{{count}} share",
+  "{{count}} days left_one": "{{count}} day left",
+  "Add {{count}} merchants to {{name}}'s list_one": "Add {{count}} merchant to {{name}}'s list",
   "{{count}} records_one": "{{count}} record",
   "{{count}} records match_one": "{{count}} record matches",
   "{{count}} merchants will be hidden from employees. Ownership stays the same._one": "{{count}} merchant will be hidden from employees. Ownership stays the same.",
@@ -2855,10 +2863,17 @@ Object.assign(ar, appAr);
 Object.assign(english, appEn);
 /** Arabic unless the phone is set to English. */
 export const deviceLang = (): "ar" | "en" => (getLocales()[0]?.languageCode === "en" ? "en" : "ar");
+/** The language chosen in the app; without it the text went back to the phone's language after a restart. */
+export function savedLang(): "ar" | "en" | null {
+  try {
+    const lang = JSON.parse(Storage.getItemSync("prefs") || "{}")?.state?.lang;
+    return lang === "ar" || lang === "en" ? lang : null;
+  } catch { return null; }
+}
 // eslint-disable-next-line import/no-named-as-default-member
 void i18n.use(initReactI18next).init({
   resources: { en: { translation: english }, ar: { translation: ar } },
-  lng: deviceLang(),
+  lng: savedLang() ?? deviceLang(),
   fallbackLng: "en",
   keySeparator: false,
   interpolation: { escapeValue: false },

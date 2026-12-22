@@ -1,3 +1,4 @@
+import { compareStaff } from '../../portal/lib/staff-order';
 import { SuspendedMark } from '../../ui/SuspendedMark';
 import { useMemo, useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
@@ -226,7 +227,7 @@ function SalaryPeople({ selected, onSelect }: { selected: string; onSelect: (id:
   const [showAway, setShowAway] = useState(false);
   const awayToday = useAwayToday();
   const awayList = hideAway(profiles.filter((p) => (p.active || employees.some((e) => e.id === p.id)) && p.id !== primary)
-    .filter((p) => (p.full_name || '').toLowerCase().includes(search.trim().toLowerCase())).sort((a, b) => (a.full_name || '').localeCompare(b.full_name || '')),
+    .filter((p) => (p.full_name || '').toLowerCase().includes(search.trim().toLowerCase())).sort(compareStaff),
   { show: showAway, away: awayToday, keep: (p) => p.id === selected });
   const people = awayList.shown;
   return (

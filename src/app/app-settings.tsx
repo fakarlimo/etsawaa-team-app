@@ -41,7 +41,7 @@ export default function AppSettings() {
           ['user-round', 'My profile', () => router.navigate('/(tabs)/account' as Href)],
         ] as [string, string, () => void][]).map(([icon, label, onPress]) => (
           <Pressable key={label} onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 }}>
-            <Icon name={icon} size={20} color={c.brand} /><Txt v="bodyBold" style={{ flex: 1 }}>{t(label)}</Txt><Icon name="chevron-left" size={16} color={c.inkFaint} />
+            <Icon name={icon} size={20} color={c.brand} /><Txt v="bodyBold" style={{ flex: 1 }}>{t(label)}</Txt><Icon name="chevron-forward" size={16} color={c.inkFaint} />
           </Pressable>
         ))}
       </Card>

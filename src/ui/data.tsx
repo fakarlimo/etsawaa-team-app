@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { I18nManager, Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useRows } from '../portal/lib/api';
 import { dateText, money, today, type Row } from '../portal/lib/domain';
@@ -23,7 +23,11 @@ export function Badge({ value, kind = 'merchant' }: { value?: string | null; kin
   return <Tag text={text} tone={GOOD.includes(value) ? 'ok' : BAD.includes(value) ? 'red' : WAIT.includes(value) ? 'warn' : 'gray'} />;
 }
 
-export type Column = { key: string; label: string; render?: (r: Row) => ReactNode; hide?: boolean };
+const PAGE = 30;
+
+export type Column = { key: string; label: string; render?: (r: Row) => ReactNode; hide?: boolean;
+  /** A short label leaves the rest of the line to a long value (email). */
+  narrow?: boolean };
 
 /**
  * A website table on a phone: one card per row. The first column is the card
@@ -40,6 +44,8 @@ export function DataCards({ rows, columns, onRow, loading, error, retry, empty =
   const { t, i18n } = useTranslation();
   const { c } = useTheme();
   const cols = columns.filter((x) => !x.hide);
+  // Thousands of cards at once freeze the phone: draw one page, then more on request.
+  const [limit, setLimit] = useState(PAGE);
   if (loading) return <View style={{ gap: 10 }}>{[0, 1, 2, 3].map((i) => <Bone key={i} style={{ height: 96, borderRadius: 20 }} />)}</View>;
   if (error) return <View style={{ gap: 10, alignItems: 'center' }}><Empty icon="cloud-off" title={t('Something went wrong')} />{retry ? <Button kind="soft" title={t('Retry')} onPress={retry} /> : null}</View>;
   const totals = totalKey ? Object.entries(rows.reduce<Record<string, number>>((sum, r) => {
@@ -64,7 +70,7 @@ export function DataCards({ rows, columns, onRow, loading, error, retry, empty =
   return (
     <View style={{ gap: 10 }}>
       {totalBar}
-      {rows.map((r, i) => {
+      {rows.slice(0, limit).map((r, i) => {
         const title = value(head, r);
         return (
           <Card key={r.id ?? i} onPress={onRow ? () => onRow(r) : undefined}>
@@ -75,13 +81,13 @@ export function DataCards({ rows, columns, onRow, loading, error, retry, empty =
               </Pressable> : null}
               <View style={{ flex: 1 }}>{typeof title === 'string' || typeof title === 'number' ? <Txt v="bodyBold">{String(title)}</Txt> : title}</View>
               {trailing?.(r)}
-              {onRow ? <Icon name="chevron-left" size={16} color={c.inkFaint} /> : null}
+              {onRow ? <Icon name="chevron-forward" size={16} color={c.inkFaint} /> : null}
             </HRow>
             {rest.map((col) => {
               const v = value(col, r);
               return (
                 <HRow key={col.key} gap={8} style={{ alignItems: 'flex-start' }}>
-                  <Txt v="small" color={c.inkMuted} style={{ width: 110 }}>{t(col.label)}</Txt>
+                  <Txt v="small" color={c.inkMuted} style={{ width: col.narrow && !I18nManager.isRTL ? 54 : 110 }}>{t(col.label)}</Txt>
                   <View style={{ flex: 1, alignItems: 'flex-start' }}>{typeof v === 'string' || typeof v === 'number' ? <Txt v="small" style={{ fontFamily: font.medium }}>{String(v)}</Txt> : v}</View>
                 </HRow>
               );
@@ -89,6 +95,7 @@ export function DataCards({ rows, columns, onRow, loading, error, retry, empty =
           </Card>
         );
       })}
+      {rows.length > limit ? <Button kind="soft" title={t('Show more')} onPress={() => setLimit(limit + PAGE)} /> : null}
     </View>
   );
 }

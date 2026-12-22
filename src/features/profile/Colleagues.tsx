@@ -6,6 +6,7 @@ import { router, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { rpc } from '../../portal/lib/api';
 import type { Row } from '../../portal/lib/domain';
+import { sortStaff } from '../../portal/lib/staff-order';
 import { useTheme } from '../../theme/ThemeProvider';
 import { font } from '../../theme/tokens';
 import { AdminShield, showsAdminBadge } from '../../ui/AdminBadge';
@@ -29,7 +30,7 @@ export function ColleaguesStrip({ person, admin }: { person: Row; admin: boolean
   const q = useQuery({ queryKey: ['profile-colleagues', person.id], queryFn: () => rpc<Row[]>('team_profile_colleagues', {}) });
   const [width, setWidth] = useState(0);
   const [open, setOpen] = useState(false);
-  const people = q.data ?? [];
+  const people = sortStaff(q.data ?? []);
   if (!people.length) return null;
   const fit = Math.max(1, Math.floor((width + 6) / (ITEM + 6)));
   const shown = people.length <= fit ? people : people.slice(0, fit - 1);

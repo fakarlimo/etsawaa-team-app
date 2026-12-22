@@ -1,4 +1,4 @@
-import { Animated, Pressable, StyleSheet, Text, View, type PressableProps, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Animated, I18nManager, Pressable, StyleSheet, Text, View, type PressableProps, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
 import { ICONS } from './iconset';
 import type { ReactNode } from 'react';
@@ -38,7 +38,9 @@ export function Bone({ style, children }: { style?: StyleProp<ViewStyle>; childr
 export function Icon({ name, size = 20, color, stroke = 2 }: { name: string; size?: number; color?: string; stroke?: number }) {
   const { c } = useTheme();
   const { loading } = useSkeleton();
-  const Cmp = ICONS[name];
+  // Arrows that follow the page direction: "forward" points left in Arabic and right in English.
+  const key = name === 'chevron-forward' ? (I18nManager.isRTL ? 'chevron-left' : 'chevron-right') : name === 'chevron-back' ? (I18nManager.isRTL ? 'chevron-right' : 'chevron-left') : name;
+  const Cmp = ICONS[key];
   if (!Cmp) { if (__DEV__) console.warn(`icon missing: ${name}`); return null; }
   return <Cmp size={size} color={loading ? 'transparent' : color ?? c.ink} strokeWidth={stroke} />;
 }
@@ -49,7 +51,7 @@ export function IconBox({ name, tone = 'brand', size = 42 }: { name: string; ton
   const map = { brand: [c.brandSoft, c.brand], blue: [c.blueSoft, c.blue], ok: [c.okSoft, c.ok], warn: [c.warnSoft, c.warn], gray: [c.cardAlt, c.inkMuted] } as const;
   const [bg, fg] = map[tone];
   return (
-    <Bone style={{ width: size, height: size, borderRadius: size / 3, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
+    <Bone style={{ width: size, height: size, borderRadius: size / 3, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', boxShadow: tone === 'gray' ? undefined : '0px 3px 7px rgba(0,0,0,0.16)' }}>
       <Icon name={name} size={size * 0.48} color={fg} />
     </Bone>
   );

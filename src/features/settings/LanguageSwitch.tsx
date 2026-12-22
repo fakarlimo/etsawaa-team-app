@@ -1,4 +1,5 @@
 import { I18nManager, Pressable, View } from 'react-native';
+import Storage from 'expo-sqlite/kv-store';
 import * as Updates from 'expo-updates';
 import { useTranslation } from 'react-i18next';
 import { usePrefs } from '../../state/prefs';
@@ -9,6 +10,8 @@ import { Txt } from '../../ui/primitives';
 /** Arabic / English. Direction changes need a restart of the screens, done right away. */
 export function setLanguage(lang: 'ar' | 'en', i18nChange: (l: string) => unknown) {
   usePrefs.getState().setLang(lang);
+  // Written before the restart below, which would otherwise cut the store's own background write.
+  Storage.setItemSync('prefs', JSON.stringify({ state: { theme: usePrefs.getState().theme, lang }, version: 0 }));
   void i18nChange(lang);
   const rtl = lang === 'ar';
   if (I18nManager.isRTL !== rtl) {

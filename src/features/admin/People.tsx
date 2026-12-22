@@ -1,18 +1,19 @@
 import { SuspendedMark } from '../../ui/SuspendedMark';
 import { useState } from 'react';
-import { Linking, Pressable, View } from 'react-native';
+import { Linking, Pressable, Text, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { errorText, rpc, serverCommand, useCommand, useDirectory, usePrimaryAdmin, useRows } from '../../portal/lib/api';
 import { cycleFor, dateText, isAdminRole, money, normalizePhone, staffPhone, localPhone, teamName, today, type Row } from '../../portal/lib/domain';
+import { sortStaff } from '../../portal/lib/staff-order';
 import { label } from '../../portal/lib/i18n';
 import { trainingInput } from '../../portal/lib/training';
 import { useSession } from '../../state/session';
 import { switchToAccount } from '../../state/switch-account';
 import { useTheme } from '../../theme/ThemeProvider';
 import { font } from '../../theme/tokens';
-import { Button, Card, Icon, Progress, Row as HRow, Txt } from '../../ui/primitives';
+import { Button, Card, HeaderButton, Icon, Progress, Row as HRow, Txt } from '../../ui/primitives';
 import { Fab, KV, SearchField } from '../../ui/controls';
 import { Badge, DataCards } from '../../ui/data';
 import { DateField } from '../../ui/DateField';
@@ -67,7 +68,7 @@ function SiteAccount({ person }: { person: Row }) {
   const { t } = useTranslation();
   const { c } = useTheme();
   if (person.role !== 'employee' && person.role !== 'team_leader') return null;
-  return <Txt v="xs" color={person.site_user_id ? c.ok : c.inkMuted}>{person.site_user_id ? t('Etsawaa account: {{name}}', { name: person.site_name || '—' }) : t('Etsawaa account not linked yet')}</Txt>;
+  return <Txt v="xs" color={person.site_user_id ? c.ok : c.inkMuted}>{person.site_user_id ? t('Etsawaa account: {{name}}', { name: person.full_name || person.site_name || '—' }) : t('Etsawaa account not linked yet')}</Txt>;
 }
 
 export function useJobTitles(enabled = true) {
@@ -133,7 +134,6 @@ export function PeoplePage({ users = false }: { users?: boolean }) {
   const primary = usePrimaryAdmin();
   const [create, setCreate] = useState(false);
   const [search, setSearch] = useState('');
-  const [toggle, setToggle] = useState<Row | null>(null);
   const [switching, setSwitching] = useState<Row | null>(null);
   const [showAway, setShowAway] = useState(false);
   const awayToday = useAwayToday();
@@ -145,17 +145,19 @@ export function PeoplePage({ users = false }: { users?: boolean }) {
     .map<Row>((p) => ({ ...p, ...employees.find((e) => e.id === p.id), target: employees.some((e) => e.id === p.id) ? targetFor(p.id) : null, achieved: employees.some((e) => e.id === p.id) ? achievedFor(p.id) : null }))
     .filter((p) => !search.trim() || `${p.full_name} ${p.email}`.toLowerCase().includes(search.trim().toLowerCase()));
   // Deactivated or suspended accounts are hidden by default; the button shows them again.
-  const awayList = hideAway(rows, { show: showAway, away: awayToday });
+  const awayList = hideAway(sortStaff(rows), { show: showAway, away: awayToday });
   return (
     <Screen title={t(users ? 'Users' : 'Employees')} sub={t(users ? 'Everyone who has an account, administrators included. Employees shows the team only.' : 'The team only. Users shows everyone who has an account, administrators included.')} loading={query.isPending} onRefresh={() => void query.refetch()}
-      top={<SearchField value={search} onChange={setSearch} placeholder={t('Search by name')} />}
+      actions={admin && !users ? <HeaderButton icon="briefcase" label={t('Job descriptions')} onPress={() => router.push('/job-descriptions' as Href)} /> : undefined}
+      below={<SearchField value={search} onChange={setSearch} placeholder={t('Search by name')} />}
       fab={admin ? <Fab tabbed={false} icon="user-plus" label={t(users ? 'Create account' : 'Add employee')} onPress={() => setCreate(true)} /> : undefined}>
       <SuspendedToggle count={awayList.count} show={showAway} onToggle={() => setShowAway(!showAway)} />
       <DataCards rows={awayList.shown} error={query.isError} retry={() => void query.refetch()} onRow={(r) => router.push(`/employees/${r.id}${users ? '?users=1' : ''}` as Href)} columns={[
         { key: 'full_name', label: 'Full name', render: (r) => (
-          <HRow gap={10}><PersonAvatar person={r} size={42} story={r.id} /><View style={{ flex: 1, gap: 1 }}><HRow gap={6}><Txt v="bodyBold">{r.full_name}</Txt><StaffGroupIcon profileId={r.id} /></HRow>{r.job_title || r.title ? <Txt v="xs" color={c.inkMuted}>{t(r.job_title || r.title)}</Txt> : null}<SiteAccount person={r} /></View></HRow>
+          <HRow gap={10}><PersonAvatar person={r} size={42} story={r.id} /><View style={{ flex: 1, gap: 1 }}><HRow gap={6}><Txt v="bodyBold">{r.full_name}</Txt><StaffGroupIcon profileId={r.id} /></HRow><SiteAccount person={r} /></View></HRow>
         ) },
-        { key: 'email', label: 'Email' },
+        { key: 'email', label: 'Email', render: (r) => <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: font.medium, fontSize: 13, color: c.ink }}>{r.email || '—'}</Text>, narrow: true },
+        { key: 'job_title', label: 'Job title', render: (r) => (r.job_title || r.title ? t(r.job_title || r.title) : '—') },
         { key: 'role', label: 'Permission', render: (r) => <Badge value={r.role} /> },
         ...(users ? [] : [
           { key: 'target', label: 'Target', render: (r: Row) => (r.target == null ? '—' : String(r.target)) },
@@ -163,17 +165,7 @@ export function PeoplePage({ users = false }: { users?: boolean }) {
         ]),
         { key: 'joined_on', label: 'Hiring date', render: (r) => (r.joined_on ? dateText(r.joined_on, i18n.language) : '—') },
         { key: 'active', label: 'Status', render: (r) => <HRow gap={6}>{!awayToday(r) ? <Badge value="active" /> : <SuspendedMark />}<TrainingBadge employeeId={r.id} /></HRow> },
-        ...(admin ? [{ key: 'action', label: 'Actions', render: (r: Row) => (r.id !== profile?.id && r.id !== primary ? <HRow gap={6}>
-          {users && r.active && r.role === 'employee' ? <Button small kind="soft" icon="log-in" title={t('Switch to this account')} onPress={() => setSwitching(r)} /> : null}
-          <Button small kind={r.active ? 'ghost' : 'soft'} title={t(r.active ? 'Suspend account' : 'Enable account')} onPress={() => setToggle(r)} />
-        </HRow> : '—') }] : []),
-      ]} />
-      <Popup visible={!!toggle} onClose={() => setToggle(null)}>
-        <Txt v="h2">{t(toggle?.active ? 'Suspend account' : 'Enable account')}</Txt>
-        <Txt v="body">{toggle?.full_name}</Txt>
-        <HRow><Button kind="ghost" title={t('Cancel')} style={{ flex: 1 }} onPress={() => setToggle(null)} />
-          <Button title={t('Confirm')} style={{ flex: 1 }} onPress={() => { const r = toggle!; setToggle(null); mutation.mutate({ action: 'set_user_active', payload: { id: r.id, active: !r.active } }); }} /></HRow>
-      </Popup>
+      ]} trailing={users && admin ? (r) => (r.active && r.role === 'employee' && r.id !== profile?.id && r.id !== primary ? <Button small kind="soft" icon="log-in" title={t('Switch')} onPress={() => setSwitching(r)} /> : null) : undefined} />
       <Popup visible={!!switching} onClose={() => setSwitching(null)}>
         <Txt v="h2">{t('Switch to this account')}</Txt>
         <Txt v="body">{t("Open {{name}}'s account now?", { name: switching?.full_name || '' })}</Txt>
@@ -226,6 +218,7 @@ export function EmployeeDetailPage({ id }: { id: string }) {
   const [edit, setEdit] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [toggleOpen, setToggleOpen] = useState(false);
   const [resetAsk, setResetAsk] = useState(false);
   const base = profilesQ.data?.find((x) => x.id === id);
   const p: Row = base ? { ...base, ...employees.find((e) => e.id === id) } : { id, full_name: '' };
@@ -255,6 +248,7 @@ export function EmployeeDetailPage({ id }: { id: string }) {
         ]} /></Card>
         {profile?.role === 'administrator' ? <PayoutMethods profileId={p.id} readOnly /> : null}
         {profile?.role === 'administrator' && aal2 && p.id !== profile.id && isAdminRole(p.role) && (p.id !== primary || profile.id === primary) ? <Button kind="ghost" icon="shield-off" title={t('Reset authenticator')} onPress={() => setResetAsk(true)} /> : null}
+        {admin && p.id !== profile?.id && p.id !== primary ? <Button kind={p.active ? 'ghost' : 'soft'} icon={p.active ? 'ban' : 'user-check'} title={t(p.active ? 'Suspend account' : 'Enable account')} onPress={() => setToggleOpen(true)} /> : null}
       </View>
     );
     if (['Merchants', 'Shipping', 'Packaging'].includes(tab)) {
@@ -318,6 +312,12 @@ export function EmployeeDetailPage({ id }: { id: string }) {
         {canSetPassword ? <HRow><Button small kind="hero" title={t('Edit personal details')} style={{ flex: 1 }} onPress={() => setAccountOpen(true)} /><Button small kind="hero" title={t('Change password')} style={{ flex: 1 }} onPress={() => setPasswordOpen(true)} /></HRow> : null}
       </View> : undefined}>
       {base ? <SwipeTabs key={tabs.join()} items={tabs.map((x) => ({ key: x, label: t(x), render: () => render(x) }))} /> : <View style={{ height: 300 }} />}
+      <Popup visible={toggleOpen} onClose={() => setToggleOpen(false)}>
+        <Txt v="h2">{t(p.active ? 'Suspend account' : 'Enable account')}</Txt>
+        <Txt v="body">{p.full_name}</Txt>
+        <HRow><Button kind="ghost" title={t('Cancel')} style={{ flex: 1 }} onPress={() => setToggleOpen(false)} />
+          <Button title={t('Confirm')} style={{ flex: 1 }} onPress={() => { setToggleOpen(false); mutation.mutate({ action: 'set_user_active', payload: { id: p.id, active: !p.active } }); }} /></HRow>
+      </Popup>
       <FormSheet visible={accountOpen} onClose={() => setAccountOpen(false)} title="Edit personal details" initial={{ full_name: p.full_name, email: p.email, birth_date: p.birth_date || '', phone: localPhone(p.phone) }}
         fields={[{ name: 'full_name', label: 'Full name', required: true }, { name: 'email', label: 'Email', type: 'email', required: true }, { name: 'birth_date', label: 'Date of birth', type: 'date' }, { name: 'phone', label: 'Phone number for WhatsApp and SMS', type: 'tel', help: 'Write the number without the country code.' }]}
         onSubmit={async (v) => { await serverCommand('update_account', { id: p.id, ...v, phone: staffPhone(v.phone ?? '') }); await cache.invalidateQueries(); toast(t('Saved successfully')); setAccountOpen(false); }} />

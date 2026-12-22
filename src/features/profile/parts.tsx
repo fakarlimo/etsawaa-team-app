@@ -1,6 +1,6 @@
 import { useTeamLabel } from '../../portal/lib/team-names';
 import { useState, type ReactNode } from 'react';
-import { Linking, Pressable, View } from 'react-native';
+import { Linking, Pressable, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import * as DocumentPicker from 'expo-document-picker';
 import { randomUUID } from 'expo-crypto';
@@ -8,12 +8,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { errorText, rpc, serverCommand, supabase, useCommand, useRows, usePrimaryAdmin } from '../../portal/lib/api';
 import { dateText, isAdminRole, money, normalizePhone, staffPhone, localPhone, today, type Row } from '../../portal/lib/domain';
+import { label } from '../../portal/lib/i18n';
 import { uploadFile } from '../../portal/lib/media-store';
 import { detectProvider, payoutName, payoutProviders, validatePayout, walletPhone, type PayoutMethod } from '../../portal/lib/payout';
 import { displayPct, outcomeFor, ratingDays, scoreTone, type RatingSettings } from '../../portal/lib/ratings';
 import { trainingOn, type TrainingPeriod } from '../../portal/lib/training';
 import { notificationEnabled } from '../../portal/lib/staff-batch';
-import { useStaffCommand, useStaffGrowth, type StaffGrowthBadge } from '../../portal/features/staff/StaffGrowthApi';
+import { useStaffCommand, useStaffGrowth, useStaffGrowthBadges, type StaffGrowthBadge } from '../../portal/features/staff/StaffGrowthApi';
 import { useRatings } from '../../portal/features/ratings/useRatings';
 import { useSession } from '../../state/session';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -43,18 +44,18 @@ export function LevelBadge({ level }: { level?: number | null }) {
 }
 export function LevelStars({ growth, onPhoto }: { growth?: StaffGrowthBadge | null; onPhoto?: boolean }) {
   const { i18n } = useTranslation();
+  const { c } = useTheme();
   if (!growth) return null;
   const total = growth.stars === null ? null : Number(growth.stars);
-  const filled = total === null || total <= 0 ? 0 : Math.min(5, Math.floor(total));
   const color = onPhoto ? '#FFD34D' : '#F5B301';
   return (
     <HRow gap={6}>
       <LevelBadge level={growth.level} />
       {total !== null ? (
-        <HRow gap={1}>
-          {filled ? Array.from({ length: filled }, (_, i) => <Icon key={i} name="star" size={15} color={color} />) : <Icon name="star" size={15} color={onPhoto ? 'rgba(255,255,255,0.6)' : '#B8B0B2'} />}
-          {total > 5 ? <Txt v="xs" color={onPhoto ? '#fff' : undefined}>+{localizedStars(String(total - 5), i18n.language)}</Txt> : total <= 0 ? <Txt v="xs" color={onPhoto ? '#fff' : undefined}>{localizedStars(String(growth.stars), i18n.language)}</Txt> : null}
-        </HRow>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, paddingHorizontal: 10, minHeight: 24, backgroundColor: onPhoto ? 'rgba(255,255,255,0.22)' : c.warnSoft }}>
+          <Icon name="star" size={14} color={total > 0 ? color : onPhoto ? 'rgba(255,255,255,0.75)' : c.warn} />
+          <Text style={{ fontFamily: font.bold, fontSize: 12, lineHeight: 16, includeFontPadding: false, color: onPhoto ? '#fff' : c.warn }}>{localizedStars(String(growth.stars), i18n.language)}</Text>
+        </View>
       ) : null}
     </HRow>
   );
@@ -184,18 +185,23 @@ const PayoutField = ({ label, value, onChange, ltr }: { label: string; value: st
   <Field label={label} value={value} onChangeText={onChange} keyboardType={ltr ? 'phone-pad' : 'default'} autoCapitalize="none" style={ltr ? { textAlign: 'left' } : undefined} />;
 
 /* ---------- personal details ---------- */
+/** Empty details are left out, not shown as a dash. */
+const filled = (rows: [string, unknown][]) => rows.filter(([, v]) => v !== null && v !== undefined && v !== '' && v !== '—').map(([k, v]) => [k, String(v)] as [string, string]);
 export function ProfileDetails({ person, own, onSaved }: { person: Row; own: boolean; onSaved: () => Promise<unknown> }) {
   const { t, i18n } = useTranslation();
   const teamLabel = useTeamLabel();
   const mutation = useCommand();
   const [edit, setEdit] = useState(false);
-  const date = (v?: string | null) => (v ? dateText(v, i18n.language) : '—');
+  const date = (v?: string | null) => (v ? dateText(v, i18n.language) : '');
+  const growth = useStaffGrowthBadges(person.id && person.role !== 'administrator' ? [person.id] : []).data?.[person.id];
+  const training = useTrainingText(person.joined_on ? person.id : '');
+  const contact = filled([[t('Email'), person.email], [t('Phone'), localPhone(person.phone)]]);
   return (
     <View style={{ gap: 12 }}>
       {own ? <Button kind="soft" icon="pencil" title={t('Edit')} onPress={() => setEdit(true)} /> : null}
-      <Card><Txt v="h3">{t('Basic information')}</Txt><KV rows={[[t('Full name'), person.full_name], [t('Staff number'), person.staff_number || '—'], [t('Date of birth'), date(person.birth_date)]]} /></Card>
-      <Card><Txt v="h3">{t('Work')}</Txt><KV rows={[[t('Job title'), person.job_title ? t(person.job_title) : '—'], [t('Team'), teamLabel(person.team) || '—'], [t('Hiring date'), date(person.joined_on)], ...(person.joined_on ? [[t('Training'), <TrainingStatus key="tr" employeeId={person.id} />] as [string, ReactNode]] : [])]} /></Card>
-      <Card><Txt v="h3">{t('Contact information')}</Txt><KV rows={[[t('Email'), person.email || '—'], [t('Phone'), localPhone(person.phone) || '—']]} /></Card>
+      <Card><Txt v="h3">{t('Basic information')}</Txt><KV rows={filled([[t('Full name'), person.full_name], [t('ID number'), person.staff_number], [t('Date of birth'), date(person.birth_date)]])} /></Card>
+      <Card><Txt v="h3">{t('Work')}</Txt><KV rows={filled([[t('Job title'), person.job_title ? t(person.job_title) : ''], [t('Permission'), person.role ? t(label(person.role)) : ''], [t('Team'), teamLabel(person.team)], [t('Level'), growth?.level ? new Intl.NumberFormat(i18n.language).format(growth.level) : ''], [t('Hiring date'), date(person.joined_on)], [t('Training'), training]])} /></Card>
+      {contact.length ? <Card><Txt v="h3">{t('Contact information')}</Txt><KV rows={contact} /></Card> : null}
       <FormSheet visible={edit} onClose={() => setEdit(false)} title="Edit personal details" initial={{ full_name: person.full_name, birth_date: person.birth_date || '', phone: localPhone(person.phone) }}
         fields={[{ name: 'full_name', label: 'Full name', required: true }, { name: 'birth_date', label: 'Date of birth', type: 'date' }, { name: 'phone', label: 'Phone number for WhatsApp and SMS', type: 'tel', help: 'Write the number without the country code.' }]}
         onSubmit={async (v) => {
@@ -206,19 +212,20 @@ export function ProfileDetails({ person, own, onSaved }: { person: Row; own: boo
     </View>
   );
 }
-export function TrainingStatus({ employeeId }: { employeeId: string }) {
+/** The person's current, last or next training in words; empty when there is none. */
+function useTrainingText(employeeId: string) {
   const { t, i18n } = useTranslation();
   const h = useRows('employee_training_periods', { enabled: !!employeeId, filter: { column: 'employee_id', values: [employeeId] } });
   const list = (h.data ?? []) as TrainingPeriod[];
   const d = (v: string) => dateText(v, i18n.language);
   const day = today();
   const active = trainingOn(list, employeeId, day);
-  if (h.isPending) return <Txt v="small">{t('Loading…')}</Txt>;
-  if (active) return <Txt v="small">{t(active.paid ? 'Paid training until {{date}}' : 'Unpaid training until {{date}}', { date: d(active.ends_on) })}</Txt>;
+  if (!employeeId || h.isPending) return '';
+  if (active) return t(active.paid ? 'Paid training until {{date}}' : 'Unpaid training until {{date}}', { date: d(active.ends_on) });
   const latest = list.filter((p) => !p.cancelled_at && p.ends_on < day).sort((a, b) => b.ends_on.localeCompare(a.ends_on))[0];
-  if (latest) return <Txt v="small">{t('Training ended on {{date}}', { date: d(latest.ends_on) })}</Txt>;
+  if (latest) return t('Training ended on {{date}}', { date: d(latest.ends_on) });
   const up = list.find((p) => !p.cancelled_at && p.starts_on > day);
-  return <Txt v="small">{up ? t('Training starts on {{date}}', { date: d(up.starts_on) }) : '—'}</Txt>;
+  return up ? t('Training starts on {{date}}', { date: d(up.starts_on) }) : '';
 }
 export function TrainingBadge({ employeeId }: { employeeId?: string }) {
   const { t } = useTranslation();
@@ -388,9 +395,9 @@ export function MyRatings() {
     <View style={{ gap: 12 }}>
       <Card>
         <HRow style={{ justifyContent: 'space-between' }}>
-          <Pressable hitSlop={8} onPress={() => shift(-1)}><Icon name="chevron-right" size={22} color={c.ink} /></Pressable>
+          <Pressable hitSlop={8} onPress={() => shift(-1)}><Icon name="chevron-back" size={22} color={c.ink} /></Pressable>
           <Txt v="bodyBold">{t('{{start}} to {{end}}', { start: dateText(cycle.starts_on, i18n.language), end: dateText(cycle.ends_on, i18n.language) })}</Txt>
-          <Pressable hitSlop={8} onPress={() => shift(1)}><Icon name="chevron-left" size={22} color={c.ink} /></Pressable>
+          <Pressable hitSlop={8} onPress={() => shift(1)}><Icon name="chevron-forward" size={22} color={c.ink} /></Pressable>
         </HRow>
         <Txt v="h3">{t('My rating this cycle')}</Txt>
         {!own.length ? <Txt v="small" color={c.inkMuted}>{t('You have not been rated yet this cycle')}</Txt> : <>

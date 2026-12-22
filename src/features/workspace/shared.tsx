@@ -58,7 +58,7 @@ export function DayBar({ day, setDay }: { day: string; setDay: (d: string) => vo
         <Pressable hitSlop={8} onPress={() => setDay(addDays(day, -1))} accessibilityLabel={t('Previous day')} style={{ padding: 6 }}><Icon name={rtl ? 'chevron-right' : 'chevron-left'} size={22} color={c.ink} /></Pressable>
         <View style={{ flex: 1, alignItems: 'center', gap: 3 }}>
           <Txt v="bodyBold">{dayLabel(day, i18n.language)}</Txt>
-          <Tag tone={kind === 'today' ? 'blue' : kind === 'past' ? 'gray' : 'warn'} text={t(kind === 'today' ? 'Today' : kind === 'past' ? 'Past day' : 'Upcoming day')} />
+          <View><Tag tone={kind === 'today' ? 'blue' : kind === 'past' ? 'gray' : 'warn'} text={t(kind === 'today' ? 'Today' : kind === 'past' ? 'Past day' : 'Upcoming day')} /></View>
         </View>
         <Pressable hitSlop={8} onPress={() => setDay(addDays(day, 1))} accessibilityLabel={t('Next day')} style={{ padding: 6 }}><Icon name={rtl ? 'chevron-left' : 'chevron-right'} size={22} color={c.ink} /></Pressable>
       </HRow>
@@ -79,6 +79,11 @@ export function useWorkspaceColumns(kind: string, data: SalesData): Column[] {
   const names = (id?: string | null) => (id && (people.find((p) => p.id === id)?.full_name || data.directory.find((p) => p.id === id)?.full_name)) || '';
   const today = cairoToday();
   const openByBusiness = useMemo(() => new Map(data.workItems.filter((item) => !item.ended_at).map((item) => [item.business_id, item])), [data.workItems]);
+  const lastComment = useMemo(() => {
+    const m = new Map<string, Row>();
+    for (const x of data.comments) { const was = m.get(x.business_id); if (!was || String(x.created_at) > String(was.created_at)) m.set(x.business_id, x); }
+    return m;
+  }, [data.comments]);
   const locale = i18n.language === 'ar' ? 'ar-EG' : 'en-GB';
   const when = (at: string) => new Intl.DateTimeFormat(locale, cairoDate(at) === today ? { timeZone: 'Africa/Cairo', hour: 'numeric', minute: '2-digit', hourCycle: 'h12' } : { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hourCycle: 'h12' }).format(new Date(at));
   const kindName: Record<string, string> = { comment: 'Comment', voice: 'Voice note', photo: 'Photo', status: 'Status change' };
@@ -100,7 +105,7 @@ export function useWorkspaceColumns(kind: string, data: SalesData): Column[] {
     { key: 'last_activity', label: 'Last worked on', render: (r) => (r.last_activity_at ? `${cairoDate(r.last_activity_at) === today ? t('Today') : when(r.last_activity_at)} · ${t(kindName[r.last_activity_kind as string] || 'Comment')}` : t('Never worked on')) },
     ...(kind === 'merchant' ? [{ key: 'visible_to', label: 'Who sees it now', render: (r: Row) => (r.hidden ? <Tag tone="gray" text={t('Hidden (pulled back)')} /> : r.visible_to ? <Tag tone="blue" text={names(r.visible_to) || '—'} /> : t('Shown to the owner')) }] : []),
     { key: 'source', label: 'Source', render: (r) => <SourceLabel name={r.source} text={r.source ? t(r.source) : undefined} /> },
-    { key: 'last_comment', label: 'Comments', render: (r) => { const at = data.lastContact.get(r.id); return data.comments.find((x) => x.business_id === r.id && x.created_at === at)?.body || '—'; } },
+    { key: 'last_comment', label: 'Comments', render: (r) => lastComment.get(r.id)?.body || '—' },
   ];
 }
 

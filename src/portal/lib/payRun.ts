@@ -1,3 +1,4 @@
+import { compareStaff } from "./staff-order";
 import { today, type Row } from "./domain";
 
 /** The pay run a page should open on: the last cycle that has ended, or the current one. */
@@ -25,9 +26,9 @@ export function payrollPeople(
     )
     .map((e) => {
       const p = profiles.find((x) => x.id === e.id);
-      return { ...e, full_name: p?.full_name || "—", avatar_path: p?.avatar_path, active: p?.active !== false };
+      return { ...e, role: p?.role, job_title: p?.job_title, full_name: p?.full_name || "—", avatar_path: p?.avatar_path, active: p?.active !== false };
     })
-    .sort((a, b) => a.full_name.localeCompare(b.full_name));
+    .sort(compareStaff);
 }
 
 /** Who still has a salary that is fixed but not received, for one cycle. */

@@ -29,7 +29,7 @@ export function ApprovalsPage() {
   const dups = duplicates.filter((r) => !status || r.status === status).map<Row>((r) => ({ ...r, name: r.candidate?.name }));
   return (
     <Screen title={t(admin ? 'Employee requests' : 'My requests')} loading={query.isPending} onRefresh={() => void query.refetch()}
-      top={<Chips bleed={false} value={status} onChange={setStatus} items={[{ key: '', label: t('All') }, ...['pending', 'approved', 'rejected'].map((v) => ({ key: v, label: t(label(v)) }))]} />}>
+      below={<Chips wrap value={status} onChange={setStatus} items={[{ key: '', label: t('All') }, ...['pending', 'approved', 'rejected'].map((v) => ({ key: v, label: t(label(v)) }))]} />}>
       <DataCards rows={rows} error={query.isError} retry={() => void query.refetch()} onRow={setSelected} columns={[
         { key: 'name', label: 'Employee' },
         { key: 'kind', label: 'Type', render: (r) => t(label(r.kind)) },

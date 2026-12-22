@@ -1,3 +1,4 @@
+import { compareStaff } from '../../portal/lib/staff-order';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import Animated, { FadeIn, FadeOutDown, LinearTransition } from 'react-native-reanimated';
@@ -41,9 +42,9 @@ export function useAttendanceToday() {
   return employees
     .filter((e) => e.joined_on <= day && (!e.ended_on || e.ended_on >= day) && e.id !== primary
       && (settings.commission_attendance || (payTerms.find((r) => r.employee_id === e.id && r.cycle_id === cycle.id) || ruleFor(payRules, e.id, cycle.starts_on))?.pay_mode !== 'commission'))
-    .map<Row>((e) => { const p = profiles.find((x) => x.id === e.id); return { ...e, full_name: p?.full_name || '—', avatar_path: p?.avatar_path, active: p?.active !== false }; })
+    .map<Row>((e) => { const p = profiles.find((x) => x.id === e.id); return { ...e, role: p?.role, job_title: p?.job_title, full_name: p?.full_name || '—', avatar_path: p?.avatar_path, active: p?.active !== false }; })
     .filter((e) => e.active && !away(e) && !accountPausedOn(pauses, e.id, day) && !attendance.some((a) => a.employee_id === e.id && a.day === day))
-    .sort((a, b) => String(a.full_name).localeCompare(String(b.full_name)));
+    .sort(compareStaff);
 }
 
 /**
@@ -67,7 +68,7 @@ export function AttendanceQuickCard({ people }: { people: Row[] }) {
   return (
     <View style={{ gap: 10 }}>
       <HRow style={{ justifyContent: 'space-between' }}>
-        <Txt v="small" color={c.onHeroMuted} style={{ fontFamily: font.bold }}>{t('Take attendance')}</Txt>
+        <Txt v="small" color={c.blue} style={{ fontFamily: font.bold }}>{t('Take attendance')}</Txt>
         <Txt v="small" color={c.onHero}>{t('Left today: {{value}}', { value: count })}</Txt>
       </HRow>
       {shown.length ? (
@@ -75,10 +76,10 @@ export function AttendanceQuickCard({ people }: { people: Row[] }) {
           {shown.map((p) => (
             <Animated.View key={p.id} entering={FadeIn.duration(260)} exiting={FadeOutDown.duration(240)} layout={LinearTransition.duration(220)} style={{ flex: 1 }}>
               <Pressable accessibilityRole="button" accessibilityLabel={t('Mark {{name}} present', { name: p.full_name })} onPress={() => mark(p)}
-                style={({ pressed }) => ({ alignItems: 'center', gap: 6, paddingVertical: 10, paddingHorizontal: 4, borderRadius: 16, backgroundColor: pressed ? c.heroPress : c.hero })}>
+                style={({ pressed }) => ({ alignItems: 'center', gap: 6, paddingVertical: 10, paddingHorizontal: 4, borderRadius: 16, backgroundColor: pressed ? c.heroPress : c.card })}>
                 <PersonAvatar person={p} size={44} />
                 <Txt v="xs" color={c.onHero} lines={1} center>{String(p.full_name).split(/\s+/).slice(0, 2).join(' ')}</Txt>
-                <HRow gap={4}><Icon name="check" size={12} color={c.onHero} /><Txt v="xs" color={c.onHero} style={{ fontFamily: font.bold }}>{t('Present')}</Txt></HRow>
+                <HRow gap={4}><Icon name="check" size={12} color={c.ok} /><Txt v="xs" color={c.ok} style={{ fontFamily: font.bold }}>{t('Present')}</Txt></HRow>
               </Pressable>
             </Animated.View>
           ))}

@@ -113,7 +113,7 @@ export function RatingsPage({ initialCycle }: { initialCycle?: string }) {
     </View>
   );
   return (
-    <Screen title={t('Daily rating')} loading={loading} tabbed={admin} onRefresh={() => void summary.refetch()} top={<CycleNav cycle={cycle} onGo={(day) => void data.go(day).catch(() => {})} />}>
+    <Screen title={t('Daily rating')} loading={loading} tabbed={admin} onRefresh={() => void summary.refetch()} below={<CycleNav cycle={cycle} onGo={(day) => void data.go(day).catch(() => {})} />}>
       {admin ? <SwipeTabs items={[
         { key: 'rating', label: t('Rating'), render: () => rating },
         { key: 'review', label: t('Review and approve the cycle'), render: () => <RatingReview people={people} data={data} busy={mutation.isPending} onWrite={write} onConvert={setConvert} /> },

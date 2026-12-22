@@ -4,6 +4,8 @@ import { router, type Href } from 'expo-router';
 import { FlashList } from '@shopify/flash-list';
 import { useTranslation } from 'react-i18next';
 import { useTeamDirectory } from '../../portal/lib/api';
+import { sortStaff } from '../../portal/lib/staff-order';
+import { useTeamLabel } from '../../portal/lib/team-names';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Screen } from '../../ui/Screen';
 import { Empty, Icon, Txt } from '../../ui/primitives';
@@ -17,17 +19,18 @@ export default function People() {
   const { c } = useTheme();
   const q = useTeamDirectory();
   const [search, setSearch] = useState('');
-  const picker = useStaffPicker(q.data ?? [], []);
+  const teamLabel = useTeamLabel();
+  const picker = useStaffPicker(sortStaff(q.data ?? []), []);
   const rows = picker.people.filter((p) => !search.trim() || `${p.full_name} ${p.job_title ?? ''} ${p.team ?? ''}`.toLowerCase().includes(search.trim().toLowerCase()));
   return (
-    <Screen title={t('menu.colleagues')} loading={q.isPending} scroll={false} top={<View style={{ gap: 6 }}><SearchField value={search} onChange={setSearch} placeholder={t('Search colleagues')} /><SuspendedToggle count={picker.count} show={picker.show} onToggle={picker.onToggle} /></View>}>
-      <FlashList data={rows} keyExtractor={(p) => p.id} contentContainerStyle={{ paddingBottom: 40 }}
+    <Screen title={t('menu.colleagues')} loading={q.isPending} scroll={false} below={<View style={{ gap: 6 }}><SearchField value={search} onChange={setSearch} placeholder={t('Search colleagues')} /><SuspendedToggle count={picker.count} show={picker.show} onToggle={picker.onToggle} /></View>}>
+      <FlashList data={rows} keyExtractor={(p) => p.id} contentContainerStyle={{ paddingTop: 16, paddingHorizontal: 16, paddingBottom: 40 }}
         ListEmptyComponent={q.isPending ? null : <Empty icon="users" title={t('No results')} />}
         renderItem={({ item }) => (
           <Pressable onPress={() => router.push(`/people/${item.id}` as Href)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 }}>
             <PersonAvatar person={item} size={46} story={item.id} />
-            <View style={{ flex: 1 }}><Txt v="bodyBold">{item.full_name}</Txt>{item.job_title || item.team ? <Txt v="xs" color={c.inkMuted}>{[item.job_title ? t(item.job_title) : '', item.team].filter(Boolean).join(' · ')}</Txt> : null}</View>
-            <Icon name="chevron-left" size={16} color={c.inkFaint} />
+            <View style={{ flex: 1 }}><Txt v="bodyBold">{item.full_name}</Txt>{item.job_title || item.team ? <Txt v="xs" color={c.inkMuted}>{[item.job_title ? t(item.job_title) : '', teamLabel(item.team)].filter(Boolean).join(' · ')}</Txt> : null}</View>
+            <Icon name="chevron-forward" size={16} color={c.inkFaint} />
           </Pressable>
         )} />
     </Screen>

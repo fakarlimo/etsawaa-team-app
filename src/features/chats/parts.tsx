@@ -9,6 +9,7 @@ import * as Haptics from 'expo-haptics';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useTeamDirectory } from '../../portal/lib/api';
+import { sortStaff } from '../../portal/lib/staff-order';
 import { useProfilePhoto } from '../../portal/lib/media-store';
 import { useTheme } from '../../theme/ThemeProvider';
 import { font } from '../../theme/tokens';
@@ -22,7 +23,7 @@ import { StoryTap, useStoryState } from './storyRing';
 
 export function useChatPeople(me: string): ChatPerson[] {
   const dir = useTeamDirectory().data ?? [];
-  return dir.filter((p) => p.id !== me).map((p) => ({ user_id: String(p.id), full_name: String(p.full_name), avatar_path: p.avatar_path, staff_number: p.staff_number }));
+  return sortStaff(dir.filter((p) => p.id !== me)).map((p) => ({ user_id: String(p.id), full_name: String(p.full_name), avatar_path: p.avatar_path, staff_number: p.staff_number }));
 }
 
 /** `story`: the person's id, to show their story ring and open their stories on tap. */

@@ -1,7 +1,7 @@
 import { Animated, I18nManager, RefreshControl, ScrollView, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useRef, type ReactNode } from 'react';
 import { HeroTheme, useTheme } from '../theme/ThemeProvider';
@@ -28,14 +28,16 @@ export function Screen({ title, sub, actions, back = true, top, below, hero, chi
   const { c, dark } = useTheme();
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
-  const canBack = back && router.canGoBack();
+  // Every page has a back button unless it says `back={false}` (tab roots); with nothing to go back to (opened from a link) it goes home.
+  const canBack = back;
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)' as Href));
   const pad = { padding: 16, paddingBottom: tabbed ? BAR_SPACE : footer ? 16 : 30 + insets.bottom, gap: 14 };
   const { height } = useWindowDimensions();
   const y = useRef(new Animated.Value(0)).current;
   const heroH = useRef(new Animated.Value(1)).current;
   const header = top ?? (
     <Row gap={8} style={{ minHeight: 48 }}>
-      {canBack ? <HeaderButton icon={I18nManager.isRTL ? 'arrow-right' : 'arrow-left'} label={t('screenBack')} onPress={() => router.back()} /> : null}
+      {canBack ? <HeaderButton icon={I18nManager.isRTL ? 'arrow-right' : 'arrow-left'} label={t('screenBack')} onPress={goBack} /> : null}
       <View style={{ flex: 1 }}>
         <Txt v="title" color={c.onHero} lines={1}>{title ?? ''}</Txt>
         {sub ? <Txt v="xs" color={c.onHeroMuted} lines={1}>{sub}</Txt> : null}

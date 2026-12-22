@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Pressable, RefreshControl, View } from 'react-native';
-import { FlashList } from '@shopify/flash-list';
+import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { router, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -23,6 +23,8 @@ import { Button, Card, Empty, HeaderButton, Icon, IconBox, Row as HRow, StatusPi
 import { PersonAvatar } from '../team/parts';
 import { CheckCircle, Chips, Fab, Field, FilterButton, Note, SearchField, SelectionBar, StatusBoxes, ToggleRow } from '../../ui/controls';
 import { Picker } from '../../ui/Picker';
+import { SuspendedMark } from '../../ui/SuspendedMark';
+import { sortStaff } from '../../portal/lib/staff-order';
 import { useAwayToday } from '../staff/SuspendedToggle';
 import { DateField } from '../../ui/DateField';
 import { Popup, Sheet, toast } from '../../ui/Overlays';
@@ -46,6 +48,10 @@ export function BusinessList({ kind, tab }: { kind: Kind; tab?: boolean }) {
   const me = profile?.id ?? '';
   const today = cairoToday();
   const [params, setParams] = useState(() => new URLSearchParams());
+  // A changed filter shows the list from its top; without this the page stayed at the old place, far down.
+  const listRef = useRef<FlashListRef<Row>>(null);
+  const toTop = () => requestAnimationFrame(() => listRef.current?.scrollToOffset({ offset: 0, animated: false }));
+  const clearAll = () => { setParams(new URLSearchParams()); setAdminFilter(''); setQ(''); toTop(); };
   const set = (k: string, v: string | null) => setParams((p) => { const n = new URLSearchParams(p); if (v === null || v === '') n.delete(k); else n.set(k, v); return n; });
   const [q, setQ] = useState('');
   const [filters, setFilters] = useState(false);
@@ -115,7 +121,7 @@ export function BusinessList({ kind, tab }: { kind: Kind; tab?: boolean }) {
   const base = businessStatusScope(scoped, kind, listParams);
   const categories = kind === 'merchant' ? categoryCounts(scoped, kind, listParams) : [];
   const statusRows = status ? base.filter((r) => r.status === status) : base;
-  const statusPeople = admin && kind === 'merchant' && status ? statusOwnerCounts(statusRows, names) : [];
+  const statusPeople = admin && kind === 'merchant' && status ? sortStaff(statusOwnerCounts(statusRows, names), profiles).filter((p) => p.count > 0 || !awayToday(p)).sort((a, b) => Number(!!awayToday(a)) - Number(!!awayToday(b))) : [];
   const sort = recordSort(params.get('sort'));
   const rows = sortRecords(filterBusinesses(scoped, kind, listParams), sort).map<Row>((x) => ({
     ...x,
@@ -155,7 +161,7 @@ export function BusinessList({ kind, tab }: { kind: Kind; tab?: boolean }) {
           if (k.startsWith('f:')) { const id = k.slice(2); setAdminFilter(id === adminFilter ? '' : id); return; }
           set('status', k === 'all' || k === status ? '' : k);
         }} />
-      {categories.length ? <Chips value={params.has('category') ? params.get('category') || '__none' : '_'} onChange={(k) => set('category', k === (params.get('category') || '__none') ? null : k === '__none' ? '' : k)}
+      {categories.length ? <Chips wrap value={params.has('category') ? params.get('category') || '__none' : '_'} onChange={(k) => set('category', k === (params.get('category') || '__none') ? null : k === '__none' ? '' : k)}
         items={categories.map(([cat, n]) => ({ key: cat || '__none', label: t(cat || 'Uncategorized'), count: n }))} /> : null}
       {statusPeople.length ? (
         <Card>
@@ -164,6 +170,7 @@ export function BusinessList({ kind, tab }: { kind: Kind; tab?: boolean }) {
             <Pressable key={p.id} onPress={() => set('added_by', params.get('added_by') === p.id ? '' : p.id)} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, paddingVertical: 5 }}>
               {p.id === noOriginalOwner ? <IconBox name="user-round" tone="gray" size={36} /> : <PersonAvatar person={profiles.find((x) => x.id === p.id) ?? people.find((x) => x.id === p.id) ?? p} size={36} />}
               <Txt v="small" lines={1} style={{ flex: 1, fontFamily: params.get('added_by') === p.id ? font.heavy : font.medium }}>{p.id === noOriginalOwner ? t('No owner') : p.full_name}</Txt>
+              {p.id !== noOriginalOwner && awayToday(p) ? <SuspendedMark /> : null}
               <Txt v="small" color={c.inkMuted}>{p.count ?? p.total ?? ''}</Txt>
             </Pressable>
           ))}
@@ -172,11 +179,10 @@ export function BusinessList({ kind, tab }: { kind: Kind; tab?: boolean }) {
       {activityDay && !activity.data ? <Note icon="activity">{t('merchants.activityOn', { day: dateText(activityDay, i18n.language) })}</Note> : null}
       {activityDay && activity.data ? <ActivitySummary day={activityDay} author={activityBy} activity={activity.data} prior={prior.data} onboarded={onboarded.data}
         onAuthor={(id) => set('activity_by', id)} onClear={() => setParams((p) => { const n = new URLSearchParams(p); ['activity_day', 'activity_by', 'activity_new'].forEach((k) => n.delete(k)); return n; })} /> : null}
-      <HRow style={{ justifyContent: 'space-between' }}>
+      <HRow gap={8} style={{ flexWrap: 'wrap', justifyContent: 'space-between' }}>
         <Txt v="small" color={c.inkMuted}>{t('merchants.count', { count: rows.length })}</Txt>
-        <View style={{ flex: 1 }} />
         {/* Like the website: clear all filters from the list actions, with how many are on. */}
-        {activeCount ? <Pressable onPress={() => { setParams(new URLSearchParams()); setAdminFilter(''); }} hitSlop={6} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: c.blueSoft, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 }}>
+        {activeCount ? <Pressable onPress={clearAll} hitSlop={6} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: c.blueSoft, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 }}>
           <Icon name="funnel-x" size={14} color={c.blue} /><Txt v="small" color={c.blue} style={{ fontFamily: font.bold }}>{`${t('Clear filters')} (${new Intl.NumberFormat(i18n.language).format(activeCount)})`}</Txt>
         </Pressable> : null}
         <Pressable onPress={() => setFilters(true)} hitSlop={6}><HRow gap={4}><Icon name="arrow-up-down" size={14} color={c.brand} /><Txt v="small" color={c.brand} style={{ fontFamily: font.bold }}>{t(`sort.${sort}`)}</Txt></HRow></Pressable>
@@ -256,7 +262,7 @@ export function BusinessList({ kind, tab }: { kind: Kind; tab?: boolean }) {
       actions={kind === 'merchant' && admin ? <HeaderButton icon="calendar-search" label={t('Activity day')} onPress={() => setFilters(true)} /> : undefined}
       fab={!sel ? <Fab icon="plus" label={t(addLabel)} tabbed={tab} onPress={() => setForm(true)} /> : undefined}>
       <SkeletonScope loading={loading}>
-        <FlashList data={loading ? FAKE : rows} keyExtractor={(r) => r.id} ListHeaderComponent={header} renderItem={({ item }) => card(item)}
+        <FlashList ref={listRef} maintainVisibleContentPosition={{ disabled: true }} data={loading ? FAKE : rows} keyExtractor={(r) => r.id} ListHeaderComponent={header} renderItem={({ item }) => card(item)}
           contentContainerStyle={{ paddingBottom: (tab ? BAR_SPACE : 30) + 60 }}
           refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => { void query.refetch(); void meta.refetch(); }} tintColor={c.brand} colors={[c.brand]} />}
           ListEmptyComponent={<Empty icon="store" title={t('No records yet')} />} />
@@ -268,7 +274,7 @@ export function BusinessList({ kind, tab }: { kind: Kind; tab?: boolean }) {
       ]} /> : null}
 
       <Sheet visible={filters} onClose={() => setFilters(false)} title={t('merchants.filters')}
-        footer={<><Button kind="ghost" title={t('Clear filters')} onPress={() => { setParams(new URLSearchParams()); setAdminFilter(''); }} /><Button title={t('Done')} style={{ flex: 1 }} onPress={() => setFilters(false)} /></>}>
+        footer={<><Button kind="ghost" title={t('Clear filters')} onPress={clearAll} /><Button title={t('Done')} style={{ flex: 1 }} onPress={() => setFilters(false)} /></>}>
         <Picker label={t('merchants.sort')} value={sort} onChange={(v) => set('sort', v)} options={recordSorts.map((s) => ({ value: s, label: t(`sort.${s}`) }))} />
         {admin ? <>
           <Picker label={t('Current owner')} value={params.get('owner') || ''} onChange={(v) => set('owner', v)} options={[...peopleOptions, ...(kind === 'merchant' ? [{ value: 'none', label: t('Unowned') }] : [])]} />

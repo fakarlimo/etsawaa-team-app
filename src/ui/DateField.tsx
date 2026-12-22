@@ -10,7 +10,7 @@ import { Button } from './primitives';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 export const isoDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-export const dayText = (s: string, lang: string) => (s ? new Date(`${s}T12:00:00`).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
+export const dayText = (s: string, lang: string) => (s ? new Date(`${s}T12:00:00`).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 
 /** Date (YYYY-MM-DD) or date-time (ISO) field with the phone's own picker. */
 export function DateField({ label, value, onChange, mode = 'date', required, clearable, min, max }: {
@@ -22,15 +22,15 @@ export function DateField({ label, value, onChange, mode = 'date', required, cle
   const [draft, setDraft] = useState<Date>(new Date());
   const current = value ? new Date(mode === 'date' ? `${value}T12:00:00` : value) : new Date();
   const shown = !value ? '' : mode === 'date' ? dayText(value, i18n.language)
-    : current.toLocaleString(i18n.language === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit', hourCycle: 'h12' });
+    : current.toLocaleString(i18n.language === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hourCycle: 'h12' });
   const commit = (d: Date) => onChange(mode === 'date' ? isoDay(d) : d.toISOString());
   const start = () => { setDraft(current); setOpen('date'); };
   return (
     <View style={{ gap: 6 }}>
-      <Txt v="small" color={c.inkMuted} style={{ fontFamily: font.bold }}>{label}{required ? ' *' : ''}</Txt>
+      {label ? <Txt v="small" color={c.inkMuted} style={{ fontFamily: font.bold }}>{label}{required ? ' *' : ''}</Txt> : null}
       <Pressable onPress={start} style={{ minHeight: 50, borderRadius: 14, borderWidth: 1.5, borderColor: c.line, backgroundColor: c.card, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Icon name={mode === 'date' ? 'calendar' : 'calendar-clock'} size={18} color={c.inkMuted} />
-        <Txt v="body" color={shown ? c.ink : c.inkFaint} style={{ flex: 1 }}>{shown || t('Choose')}</Txt>
+        <Txt v="body" lines={1} color={shown ? c.ink : c.inkFaint} style={{ flex: 1 }}>{shown || t('Choose')}</Txt>
         {clearable && value ? <Pressable onPress={() => onChange('')} hitSlop={8}><Icon name="x" size={17} color={c.inkMuted} /></Pressable> : null}
       </Pressable>
       {Platform.OS === 'android' && open ? (

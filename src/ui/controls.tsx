@@ -65,21 +65,25 @@ export function ToggleRow({ label, sub, value, onChange }: { label: string; sub?
 }
 
 /* ---------- chips ---------- */
-export function Chips<T extends string>({ items, value, onChange, bleed = true }: { items: { key: T; label: string; count?: number }[]; value: T; onChange: (k: T) => void; bleed?: boolean }) {
+export function Chips<T extends string>({ items, value, onChange, bleed = true, wrap }: { items: { key: T; label: string; count?: number }[]; value: T; onChange: (k: T) => void; bleed?: boolean;
+  /** Chips continue on the next row instead of scrolling sideways, so none is cut at the edge. */
+  wrap?: boolean }) {
   const { c } = useTheme();
   const { loading } = useSkeleton();
-  return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[{ flexGrow: 0, flexShrink: 0 }, bleed ? { marginHorizontal: -16 } : null]} contentContainerStyle={{ gap: 8, paddingHorizontal: bleed ? 16 : 0, alignItems: 'center' }}>
-      {items.map((it) => {
+  const chips = items.map((it) => {
         const on = it.key === value;
         return (
           <Pressable key={it.key} onPress={() => onChange(it.key)} accessibilityRole="button" accessibilityState={{ selected: on }}
-            style={{ borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: loading ? c.skeletonSoft : on ? c.ink : c.card, flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+            style={{ borderRadius: radius.pill, paddingHorizontal: wrap ? 12 : 14, paddingVertical: 8, backgroundColor: loading ? c.skeletonSoft : on ? c.ink : c.card, flexDirection: 'row', gap: 6, alignItems: 'center' }}>
             <Text style={{ fontFamily: font.bold, fontSize: 13, color: loading ? 'transparent' : on ? c.surface : c.inkMuted }}>{it.label}</Text>
             {it.count != null ? <Text style={{ fontFamily: font.bold, fontSize: 11.5, color: loading ? 'transparent' : on ? c.surface : c.inkFaint }}>{it.count}</Text> : null}
           </Pressable>
         );
-      })}
+      });
+  if (wrap) return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{chips}</View>;
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[{ flexGrow: 0, flexShrink: 0 }, bleed ? { marginHorizontal: -16 } : null]} contentContainerStyle={{ gap: 8, paddingHorizontal: bleed ? 16 : 0, alignItems: 'center' }}>
+      {chips}
     </ScrollView>
   );
 }
@@ -137,7 +141,7 @@ export function ListRow({ leading, title, sub, trailing, onPress, onLongPress, c
         {sub ? <Txt v="xs" color={c.inkMuted} lines={2}>{sub}</Txt> : null}
       </View>
       {trailing}
-      {chevron && onPress ? <Icon name="chevron-left" size={18} color={c.inkFaint} /> : null}
+      {chevron && onPress ? <Icon name="chevron-forward" size={18} color={c.inkFaint} /> : null}
     </Pressable>
   );
 }

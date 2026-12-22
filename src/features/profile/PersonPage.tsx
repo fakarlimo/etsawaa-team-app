@@ -21,6 +21,9 @@ import { Screen } from '../../ui/Screen';
 import { SwipeTabs } from '../../ui/SwipeTabs';
 import { Avatar, Button, Empty, HeaderButton, Icon, Row as HRow, Tag, Txt } from '../../ui/primitives';
 import { afterModal, Popup, Sheet, toast } from '../../ui/Overlays';
+import { useCalls } from '../calls/callStore';
+import { JobTab } from '../jobs/JobTab';
+import { ProfilePhotos } from './ProfilePhotos';
 import { chatDirect, chatError } from '../chats/api';
 import { PersonChatSettings } from '../chats/StartChat';
 import { useChatStories } from '../chats/StoriesStrip';
@@ -44,7 +47,7 @@ export function PersonPage({ address, tabbed, initialTab }: { address: string; t
 
 function PersonContent({ person, loading, refetch, tabbed, initialTab }: { person: Row; loading: boolean; refetch: () => Promise<unknown>; tabbed?: boolean; initialTab?: string }) {
   const { t, i18n } = useTranslation();
-  const { c } = useTheme();
+  const { c, dark } = useTheme();
   const me = useSession((s) => s.profile);
   const loadHug = useSession((s) => s.loadHug);
   const id = person.id as string;
@@ -54,7 +57,7 @@ function PersonContent({ person, loading, refetch, tabbed, initialTab }: { perso
   const stars = useStaffGrowth(id, own && !!person.joined_on);
   const administrator = me?.role === 'administrator';
   const starsOn = !!(stars.data?.is_eligible || stars.data?.has_star_history);
-  const tabs = profileTabs({ own, admin, hasPay, administrator, stars: starsOn });
+  const tabs = profileTabs({ own, admin, hasPay, administrator, stars: starsOn, job: !!person.joined_on && (own || admin) });
   // Administrators are not employees: an admin badge instead of level and stars, no training row.
   const isAdministrator = person.role === 'administrator';
   const growth = useStaffGrowthBadges(id ? [id] : []);
@@ -68,13 +71,15 @@ function PersonContent({ person, loading, refetch, tabbed, initialTab }: { perso
   const [photoMenu, setPhotoMenu] = useState<'avatar' | 'cover' | null>(null);
   const [chatSettings, setChatSettings] = useState(false);
   const [busy, setBusy] = useState(false);
+  // The cover keeps its own shape edge to edge, so nothing is cut from its sides or corners.
+  const [ratio, setRatio] = useState(2.4);
   const after = async () => { await Promise.all([refetch(), loadHug()]); };
   const hasStory = stories.some((s) => s.author_id === id && !s.muted);
   const ring = stories.some((s) => s.author_id === id && !s.seen && !s.muted) ? c.brand : hasStory ? c.inkFaint : undefined;
   const openStory = useStoryOpen((s) => s.open);
 
   async function changePhoto(kind: 'avatar' | 'cover') {
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: kind === 'avatar' ? [1, 1] : [3, 1], quality: 1 });
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: kind === 'avatar' ? [1, 1] : [2, 1], quality: 1 });
     if (r.canceled || !me) return;
     setBusy(true);
     try {
@@ -102,6 +107,12 @@ function PersonContent({ person, loading, refetch, tabbed, initialTab }: { perso
       if (kind === 'avatar') afterAvatarChange(client, null);
       toast(t('Saved successfully')); await after();
     } catch (e) { toast(errorText(e)); } finally { setBusy(false); }
+  }
+
+  /** Opens (or creates) our direct chat, then goes there or calls in it. */
+  async function withRoom(run: (room: string) => unknown) {
+    setBusy(true);
+    try { await run(await chatDirect(id)); } catch (e) { toast(t(chatError(e))); } finally { setBusy(false); }
   }
 
   const postsTab = (
@@ -134,14 +145,14 @@ function PersonContent({ person, loading, refetch, tabbed, initialTab }: { perso
       {admin ? <NotificationPreferences userId={id} events={NOTIFY_EVENTS} channels={NOTIFY_CHANNELS} /> : null}
     </View>
   );
-  const render = (tab: string) => (tab === 'posts' ? postsTab : tab === 'about' ? aboutTab : tab === 'work' ? workTab : tab === 'settings' ? settingsTab : null);
+  const render = (tab: string) => (tab === 'posts' ? postsTab : tab === 'about' ? aboutTab : tab === 'photos' ? <ProfilePhotos author={id} /> : tab === 'job' ? <JobTab id={id} name={person.full_name} own={own} /> : tab === 'work' ? workTab : tab === 'settings' ? settingsTab : null);
   const items = tabs.map((x) => ({ key: x.id, label: t(x.label), render: () => render(x.id) }));
   const initial = Math.max(0, items.findIndex((x) => x.key === (newProfileTab(initialTab) || initialTab)));
 
   const hero = (
     <View style={{ gap: 12 }}>
-      <Pressable disabled={!cover && !own} onPress={() => (own ? setPhotoMenu('cover') : setViewer(cover))} style={{ height: 120, borderRadius: 22, overflow: 'hidden', backgroundColor: c.onHeroSoft }}>
-        {cover ? <Image source={{ uri: cover }} style={{ width: '100%', height: '100%' }} contentFit="cover" /> : null}
+      <Pressable disabled={!cover && !own} onPress={() => (own ? setPhotoMenu('cover') : setViewer(cover))} style={{ marginHorizontal: -16, aspectRatio: ratio, overflow: 'hidden', backgroundColor: c.onHeroSoft }}>
+        {cover ? <Image source={{ uri: cover }} style={{ width: '100%', height: '100%' }} contentFit="cover" onLoad={(e) => { if (e.source.width && e.source.height) setRatio(Math.max(2, Math.min(3.2, e.source.width / e.source.height))); }} /> : null}
         {own ? <View style={{ position: 'absolute', bottom: 8, end: 8, backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 12, padding: 6 }}><Icon name="image-up" size={16} color="#fff" /></View> : null}
       </Pressable>
       <HRow gap={12} style={{ marginTop: -48, paddingHorizontal: 12, alignItems: 'flex-end' }}>
@@ -150,14 +161,16 @@ function PersonContent({ person, loading, refetch, tabbed, initialTab }: { perso
           {own ? <View style={{ position: 'absolute', bottom: 4, end: 4, backgroundColor: c.red, borderRadius: 13, padding: 5, borderWidth: 2, borderColor: c.hero }}><Icon name="camera" size={13} color="#fff" /></View> : null}
         </Pressable>
       </HRow>
-      <View style={{ gap: 4 }}>
-        <Txt v="h2" color={c.onHero}>{person.full_name}</Txt>
+      <View style={{ gap: 6 }}>
+        <View><Txt v="h2" color={c.onHero}>{person.full_name}</Txt>
+        {person.email ? <Txt v="small" color={c.onHeroMuted} lines={1} selectable style={{ alignSelf: 'flex-start' }}>{person.email}</Txt> : null}</View>
         <HRow gap={6} style={{ flexWrap: 'wrap' }}>
-          {person.job_title ? <Tag text={t(person.job_title)} tone="ok" /> : null}
+          {person.job_title ? <Tag text={t(person.job_title)} tone="blue" /> : null}
+          {person.staff_number ? <Tag icon="id-card" text={`${t('ID number')}: ${person.staff_number}`} /> : null}
           {isAdministrator ? (showsAdminBadge(person) ? <AdminBadge color={c.onHero} /> : null) : <><TrainingBadge employeeId={id} /><LevelStars growth={growth.data?.[id]} /></>}
         </HRow>
-        <HRow gap={12} style={{ flexWrap: 'wrap' }}>
-          {person.joined_on ? <HRow gap={6}><Icon name="calendar-days" size={14} color={c.onHeroMuted} /><Txt v="small" color={c.onHeroMuted}>{t('With us since {{date}}', { date: dateText(person.joined_on, i18n.language) })}</Txt></HRow> : null}
+        <HRow gap={12} style={{ flexWrap: 'wrap', marginTop: 6 }}>
+          {person.joined_on ? <HRow gap={6}><Icon name="calendar-days" size={14} color={c.onHeroMuted} /><Txt v="small" color={c.onHeroMuted}>{t('Hiring date')}: {dateText(person.joined_on, i18n.language)}</Txt></HRow> : null}
           <HRow gap={6}><Icon name="message-square" size={14} color={c.onHeroMuted} /><Txt v="small" color={c.onHeroMuted}>{t('{{count}} posts', { count: Number(person.posts ?? person.events ?? 0) })}</Txt></HRow>
         </HRow>
       </View>
@@ -165,9 +178,11 @@ function PersonContent({ person, loading, refetch, tabbed, initialTab }: { perso
         <Button kind="hero" icon="square-pen" title={t('New post')} style={{ flex: 1 }} onPress={() => setComposer(true)} />
         <Button kind="hero" icon="image-up" title={t('Change cover')} style={{ flex: 1 }} disabled={busy} onPress={() => setPhotoMenu('cover')} />
       </HRow> : null}
-      {!own && id ? <HRow>
-        <Button icon="message-circle" title={t('Send a message')} style={{ flex: 1 }} disabled={busy} onPress={async () => { setBusy(true); try { const room = await chatDirect(id); router.dismissTo(`/chats/${room}` as Href); } catch (e) { toast(t(chatError(e))); } finally { setBusy(false); } }} />
-        <Pressable onPress={() => setChatSettings(true)} style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: c.onHeroSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="settings-2" size={20} color={c.onHero} /></Pressable>
+      {!own && id ? <HRow gap={8}>
+        <Button icon="message-circle" title={t('Chat')} style={{ flex: 1, paddingHorizontal: 10 }} disabled={busy} onPress={() => void withRoom((room) => router.dismissTo(`/chats/${room}` as Href))} />
+        <Button kind="ok" icon="phone" title={t('Call')} style={{ flex: 1, paddingHorizontal: 10 }} disabled={busy} onPress={() => void withRoom((room) => useCalls.getState().start({ chat_id: room, label: person.full_name }, 'audio'))} />
+        <Pressable accessibilityRole="button" accessibilityLabel={t('Video call')} disabled={busy} onPress={() => void withRoom((room) => useCalls.getState().start({ chat_id: room, label: person.full_name }, 'video'))} style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: c.ok, alignItems: 'center', justifyContent: 'center' }}><Icon name="video" size={20} color={dark ? '#101828' : '#fff'} /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('Chat settings')} onPress={() => setChatSettings(true)} style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: c.onHeroSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="settings-2" size={20} color={c.onHero} /></Pressable>
       </HRow> : null}
     </View>
   );

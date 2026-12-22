@@ -1,3 +1,4 @@
+import { compareStaff } from '../../portal/lib/staff-order';
 import { SuspendedMark } from '../../ui/SuspendedMark';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
@@ -66,9 +67,9 @@ export function AttendancePage() {
   const everyone = (query.data ?? [])
     .filter((e) => e.joined_on <= cycle.ends_on && (!e.ended_on || e.ended_on >= cycle.starts_on) && (editable || e.id === profile?.id) && e.id !== primary
       && (ratingSettings.commission_attendance || (payTerms.find((r) => r.employee_id === e.id && r.cycle_id === cycle.id) || ruleFor(payRules, e.id, cycle.starts_on))?.pay_mode !== 'commission'))
-    .map<Row>((e) => { const p = profiles.find((x) => x.id === e.id); return { ...e, full_name: p?.full_name || '—', avatar_path: p?.avatar_path, active: p?.active !== false }; })
+    .map<Row>((e) => { const p = profiles.find((x) => x.id === e.id); return { ...e, role: p?.role, job_title: p?.job_title, full_name: p?.full_name || '—', avatar_path: p?.avatar_path, active: p?.active !== false }; })
     .filter((e) => e.full_name.toLowerCase().includes(search.trim().toLowerCase()))
-    .sort((a, b) => a.full_name.localeCompare(b.full_name));
+    .sort(compareStaff);
   // Suspended or deactivated staff with no attendance in this cycle stay hidden unless asked for.
   const awayList = hideAway(everyone, { show: showAway, away: (e) => awayInPeriod(e, pauses, cycle.starts_on, cycle.ends_on),
     hasRecords: (e) => attendance.some((a) => a.employee_id === e.id && a.day >= cycle.starts_on && a.day <= cycle.ends_on) });

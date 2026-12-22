@@ -144,7 +144,7 @@ export function PayRunPage({ kind = 'payroll' }: { kind?: Kind }) {
   const selectable = dueLines.map((l) => l.statement!.id as string);
   return (
     <Screen title={title} loading={cyclesQ.isPending} onRefresh={() => void cyclesQ.refetch()}
-      top={cycle ? <CycleNav cycle={cycle} disabled={mutation.isPending} onGo={async (day) => { try { const x = await mutation.mutateAsync({ action: 'ensure_cycle', payload: { day } }); setCycleId(x.id); setPicked([]); } catch { /* toast shown */ } }} /> : undefined}>
+      below={cycle ? <CycleNav cycle={cycle} disabled={mutation.isPending} onGo={async (day) => { try { const x = await mutation.mutateAsync({ action: 'ensure_cycle', payload: { day } }); setCycleId(x.id); setPicked([]); } catch { /* toast shown */ } }} /> : undefined}>
       {!cycle ? <Empty icon="wallet" title={title} /> : <>
         <Txt v="small" color={c.inkMuted}>{t('Payment date: {{date}}', { date: dateText(dueOn, i18n.language) })} · {t('Fixed automatically on {{date}} when the data is complete.', { date: dateText(autoDay, i18n.language) })}</Txt>
         {allDone ? <Alert tone="ok" icon="circle-check">

@@ -1,3 +1,4 @@
+import { compareStaff } from "./staff-order";
 import type { Row } from "./domain";
 import { accountPausedOn } from "./account-pauses";
 
@@ -99,7 +100,7 @@ export function notStarted(day: string, profiles: Row[], employees: Row[], atten
   }).map<Row>((p) => ({ ...p, title: employment.get(p.id)?.title,
     suspended: accountPausedOn(pauses, p.id, day),
     attendance: accountPausedOn(pauses, p.id, day) ? "absent" : statuses.get(p.id) || "not_marked" }))
-    .sort((a, b) => String(a.full_name).localeCompare(String(b.full_name)));
+    .sort(compareStaff);
 }
 
 export type MerchantActivity = {

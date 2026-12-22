@@ -4,7 +4,7 @@ import { WorkStart } from '../../features/home/WorkStart';
 import { LiveMeetingBar } from '../../features/meetings/LiveMeetingBar';
 import { AttendanceQuickCard, useAttendanceToday } from '../../features/staff/AttendanceQuick';
 import { LatestPosts } from '../../features/posts/Pages';
-import { AnnouncementCard, AnnouncementForm, type Announcement } from '../../features/team/announcements';
+import { AnnouncementCard, type Announcement } from '../../features/team/announcements';
 import { useState } from 'react';
 import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { Image } from 'expo-image';
@@ -17,7 +17,7 @@ import { SwipeTabs } from '../../ui/SwipeTabs';
 import { useTheme } from '../../theme/ThemeProvider';
 import { font, radius } from '../../theme/tokens';
 import { usePrefs } from '../../state/prefs';
-import { useSession } from '../../state/session';
+import { AddedToday, Attention, HomeActions, MyDay, PayoutNotice, UpcomingDates } from '../../features/home/Overview';
 import { useHome } from '../../features/home/data';
 import { setLanguage } from '../../features/settings/LanguageSwitch';
 import { StoriesStrip } from '../../features/chats/StoriesStrip';
@@ -52,7 +52,7 @@ export default function Home() {
   const attendanceCard: HCard[] = attendanceLeft.length ? [{ label: 'attendance', value: '', sub: '', link: '', to: '', node: <AttendanceQuickCard people={attendanceLeft} /> }] : [];
   const cards: HCard[] = h.admin ? [
     ...attendanceCard,
-    { label: t('home.workStart'), value: t('home.ofN', { a: h.starts.length, b: h.activeStaff.length }), sub: h.firstStart ? t('home.firstStart', { time: workTime(h.firstStart, lang) }) : t('home.noneStarted'), progress: h.activeStaff.length ? (h.starts.length / h.activeStaff.length) * 100 : 0, link: t('home.details'), to: '/dashboard' },
+    { label: t('home.workStart'), value: t('home.ofN', { a: h.starts.length, b: h.activeStaff.length }), sub: h.firstStart ? t('home.firstStart', { time: workTime(h.firstStart, lang) }) : t('home.noneStarted'), progress: h.activeStaff.length ? (h.starts.length / h.activeStaff.length) * 100 : 0, link: '', to: '' },
     ...(h.unfixedPay ? [{ label: t('Pay salaries'), value: t('home.countSalaries', { count: h.unfixedPay }), sub: t('home.notFixed'), link: t('home.review'), to: '/pay-run' }] : []),
     ...(h.unfixedReward || h.waitingReview ? [{ label: t('home.merchantsTarget'), value: t('home.countMerchants', { count: h.waitingReview || h.unfixedReward }), sub: t('home.waitingTargetReview'), link: t('home.review'), to: '/reward-run' }] : []),
     { label: t('home.staffRequests'), value: t('home.countRequests', { count: h.pendingRequests }), sub: t('home.waitingYou'), link: t('home.openRequests'), to: '/approvals' },
@@ -92,13 +92,13 @@ export default function Home() {
         onMomentumScrollEnd={(e) => setPage(Math.round(Math.abs(e.nativeEvent.contentOffset.x) / width))}>
         {cards.map((k) => (
           <View key={k.label} style={{ width, paddingHorizontal: 16 }}>
-            <View style={{ width: cardW, backgroundColor: c.onHeroSoft, borderRadius: 22, padding: 16, gap: 6 }}>
+            <View style={{ flex: 1, width: cardW, backgroundColor: k.node ? (dark ? c.heroTrack : c.blueSoft) : c.onHeroSoft, borderRadius: 22, padding: 16, gap: 6 }}>
               {k.node ? k.node : <>
               <Txt v="small" color={c.onHeroMuted} style={{ fontFamily: font.bold }}>{k.label}</Txt>
               <Txt v="number" color={c.onHero}>{k.value}</Txt>
               {k.sub ? <Txt v="small" color={c.onHero}>{k.sub}</Txt> : null}
               {k.progress != null ? <Progress value={k.progress} onHero /> : null}
-              <Pressable onPress={() => go(k.to)} style={{ alignSelf: 'flex-start', paddingVertical: 4 }}><Txt v="small" color={c.onHero} style={{ fontFamily: font.heavy, textDecorationLine: 'underline' }}>{k.link}</Txt></Pressable>
+              {k.link ? <Pressable onPress={() => go(k.to)} style={{ alignSelf: 'flex-start', paddingVertical: 4 }}><Txt v="small" color={c.onHero} style={{ fontFamily: font.heavy, textDecorationLine: 'underline' }}>{k.link}</Txt></Pressable> : null}
               </>}
             </View>
           </View>
@@ -110,7 +110,9 @@ export default function Home() {
 
   return (
     <Screen top={top} hero={hero} tabbed loading={h.loading} onRefresh={() => void h.refetch()} refreshing={h.refreshing}>
-      {h.admin ? <WorkStart /> : null}
+      {h.admin ? <HomeActions onAnnounced={() => void h.refetch()} /> : null}
+      <PayoutNotice />
+      {h.admin ? <><Attention h={h} attendanceLeft={attendanceLeft.length} /><WorkStart /></> : <MyDay h={h} />}
       {h.nextMeeting ? (
         <Card onPress={() => go(`/meetings/${h.nextMeeting!.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <IconBox name="video" tone="blue" />
@@ -121,6 +123,8 @@ export default function Home() {
           {join.wait ? <Txt v="xs">{join.wait}</Txt> : join.allowed ? <Button small kind="blue" title={join.silent ? t('Join silently') : t('home.join')} onPress={() => go(`/meetings/${h.nextMeeting!.id}/room`)} /> : null}
         </Card>
       ) : null}
+      <UpcomingDates h={h} />
+      {h.admin ? <AddedToday day={h.day} /> : null}
       <LatestPosts />
       <SwipeTabs items={[
         { key: 'work', label: t('home.work'), render: () => <WorkTab h={h} /> },
@@ -136,13 +140,9 @@ function WorkTab({ h }: { h: ReturnType<typeof useHome> }) {
   const { c } = useTheme();
   const next = h.upcoming[0];
   const a = h.announcement;
-  const isAdmin = useSession((s) => s.profile?.role === 'administrator');
-  const [announce, setAnnounce] = useState(false);
   return (
     <>
       {a ? <AnnouncementCard card={a as Announcement} compact onPress={() => go(`/announcements/${a.id}`)} /> : null}
-      {isAdmin ? <Button kind="soft" icon="megaphone" title={t('Announce to the team')} onPress={() => setAnnounce(true)} /> : null}
-      <AnnouncementForm visible={announce} onClose={() => setAnnounce(false)} onSaved={() => void h.refetch()} />
       {next ? (
         <>
           <Section title={t('home.nextStep')} />
@@ -169,8 +169,8 @@ function WorkTab({ h }: { h: ReturnType<typeof useHome> }) {
       <Section title={t('home.shortcuts')} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {(h.admin ? [
-          ['layout-dashboard', t('Admin dashboard'), '/dashboard'], ['briefcase', t('home.workspace'), '/workspace'],
-          ['calendar', t('Calendar'), '/calendar'], ['users', t('home.employees'), '/employees'],
+          ['briefcase', t('home.workspace'), '/workspace'],
+          ['calendar', t('Calendar'), '/calendar'], ['users', t('home.employees'), '/employees'], ['file-chart-column', t('Reports'), '/reports'],
         ] : [
           ['calendar', t('Calendar'), '/calendar'], ['wallet', t('home.myEarnings'), '/my-earnings'],
           ['calendar-check', t('Attendance'), '/attendance'], ['file-text', t('home.myRequests'), '/approvals'],

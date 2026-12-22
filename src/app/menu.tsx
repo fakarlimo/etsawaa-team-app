@@ -36,14 +36,13 @@ export default function Menu() {
   const primary = usePrimaryAdmin();
   const hasPay = !admin || (profile?.id !== primary && !!employees.data?.some((e) => e.id === profile?.id));
   const groups: { title: string; items: Item[] }[] = [
-    { title: 'Team', items: [['/meetings', 'Meetings', 'video'], ['/feed', 'menu.events', 'message-square'], ['/people', 'menu.colleagues', 'users'], ['/rules', 'Company rules', 'book-open'], ['/my-job', 'My job description', 'briefcase']] },
+    { title: 'Team', items: [['/meetings', 'Meetings', 'video'], ['/people', 'menu.colleagues', 'users'], ['/rules', 'Company rules', 'book-open']] },
     { title: 'Workspace', items: [
-      ...(admin ? [['/dashboard', 'Dashboard', 'layout-dashboard'] as Item] : []),
       ['/merchants', 'Merchants', 'store'], ['/shipping', 'Shipping', 'truck'], ['/packaging', 'Packaging', 'package'], ['/calendar', 'Calendar', 'calendar-days'],
       ...(admin ? [['/workspace', 'Sales workspace', 'maximize-2'] as Item] : []),
     ] },
     { title: 'Staff', items: [
-      ...(admin ? [['/employees', 'Employees', 'users'], ['/teams', 'Teams', 'users-round'], ['/job-descriptions', 'Job descriptions', 'briefcase']] as Item[] : []),
+      ...(admin ? [['/employees', 'Employees', 'users'], ['/teams', 'Teams', 'users-round']] as Item[] : []),
       ['/attendance', 'Attendance', 'clipboard-check'],
       ...(admin ? [['/ratings', 'Daily rating', 'star'], ['/stars', 'Stars', 'sparkles'], ['/payroll', 'Salary management', 'wallet']] as Item[] : []),
       ...(system ? [['/advances', 'Advance history', 'hand-coins'] as Item] : []),
@@ -63,7 +62,7 @@ export default function Menu() {
         <Row>
           <Avatar uri={photo} name={profile?.full_name} size={52} />
           <View style={{ flex: 1 }}><Txt v="h3">{profile?.full_name ?? ''}</Txt><Txt v="xs" color={c.inkMuted}>{profile?.job_title || t(admin ? (system ? 'Administrator' : 'Team leader') : 'Employee')}</Txt></View>
-          <Icon name="chevron-left" size={18} color={c.inkFaint} />
+          <Icon name="chevron-forward" size={18} color={c.inkFaint} />
         </Row>
       </Card>
       <Pressable onPress={() => router.push('/search' as Href)}>

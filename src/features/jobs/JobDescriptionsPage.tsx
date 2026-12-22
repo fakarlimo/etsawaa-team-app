@@ -8,6 +8,7 @@ import {
   blankTeamJob, cleanOwnJob, cleanTeamJob, hasOwnChanges, mergeJob, useEmployeeJob, useJobOverview, useRemindJob,
   pick, useSaveEmployeeJob, useSaveTeamJob, useTeamJob, type JobLang, type JobState, type OwnJob, type TeamJob, type TeamRecord,
 } from '../../portal/lib/job-descriptions';
+import { sortStaff } from '../../portal/lib/staff-order';
 import { useTheme } from '../../theme/ThemeProvider';
 import { font } from '../../theme/tokens';
 import { confirmAction } from '../../ui/confirm';
@@ -61,7 +62,8 @@ function Overview({ tab, setTab, open }: { tab: Tab; setTab: (tab: Tab) => void;
   const title = t('Job descriptions');
   if (query.isPending) return <Loading title={title} />;
   if (query.isError || !query.data) return <Failed title={title} retry={() => void query.refetch()} />;
-  const { teams, people } = query.data;
+  const { teams } = query.data;
+  const people = sortStaff(query.data.people);
   const active = people.filter((p) => p.active !== false);
   const suspended = people.length - active.length;
   const shown = showSuspended ? people : active;
@@ -78,7 +80,7 @@ function Overview({ tab, setTab, open }: { tab: Tab; setTab: (tab: Tab) => void;
     <Screen title={title} scroll={false}>
       <ScrollView contentContainerStyle={{ gap: 12, padding: 16, paddingBottom: insets.bottom + 40 }}
         refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />}>
-        <Txt v="small" color={c.inkMuted}>{t('Write one description for each team. Every member gets it, and you can add tasks for one person.')}</Txt>
+        <Txt v="small" color={c.inkMuted} style={{ marginTop: 8, marginHorizontal: 8 }}>{t('Write one description for each team. Every member gets it, and you can add tasks for one person.')}</Txt>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {stats.map(([label, value, icon]) => (
             <Card key={label} style={{ flexBasis: '47%', flexGrow: 1, gap: 4 }}>

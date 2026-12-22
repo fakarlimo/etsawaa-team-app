@@ -9,6 +9,7 @@ import { useWorkActivity } from '../../portal/lib/use-work-activity';
 import { trainingOn, type TrainingPeriod } from '../../portal/lib/training';
 import { useTeam } from '../../portal/features/team/team-api';
 import { useSession } from '../../state/session';
+import { useMyEvents } from './Overview';
 import { isAdminRole } from '../../portal/lib/domain';
 
 export function useCycle() {
@@ -57,7 +58,9 @@ export function useHome() {
   const training = useRows('employee_training_periods', { filter: mine, activeOn: day, columns: 'id,employee_id,starts_on,ends_on,paid,cancelled_at' });
   const employees = useRows('employees', { columns: 'id,joined_on,ended_on', filter: admin ? undefined : { column: 'id', values: [me] } });
   const announcement = useTeam<Row | null>('team_announcement_latest', {}, true);
-  const activity = useWorkActivity(day);
+  // The full activity list is for administrators; everyone else reads their own records.
+  const activity = useWorkActivity(day, admin);
+  const events = useMyEvents(me, day, !admin);
   const profiles = useRows('profiles', { enabled: admin, columns: 'id,role,active,full_name' });
   const statements = useRows('statements', { enabled: admin && !!prev, columns: 'id,employee_id,cycle_id,kind,status', filter: { column: 'cycle_id', values: [prev?.id] } });
   const credits = useQuery({
@@ -88,7 +91,8 @@ export function useHome() {
     .filter((m) => m.status === 'on_hold' || ((m.status === 'scheduled' || m.status === 'live') && Date.parse(m.starts_at) + m.duration_minutes * 60_000 > Date.now()))
     .sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at)))[0];
   const todayList = (list.data ?? []).filter((i) => i.employee_id === me && i.starts_on <= day && i.ends_on >= day && !i.ended_at);
-  const workedIds = new Set((activity.data ?? []).filter((a) => a.author_id === me).map((a) => a.business_id));
+  const myEvents = events.data ?? [];
+  const workedIds = new Set(myEvents.map((a) => a.business_id));
   const workedFromList = todayList.filter((i) => workedIds.has(i.business_id)).length;
   const myTraining = trainingOn((training.data ?? []) as TrainingPeriod[], me, day);
 
@@ -112,7 +116,7 @@ export function useHome() {
     loading: cyclesLoading || notifications.isLoading || appointments.isLoading,
     notes: myNotes, unread: unread.data?.pages[0]?.count ?? 0,
     upcoming, nextMeeting, nameOf,
-    todayList, workedFromList, myTraining,
+    todayList, workedFromList, myTraining, myEvents,
     payroll: payroll.data, reward: reward.data,
     announcement: announcement.data,
     starts, activeStaff, firstStart, unfixedPay, unfixedReward, waitingReview, pendingRequests,
@@ -120,7 +124,7 @@ export function useHome() {
     refetch: async () => {
       setRefreshing(true);
       try {
-        const sources = [notifications, unread, appointments, meetings, list, training, employees, announcement, activity, profiles, statements, credits, requests, payroll, reward, names];
+        const sources = [notifications, unread, appointments, meetings, list, training, employees, announcement, activity, events, profiles, statements, credits, requests, payroll, reward, names];
         await Promise.all([
           ...sources.filter((q) => q.isEnabled).map((q) => q.refetch()),
           ...[['rows', 'work_cycles'], ['rows', 'system_settings'], ['mail'], ['hug-chat', me, 'stories']].map((queryKey) => cache.invalidateQueries({ queryKey })),

@@ -1,3 +1,4 @@
+import { compareStaff } from '../../portal/lib/staff-order';
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { meetingEligiblePeople } from '../../portal/features/meetings/api';
@@ -55,7 +56,7 @@ function NewMeeting({ visible, onClose, businessId }: { visible: boolean; onClos
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
   const staff = useMemo(() => people.filter((p) => p.id !== profile?.id).filter((p) => !query || String(p.full_name).toLowerCase().includes(query.toLowerCase()))
-    .sort((a, b) => String(a.full_name).localeCompare(String(b.full_name))).slice(0, 30), [people, profile?.id, query]);
+    .sort(compareStaff).slice(0, 30), [people, profile?.id, query]);
   const merchants = business.filter((b) => b.kind === 'merchant' && !b.archived).sort((a, b) => String(a.name).localeCompare(String(b.name)));
   const toggle = (id: string) => setPicked((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id]));
   const valid = !!title.trim() && (kind === 'merchant' ? !!shop : picked.length > 0);
@@ -175,7 +176,7 @@ export function MeetingsList() {
   return (
     <Screen title={t('Meetings')} sub={t('Meetings are recorded. Joining is only from the portal.')} loading={meetingsQ.isPending} onRefresh={() => void meetingsQ.refetch()}
       fab={<Fab tabbed={false} icon="video" label={t('New meeting')} onPress={() => setCreating(true)} />}
-      top={<Chips bleed={false} value={kind} onChange={setKind} items={[{ key: '', label: t('All') }, { key: 'staff', label: t('With employees') }, { key: 'merchant', label: t('With a merchant') }]} />}>
+      below={<Chips wrap value={kind} onChange={setKind} items={[{ key: '', label: t('All') }, { key: 'staff', label: t('With employees') }, { key: 'merchant', label: t('With a merchant') }]} />}>
       <SwipeTabs items={[{ key: 'coming', label: t('Coming'), count: coming.length, render: () => listOf(coming, true) }, { key: 'past', label: t('Past'), render: () => listOf(past, false) }]} />
       <MeetingForm visible={creating} onClose={() => setCreating(false)} />
     </Screen>

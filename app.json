@@ -2,7 +2,7 @@
   "expo": {
     "name": "Etsawaa",
     "slug": "etsawaa-team",
-    "version": "3.5.0",
+    "version": "3.6.0",
     "scheme": "etsawaa-team",
     "orientation": "default",
     "icon": "./assets/icon.png",
@@ -22,7 +22,7 @@
           "voip"
         ]
       },
-      "buildNumber": "24",
+      "buildNumber": "25",
       "entitlements": {
         "com.apple.security.application-groups": [
           "group.com.etsawaa.team"
@@ -38,7 +38,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": true,
-      "versionCode": 24,
+      "versionCode": 25,
       "permissions": [
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"

@@ -18,6 +18,7 @@ const config = JSON.parse(execSync('npx expo config --json --type public', { enc
 // runtimeVersion policy "appVersion". OTA_RUNTIME=3.4.0 publishes the same bundle for older installs
 // (iPhones stay on 3.4.0: 3.5.0 only added Android call rings).
 const runtime = process.env.OTA_RUNTIME || config.version;
+config.version = runtime; // older installs keep showing their own version in Settings
 if (!/^\d+\.\d+\.\d+$/.test(runtime)) throw new Error(`Unexpected runtime version ${runtime}`);
 
 rmSync(dist, { recursive: true, force: true });

@@ -81,3 +81,10 @@ therefore be published twice, from the same code:
 2. `OTA_RUNTIME=3.4.0 node scripts/ota-publish.mjs` (runtime 3.4.0), upload, check.
 
 The calls code checks whether the native ring module exists, so the same bundle runs on both.
+
+## Three runtimes since 3.6.0 (2026-12-22)
+
+3.6.0 (build 25) is Android only: new launcher icon and splash. iPhones stay on 3.4.0 with the old
+icon until the owner asks for a new IPA. Publish every over-the-air update for 3.6.0 (default),
+`OTA_RUNTIME=3.5.0` (Android phones that have not installed 3.6.0 yet) and `OTA_RUNTIME=3.4.0`
+(iPhones). Upload `files/` first, then the manifests.

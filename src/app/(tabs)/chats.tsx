@@ -84,7 +84,7 @@ export default function ChatsTab() {
   const loading = rooms.isPending;
   return (
     <Screen title={t('Chats')} back={false} tabbed scroll={false}
-      actions={<><HeaderButton icon="shield-check" label={t('Chat privacy')} onPress={() => router.push('/chat-privacy' as Href)} /><HeaderButton icon="users" label={t('New group')} onPress={() => setStart('group')} /></>}
+      actions={<><HeaderButton icon="phone" label={t('Calls')} onPress={() => router.push('/calls' as Href)} /><HeaderButton icon="shield-check" label={t('Chat privacy')} onPress={() => router.push('/chat-privacy' as Href)} /><HeaderButton icon="users" label={t('New group')} onPress={() => setStart('group')} /></>}
       fab={<Fab icon="message-square-plus" label={t('New chat')} onPress={() => setStart('direct')} />}>
       <SkeletonScope loading={loading}>
         {loading ? (

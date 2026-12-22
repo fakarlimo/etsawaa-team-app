@@ -51,3 +51,6 @@ _review/
 # Over-the-air update output
 dist-ota/
 ota-out/
+
+# Firebase client config for call rings (written by the Android workflow from a secret)
+google-services.json

@@ -18,6 +18,8 @@ import { OtaUpdate } from '../features/update/OtaUpdate';
 import { UpdateCheck } from '../features/update/UpdateCheck';
 import { MeetingCallHost } from '../features/meetings/MeetingCallHost';
 import { clearMeetingCall } from '../features/meetings/meetingCall';
+import { CallHost } from '../features/calls/CallHost';
+import { clearCalls } from '../features/calls/callStore';
 
 registerGlobals();
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -29,6 +31,7 @@ let queryClient = new QueryClient({
 useSession.subscribe((next, prev) => {
   if (next.profile?.id === prev.profile?.id && next.mailEmail === prev.mailEmail && next.mailIn === prev.mailIn) return;
   clearMeetingCall();
+  clearCalls();
   clearToast();
   cancelConfirmation();
   void queryClient.cancelQueries();
@@ -52,6 +55,8 @@ function Shell() {
           <Stack.Screen name="approvals" />
           <Stack.Screen name="attendance" />
           <Stack.Screen name="calendar" />
+          <Stack.Screen name="call" options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
+          <Stack.Screen name="calls" />
           <Stack.Screen name="chat-privacy" />
           <Stack.Screen name="chats/[id]/index" />
           <Stack.Screen name="chats/[id]/info" />
@@ -119,6 +124,7 @@ function Shell() {
       {allowed && <SwitchBackBar />}
       {allowed && <StoryHost />}
       {allowed && <MeetingCallHost />}
+      {allowed && <CallHost />}
       <UpdateCheck />
       <OtaUpdate />
       <ConfirmHost />

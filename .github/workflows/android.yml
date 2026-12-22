@@ -34,6 +34,11 @@ jobs:
         run: |
           test -n "$ETSAWAA_STAFF_KEY" || { echo "ETSAWAA_STAFF_KEY is required"; exit 1; }
           printf 'EXPO_PUBLIC_HUG_URL=%s\nEXPO_PUBLIC_HUG_KEY=%s\n' "${ETSAWAA_STAFF_URL:-https://hug-api.etsawaa.com}" "$ETSAWAA_STAFF_KEY" > .env.local
+      - name: Write Firebase settings (call rings)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then printf '%s' "$GOOGLE_SERVICES_JSON" | base64 -d > google-services.json; echo "Firebase on"; else echo "No GOOGLE_SERVICES_JSON: calls ring only while the app is open"; fi
       - name: Generate the Android project
         run: npx expo prebuild --platform android --no-install
       - name: Build release APK

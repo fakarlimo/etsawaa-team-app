@@ -1,0 +1,26 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.etsawaa'
+version = '1.0.0'
+
+expoModule {
+  v2 true
+}
+
+android {
+  namespace "com.etsawaa.calls"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+dependencies {
+  // Calls ring through Firebase data messages (free). Without google-services.json the app still builds;
+  // Firebase then stays off and the phone only rings while the app is open.
+  implementation 'com.google.firebase:firebase-messaging:24.1.0'
+  implementation 'androidx.core:core-ktx:1.13.1'
+}

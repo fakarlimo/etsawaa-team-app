@@ -24,6 +24,8 @@ import { decryptChatMessage, type ChatMedia, type ChatPayload, type ChatPrivateK
 import { useRoomActivity } from './live';
 import { ChatAvatar, ChatRoomAvatar, MessageMedia } from './parts';
 import { emojiOf, MessageSheet, REACTIONS, type MenuItem } from './reactions';
+import { CallButtons } from '../calls/CallButtons';
+import { CallLogRow, callsBetween, useChatCalls } from '../calls/CallLog';
 
 type Open = { row: ChatMessage; payload?: ChatPayload };
 type Queued = { draft: SendDraft; error?: string; busy: boolean };
@@ -59,6 +61,7 @@ export function Conversation({ me, room, rooms, identity, storyReply, ring }: { 
     queryFn: ({ pageParam }) => chatHistory(me, room.id, pageParam), getNextPageParam: (p) => (p.rows.length === 35 ? p.rows.at(-1) : undefined), refetchInterval: 30_000,
   });
   const roster = room.roster;
+  const calls = useChatCalls(me, room.id);
   const activity = useRoomActivity(room, me, !!privacy.data && privacy.data.settings.last_seen !== 'nobody', () => void cache.invalidateQueries({ queryKey: ['hug-chat', me, 'rooms'] }));
   const rows = useMemo(() => Array.from(new Map((query.data?.pages.flatMap((p) => p.rows) ?? []).map((m) => [m.id, m])).values()).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)), [query.data]);
   const wraps = useMemo(() => Object.assign({}, ...(query.data?.pages.map((p) => p.keys) ?? [])) as Record<string, string>, [query.data]);
@@ -198,6 +201,7 @@ export function Conversation({ me, room, rooms, identity, storyReply, ring }: { 
             <Txt v="xs" color="rgba(255,255,255,0.85)" lines={1}>{subtitle}</Txt>
           </View>
         </Pressable>
+        {room.kind !== 'announcement' && !blocked ? <CallButtons chatId={room.id} label={t(chatTitle(room, me))} /> : null}
         <Pressable hitSlop={8} onPress={() => { setFind(!find); setSearch(''); }}><Icon name="search" size={22} color="#fff" /></Pressable>
       </View>
       {find ? <View style={{ padding: 10, backgroundColor: c.card }}><TextInput autoFocus value={search} onChangeText={setSearch} placeholder={t('Search messages')} placeholderTextColor={c.inkFaint} style={{ height: 42, borderRadius: 12, backgroundColor: c.cardAlt, paddingHorizontal: 12, color: c.ink, fontFamily: font.medium, ...dirStyle(search) }} /></View> : null}
@@ -224,16 +228,23 @@ export function Conversation({ me, room, rooms, identity, storyReply, ring }: { 
             {query.isFetchingNextPage ? <Txt v="xs" color={c.inkMuted}>{t('Loading')}</Txt> : null}
             {!query.hasNextPage ? <HRow gap={6}><Icon name="lock-keyhole" size={14} color={c.inkMuted} /><Txt v="xs" color={c.inkMuted} center>{t('Messages are encrypted from device to device.')}</Txt></HRow> : null}
           </View>}
-          ListEmptyComponent={query.isSuccess && (!rows.length || opened.length) ? <Txt v="small" center color={c.inkMuted} style={{ padding: 30 }}>{t(search ? 'No matching messages' : 'No messages yet')}</Txt> : undefined}
+          ListEmptyComponent={query.isSuccess && !rows.length && calls.length && !search ? <View>{callsBetween(calls, null, null).map((x) => <CallLogRow key={x.id} call={x} me={me} label={t(chatTitle(room, me))} />)}</View> : query.isSuccess && (!rows.length || opened.length) ? <Txt v="small" center color={c.inkMuted} style={{ padding: 30 }}>{t(search ? 'No matching messages' : 'No messages yet')}</Txt> : undefined}
           renderItem={({ item, index }) => {
             const older = data[index + 1];
+            const newer = index > 0 ? data[index - 1] : undefined;
             const showDate = !older || dateKey(older.row.created_at) !== dateKey(item.row.created_at);
+            // Calls sit between the messages by time: those before the oldest loaded message, and those after this one.
+            const before = !older && !query.hasNextPage && !search ? callsBetween(calls, null, item.row.created_at) : [];
+            const after = search ? [] : callsBetween(calls, item.row.created_at, newer?.row.created_at ?? null);
+            const label = t(chatTitle(room, me));
             return (
               <View>
+                {before.map((x) => <CallLogRow key={x.id} call={x} me={me} label={label} />)}
                 {showDate ? <View style={{ alignItems: 'center', marginVertical: 8 }}><Text style={{ fontFamily: font.bold, fontSize: 12, color: c.inkMuted, backgroundColor: c.card, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 3, overflow: 'hidden' }}>{dateKey(item.row.created_at) === dateKey(new Date().toISOString()) ? t('Today') : new Intl.DateTimeFormat(i18n.language, { dateStyle: 'long', timeZone: 'Africa/Cairo' }).format(new Date(item.row.created_at))}</Text></View> : null}
                 <Bubble m={item} me={me} sender={roster.find((p) => p.user_id === item.row.sender_id)} group={room.kind !== 'direct'} roster={roster}
                   reactions={reactions.filter((r) => r.message_id === item.row.id)} onMenu={() => { void Haptics.selectionAsync(); setMenu(item); }} onReply={() => replyTo(item)} onReact={(r) => react(item.row, r)}
                   onJump={(id) => { const i = data.findIndex((m) => m.row.id === id); if (i >= 0) list.current?.scrollToIndex({ index: i, viewPosition: 0.5 }); }} />
+                {after.map((x) => <CallLogRow key={x.id} call={x} me={me} label={label} />)}
               </View>
             );
           }} />

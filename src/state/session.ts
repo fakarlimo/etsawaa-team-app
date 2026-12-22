@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import { hug } from '../api/hug';
 import { mail, setMailRevokedHandler } from '../api/mail';
 import { isAdminRole as portalIsAdmin, type Profile, type Role } from '../portal/lib/domain';
+import { unregisterPush } from '../features/calls/push';
 import { rpc } from '../portal/lib/api';
 
 export type { Role };
@@ -70,11 +71,13 @@ export const useSession = create<Session>((set, get) => ({
     set({ mailIn: !!email, mailEmail: email, mailName: name });
   },
   async signOutHug() {
+    await unregisterPush().catch(() => undefined);
     revision++;
     set(signedOut);
     await Promise.allSettled([clearRecovery(), hug.auth.signOut({ scope: 'local' })]);
   },
   async signOutAll() {
+    await unregisterPush().catch(() => undefined);
     revision++;
     set({ ...signedOut, mailIn: false, mailEmail: null, mailName: null });
     await Promise.allSettled([clearRecovery(), mail.logout(), hug.auth.signOut({ scope: 'local' })]);

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="etsawaa_calls_channel">المكالمات</string>
+  <string name="etsawaa_calls_channel_info">يرن عندما يتصل بك زميل</string>
+  <string name="etsawaa_calls_incoming_audio">مكالمة صوتية واردة</string>
+  <string name="etsawaa_calls_incoming_video">مكالمة فيديو واردة</string>
+  <string name="etsawaa_calls_group">مكالمة جماعية</string>
+  <string name="etsawaa_calls_answer">رد</string>
+  <string name="etsawaa_calls_decline">رفض</string>
+</resources>

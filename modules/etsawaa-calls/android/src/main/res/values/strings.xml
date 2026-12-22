@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="etsawaa_calls_channel">Calls</string>
+  <string name="etsawaa_calls_channel_info">Rings when a colleague calls you</string>
+  <string name="etsawaa_calls_incoming_audio">Incoming voice call</string>
+  <string name="etsawaa_calls_incoming_video">Incoming video call</string>
+  <string name="etsawaa_calls_group">Group call</string>
+  <string name="etsawaa_calls_answer">Answer</string>
+  <string name="etsawaa_calls_decline">Decline</string>
+</resources>

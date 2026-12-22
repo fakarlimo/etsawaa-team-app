@@ -36,7 +36,7 @@ export function EventPage({ id, photo }: { id: string; photo?: string }) {
         <Txt v="small" color={c.inkMuted}>{t('Who is in the photos')} · {t('Tap a name to see their photos')}</Txt>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           {people.map((p) => (
-            <Pressable key={p.id} onPress={() => setPerson(person === p.id ? null : p.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, padding: 3, paddingEnd: 12, borderRadius: 20, backgroundColor: person === p.id ? c.hero : c.card }}>
+            <Pressable key={p.id} onPress={() => setPerson(person === p.id ? null : p.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, padding: 3, paddingEnd: 12, borderRadius: 20, backgroundColor: person === p.id ? c.red : c.card }}>
               <PersonAvatar person={p} size={28} /><Txt v="small" color={person === p.id ? '#fff' : c.ink}>{p.full_name}</Txt>
             </Pressable>
           ))}

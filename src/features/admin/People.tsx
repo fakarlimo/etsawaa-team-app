@@ -54,7 +54,7 @@ function GroupIconPicker({ value, onChange }: { value: string; onChange: (v: str
       <Txt v="bodyBold">{t('Group icon')}</Txt>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {Object.entries(ICONS).map(([k, [icon, desc]]) => (
-          <Pressable key={k} accessibilityLabel={t(desc)} onPress={() => onChange(k)} style={{ width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: value === k ? c.hero : c.cardAlt }}>
+          <Pressable key={k} accessibilityLabel={t(desc)} onPress={() => onChange(k)} style={{ width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: value === k ? c.red : c.cardAlt }}>
             <Icon name={icon} size={20} color={value === k ? '#fff' : c.ink} />
           </Pressable>
         ))}
@@ -304,8 +304,8 @@ export function EmployeeDetailPage({ id }: { id: string }) {
         <HRow gap={12}>
           <PersonAvatar person={p} size={64} story={p.id} />
           <View style={{ flex: 1, gap: 2 }}>
-            <HRow gap={6}><Txt v="h3" color="#fff">{p.full_name}</Txt><StaffGroupIcon profileId={p.id} /></HRow>
-            {jobTitle ? <Txt v="small" color="rgba(255,255,255,0.85)">{t(jobTitle)}</Txt> : null}
+            <HRow gap={6}><Txt v="h3" color={c.onHero}>{p.full_name}</Txt><StaffGroupIcon profileId={p.id} /></HRow>
+            {jobTitle ? <Txt v="small" color={c.onHeroMuted}>{t(jobTitle)}</Txt> : null}
             <SiteAccount person={p} />
           </View>
         </HRow>
@@ -314,7 +314,7 @@ export function EmployeeDetailPage({ id }: { id: string }) {
           {canManageLevels ? <LevelBadge level={growth.data?.[p.id]?.level} /> : null}
           <TrainingBadge employeeId={p.id} />
         </HRow>
-        {p.joined_on ? <View style={{ backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 12, padding: 8 }}><StartDate person={p} attendance={attendance} editable={profile?.role === 'administrator'} /></View> : null}
+        {p.joined_on ? <View style={{ backgroundColor: c.onHeroSoft, borderRadius: 12, padding: 8 }}><StartDate person={p} attendance={attendance} editable={profile?.role === 'administrator'} /></View> : null}
         {canSetPassword ? <HRow><Button small kind="hero" title={t('Edit personal details')} style={{ flex: 1 }} onPress={() => setAccountOpen(true)} /><Button small kind="hero" title={t('Change password')} style={{ flex: 1 }} onPress={() => setPasswordOpen(true)} /></HRow> : null}
       </View> : undefined}>
       {base ? <SwipeTabs key={tabs.join()} items={tabs.map((x) => ({ key: x, label: t(x), render: () => render(x) }))} /> : <View style={{ height: 300 }} />}

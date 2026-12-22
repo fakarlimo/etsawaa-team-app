@@ -629,7 +629,7 @@ export function StaffIdentityPage({ scanId }: { scanId: string }) {
           </Card>
           <HRow gap={8}>
             {(Object.keys(merchantLists) as MerchantList[]).map((k) => (
-              <Pressable key={k} onPress={() => { setList(k); setPage(0); }} accessibilityState={{ selected: list === k }} style={{ flex: 1, padding: 10, borderRadius: 16, backgroundColor: list === k ? c.hero : c.card, alignItems: 'center', gap: 2 }}>
+              <Pressable key={k} onPress={() => { setList(k); setPage(0); }} accessibilityState={{ selected: list === k }} style={{ flex: 1, padding: 10, borderRadius: 16, backgroundColor: list === k ? c.red : c.card, alignItems: 'center', gap: 2 }}>
                 <Txt v="h3" color={list === k ? '#fff' : c.ink}>{new Intl.NumberFormat(i18n.language).format(data[k])}</Txt>
                 <Txt v="xs" color={list === k ? '#fff' : c.inkMuted} style={{ textAlign: 'center' }}>{t(merchantLists[k])}</Txt>
               </Pressable>

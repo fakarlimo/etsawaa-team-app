@@ -278,9 +278,9 @@ export default function Compose() {
       <View style={{ backgroundColor: c.hero, paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 12 }}>
         <Row gap={8}>
           <HeaderButton icon="x" label={t('Close')} onPress={() => router.back()} />
-          <Txt v="title" color="#fff" style={{ flex: 1 }}>{t(p.mode === 'forward' ? 'mail.forward' : p.from ? 'mail.reply' : 'mail.compose')}</Txt>
+          <Txt v="title" color={c.onHero} style={{ flex: 1 }}>{t(p.mode === 'forward' ? 'mail.forward' : p.from ? 'mail.reply' : 'mail.compose')}</Txt>
           <HeaderButton icon="trash" label={t('mail.discard')} onPress={() => setDiscard(true)} />
-          <Button small kind="ghost" icon="send" title={t(sending ? 'mail.sending' : 'mail.send')} disabled={busy} onPress={() => void send()} />
+          <Button small kind="hero" icon="send" title={t(sending ? 'mail.sending' : 'mail.send')} disabled={busy} onPress={() => void send()} />
         </Row>
       </View>
       <ScrollView contentContainerStyle={{ padding: 16, gap: 4, paddingBottom: insets.bottom + 30 }} keyboardShouldPersistTaps="handled">

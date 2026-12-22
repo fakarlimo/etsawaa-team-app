@@ -53,11 +53,11 @@ export function JobView({ job, name, actions, notice }: { job: MergedJob; name?:
   return (
     <View style={{ gap: 12 }}>
       <View style={{ backgroundColor: c.hero, borderRadius: 24, padding: 18, gap: 8 }}>
-        <View style={{ width: 52, height: 52, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name="briefcase" size={26} color="#fff" />
+        <View style={{ width: 52, height: 52, borderRadius: 16, backgroundColor: c.onHeroSoft, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="briefcase" size={26} color={c.onHero} />
         </View>
-        <Txt v="xs" color="rgba(255,255,255,0.8)">{name ? t('Job description of {{name}}', { name }) : t('My job description')}</Txt>
-        <Txt v="title" color="#fff">{job.title || t('Job description')}</Txt>
+        <Txt v="xs" color={c.onHeroMuted}>{name ? t('Job description of {{name}}', { name }) : t('My job description')}</Txt>
+        <Txt v="title" color={c.onHero}>{job.title || t('Job description')}</Txt>
         <HRow gap={8} style={{ flexWrap: 'wrap' }}>
           {job.team ? <Pill text={t('Team: {{name}}', { name: teamLabel(job.team) })} /> : null}
           {job.reports_to ? <Pill text={t('Reports to: {{name}}', { name: job.reports_to })} /> : null}
@@ -90,9 +90,10 @@ export function JobView({ job, name, actions, notice }: { job: MergedJob; name?:
 }
 
 function Pill({ text }: { text: string }) {
+  const { c } = useTheme();
   return (
-    <View style={{ backgroundColor: 'rgba(255,255,255,0.16)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
-      <Txt v="xs" color="#fff" style={{ fontFamily: font.bold }}>{text}</Txt>
+    <View style={{ backgroundColor: c.onHeroSoft, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
+      <Txt v="xs" color={c.onHero} style={{ fontFamily: font.bold }}>{text}</Txt>
     </View>
   );
 }

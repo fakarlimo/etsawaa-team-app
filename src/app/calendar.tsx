@@ -100,7 +100,7 @@ export default function CalendarPage() {
             const k = iso(d); const evs = byDay.get(k) ?? []; const sel = k === day; const isToday = k === todayIso;
             return (
               <Pressable key={i} onPress={() => setDay(k)} style={{ width: `${100 / 7}%`, height: 46, alignItems: 'center', justifyContent: 'center' }}>
-                <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: sel ? c.hero : 'transparent', borderWidth: isToday && !sel ? 1.5 : 0, borderColor: c.brand }}>
+                <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: sel ? c.red : 'transparent', borderWidth: isToday && !sel ? 1.5 : 0, borderColor: c.brand }}>
                   <Txt v="small" color={sel ? '#fff' : c.ink} style={{ fontFamily: sel || isToday ? font.heavy : font.medium }}>{d.toLocaleString(i18n.language === 'ar' ? 'ar-EG' : 'en')}</Txt>
                 </View>
                 <View style={{ flexDirection: 'row', gap: 2, height: 5, marginTop: 1 }}>{evs.slice(0, 3).map((e) => <View key={e.id} style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: toneColor[e.tone] }} />)}</View>

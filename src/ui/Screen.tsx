@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useRef, type ReactNode } from 'react';
-import { useTheme } from '../theme/ThemeProvider';
+import { HeroTheme, useTheme } from '../theme/ThemeProvider';
 import { radius } from '../theme/tokens';
 import { SkeletonScope } from './Skeleton';
 import { HeaderButton, Row, Txt } from './primitives';
@@ -12,7 +12,7 @@ import { HeaderButton, Row, Txt } from './primitives';
 export const BAR_SPACE = 110; // room under content for the floating bottom bar
 
 /**
- * Standard page: logo-red header band, then the rounded sheet that holds the content.
+ * Standard page: white header band (charcoal in dark mode), then the rounded sheet that holds the content.
  * - `loading` paints the content as a skeleton of its own real layout.
  * - `tabbed` leaves room for the bottom bar (tab root pages).
  * - `top` replaces the whole header (home, selection mode).
@@ -25,7 +25,7 @@ export function Screen({ title, sub, actions, back = true, top, below, hero, chi
   loading?: boolean; tabbed?: boolean; footer?: ReactNode; fab?: ReactNode; refreshing?: boolean; onRefresh?: () => void;
   scroll?: boolean; contentStyle?: StyleProp<ViewStyle>;
 }) {
-  const { c } = useTheme();
+  const { c, dark } = useTheme();
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
   const canBack = back && router.canGoBack();
@@ -37,8 +37,8 @@ export function Screen({ title, sub, actions, back = true, top, below, hero, chi
     <Row gap={8} style={{ minHeight: 48 }}>
       {canBack ? <HeaderButton icon={I18nManager.isRTL ? 'arrow-right' : 'arrow-left'} label={t('screenBack')} onPress={() => router.back()} /> : null}
       <View style={{ flex: 1 }}>
-        <Txt v="title" color="#fff" lines={1}>{title ?? ''}</Txt>
-        {sub ? <Txt v="xs" color="rgba(255,255,255,0.85)" lines={1}>{sub}</Txt> : null}
+        <Txt v="title" color={c.onHero} lines={1}>{title ?? ''}</Txt>
+        {sub ? <Txt v="xs" color={c.onHeroMuted} lines={1}>{sub}</Txt> : null}
       </View>
       {actions}
     </Row>
@@ -48,21 +48,20 @@ export function Screen({ title, sub, actions, back = true, top, below, hero, chi
     const fade = Animated.divide(y, heroH).interpolate({ inputRange: [0, 0.7], outputRange: [1, 0], extrapolate: 'clamp' });
     return (
       <View style={{ flex: 1, backgroundColor: c.hero }}>
-        <StatusBar style="light" />
+        <StatusBar style={dark ? 'light' : 'dark'} />
         <View style={{ position: 'absolute', start: 0, end: 0, bottom: 0, height: height / 2, backgroundColor: c.surface }} />
         <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 8, backgroundColor: c.hero, zIndex: 2 }}>
-          {header}
-          {below}
+          <HeroTheme>{header}{below ? <View style={{ marginTop: 8 }}>{below}</View> : null}</HeroTheme>
         </View>
         <SkeletonScope loading={loading}>
           <Animated.ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" scrollEventThrottle={16}
             contentContainerStyle={{ flexGrow: 1 }}
             onScroll={Animated.event([{ nativeEvent: { contentOffset: { y } } }], { useNativeDriver: true })}
-            refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor="#fff" colors={[c.brand]} /> : undefined}>
+            refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={c.brand} colors={[c.brand]} /> : undefined}>
             <View style={{ flexGrow: 1, backgroundColor: c.hero }}>
             <Animated.View onLayout={(e) => heroH.setValue(Math.max(1, e.nativeEvent.layout.height))}
               style={{ paddingHorizontal: 16, paddingTop: 4, opacity: fade }}>
-              {hero}
+              <HeroTheme>{hero}</HeroTheme>
             </Animated.View>
             <View style={[{ flexGrow: 1, minHeight: height * 0.75, backgroundColor: c.surface, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, marginTop: 12 }, pad, contentStyle]}>
               {children}
@@ -77,10 +76,9 @@ export function Screen({ title, sub, actions, back = true, top, below, hero, chi
   }
   return (
     <View style={{ flex: 1, backgroundColor: c.hero }}>
-      <StatusBar style="light" />
+      <StatusBar style={dark ? 'light' : 'dark'} />
       <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 16 }}>
-        {header}
-        {below}
+        <HeroTheme>{header}{below ? <View style={{ marginTop: 8 }}>{below}</View> : null}</HeroTheme>
       </View>
       <View style={{ flex: 1, backgroundColor: c.surface, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, marginTop: 12, overflow: 'hidden' }}>
         <SkeletonScope loading={loading}>

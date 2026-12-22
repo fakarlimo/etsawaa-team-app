@@ -193,16 +193,16 @@ export function Conversation({ me, room, rooms, identity, storyReply, ring }: { 
   return (
     <View style={{ flex: 1, backgroundColor: c.surface }}>
       <View style={{ backgroundColor: c.hero, paddingTop: insets.top + 6, paddingBottom: 12, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <Pressable hitSlop={10} onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/chats' as Href))}><Icon name={i18n.dir() === 'rtl' ? 'arrow-right' : 'arrow-left'} size={24} color="#fff" /></Pressable>
+        <Pressable hitSlop={10} onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/chats' as Href))}><Icon name={i18n.dir() === 'rtl' ? 'arrow-right' : 'arrow-left'} size={24} color={c.onHero} /></Pressable>
         <Pressable style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }} onPress={() => router.push(`/chats/${room.id}/info` as Href)}>
           <ChatRoomAvatar room={room} me={me} ring={ring} size={40} />
           <View style={{ flex: 1 }}>
-            <Txt v="h3" color="#fff" lines={1}>{t(chatTitle(room, me))}</Txt>
-            <Txt v="xs" color="rgba(255,255,255,0.85)" lines={1}>{subtitle}</Txt>
+            <Txt v="h3" color={c.onHero} lines={1}>{t(chatTitle(room, me))}</Txt>
+            <Txt v="xs" color={c.onHeroMuted} lines={1}>{subtitle}</Txt>
           </View>
         </Pressable>
         {room.kind !== 'announcement' && !blocked ? <CallButtons chatId={room.id} label={t(chatTitle(room, me))} /> : null}
-        <Pressable hitSlop={8} onPress={() => { setFind(!find); setSearch(''); }}><Icon name="search" size={22} color="#fff" /></Pressable>
+        <Pressable hitSlop={8} onPress={() => { setFind(!find); setSearch(''); }}><Icon name="search" size={22} color={c.onHero} /></Pressable>
       </View>
       {find ? <View style={{ padding: 10, backgroundColor: c.card }}><TextInput autoFocus value={search} onChangeText={setSearch} placeholder={t('Search messages')} placeholderTextColor={c.inkFaint} style={{ height: 42, borderRadius: 12, backgroundColor: c.cardAlt, paddingHorizontal: 12, color: c.ink, fontFamily: font.medium, ...dirStyle(search) }} /></View> : null}
       {pinned ? (
@@ -337,7 +337,7 @@ function Bubble({ m, me, sender, group, roster, reactions, onMenu, onReply, onRe
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}>
       {group && !own ? <ChatAvatar person={sender} size={28} story={message.sender_id} /> : null}
       <GestureDetector gesture={Gesture.Exclusive(press, swipe)}>
-        <Animated.View style={[{ backgroundColor: own ? c.hero : c.card, borderRadius: 18, borderBottomEndRadius: own ? 6 : 18, borderBottomStartRadius: own ? 18 : 6, padding: 10, gap: 4, flexShrink: 1 }, style]}>
+        <Animated.View style={[{ backgroundColor: own ? c.red : c.card, borderRadius: 18, borderBottomEndRadius: own ? 6 : 18, borderBottomStartRadius: own ? 18 : 6, padding: 10, gap: 4, flexShrink: 1 }, style]}>
           {group && !own ? <Txt v="xs" color={shade} style={{ fontFamily: font.bold }}>{sender?.full_name || t('Group member')}</Txt> : null}
           {message.deleted_at ? <Txt v="small" color={sub}>{t('This message was deleted')}</Txt> : !payload ? <Txt v="small" color={sub}>{t('Encrypted message could not be opened')}</Txt> : <>
             {message.forwarded ? <HRow gap={4}><Icon name="forward" size={12} color={sub} /><Txt v="xs" color={sub}>{t('Forwarded')}</Txt></HRow> : null}
@@ -419,7 +419,7 @@ function Composer({ text, setText, input, onSend, onAttach, canAttach, onVoice, 
         <RecordingDot color={c.brand} />
         <Txt v="bodyBold" style={{ minWidth: 44, fontVariant: ['tabular-nums'] }}>{`${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`}</Txt>
         <LiveWave levels={levels.current} color={c.brand} />
-        <Pressable onPress={() => void stop(true)} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: c.hero, alignItems: 'center', justifyContent: 'center' }}><Icon name="send" size={20} color="#fff" /></Pressable>
+        <Pressable onPress={() => void stop(true)} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: c.red, alignItems: 'center', justifyContent: 'center' }}><Icon name="send" size={20} color="#fff" /></Pressable>
       </Animated.View>
     );
   }
@@ -429,9 +429,9 @@ function Composer({ text, setText, input, onSend, onAttach, canAttach, onVoice, 
       <TextInput ref={input} value={text} onChangeText={setText} placeholder={t('Type a message')} placeholderTextColor={c.inkFaint} multiline maxLength={4000}
         style={{ flex: 1, minHeight: 44, maxHeight: 130, borderRadius: 22, backgroundColor: c.cardAlt, paddingHorizontal: 14, paddingTop: 11, paddingBottom: 11, color: c.ink, fontFamily: font.medium, fontSize: 15, ...dirStyle(text) }} />
       {text.trim() ? (
-        <Pressable onPress={onSend} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: c.hero, alignItems: 'center', justifyContent: 'center' }}><Icon name="send" size={20} color="#fff" /></Pressable>
+        <Pressable onPress={onSend} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: c.red, alignItems: 'center', justifyContent: 'center' }}><Icon name="send" size={20} color="#fff" /></Pressable>
       ) : (
-        <Pressable onPress={() => void start()} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: c.hero, alignItems: 'center', justifyContent: 'center' }}><Icon name="mic" size={21} color="#fff" /></Pressable>
+        <Pressable onPress={() => void start()} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: c.red, alignItems: 'center', justifyContent: 'center' }}><Icon name="mic" size={21} color="#fff" /></Pressable>
       )}
     </HRow>
   );

@@ -17,7 +17,7 @@ import { Note } from '../../ui/controls';
 import { toast } from '../../ui/Overlays';
 
 export default function MailLogin() {
-  const { c } = useTheme();
+  const { c, dark } = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const [user, setUser] = useState('');
@@ -40,13 +40,13 @@ export default function MailLogin() {
   };
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: c.hero }}>
-      <StatusBar style="light" />
+      <StatusBar style={dark ? 'light' : 'dark'} />
       <View style={{ paddingTop: insets.top + 10, paddingHorizontal: 18, paddingBottom: 60, gap: 8 }}>
         {router.canGoBack() ? <HeaderButton icon={I18nManager.isRTL ? 'arrow-right' : 'arrow-left'} label={t('Back')} onPress={() => router.back()} /> : <View style={{ height: 42 }} />}
         <Animated.View entering={FadeIn.duration(250)} style={{ alignItems: 'center', gap: 4 }}>
           <Animated.View entering={FadeIn.duration(250)}><Image source={require('../../../assets/brand/etsawaa-app-icon.webp')} style={{ width: 96, height: 96 }} contentFit="contain" /></Animated.View>
-          <Txt v="title" color="#fff" style={{ fontSize: 24, lineHeight: 32 }}>{t('auth.mailTitle')}</Txt>
-          <Txt v="body" color="rgba(255,255,255,0.9)">{t('auth.mailSub')}</Txt>
+          <Txt v="title" color={c.onHero} style={{ fontSize: 24, lineHeight: 32 }}>{t('auth.mailTitle')}</Txt>
+          <Txt v="body" color={c.onHeroMuted}>{t('auth.mailSub')}</Txt>
         </Animated.View>
       </View>
       <Animated.ScrollView entering={FadeIn.duration(250)} style={{ flex: 1, marginTop: -36, backgroundColor: c.surface, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet }}

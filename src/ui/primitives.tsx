@@ -89,7 +89,7 @@ export function Button({ title, icon, kind = 'primary', small, onPress, style, d
   const { c, dark, fontFallback } = useTheme();
   const { loading } = useSkeleton();
   const onAccent = dark ? '#101828' : '#fff';
-  const map: Record<BtnKind, [string, string]> = { primary: [c.hero, '#fff'], soft: [c.brandSoft, c.brand], ghost: [c.cardAlt, c.ink], blue: [c.blue, onAccent], ok: [c.ok, onAccent], hero: ['rgba(255,255,255,0.18)', '#fff'] };
+  const map: Record<BtnKind, [string, string]> = { primary: [c.red, '#fff'], soft: [c.brandSoft, c.brand], ghost: [c.cardAlt, c.ink], blue: [c.blue, onAccent], ok: [c.ok, onAccent], hero: [c.onHeroSoft, c.onHero] };
   const [bg, fg] = map[kind];
   return (
     <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled || loading}
@@ -105,9 +105,9 @@ export function HeaderButton({ icon, label, onPress, dot }: { icon: string; labe
   const { c } = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={4}
-      style={({ pressed }) => ({ width: 42, height: 42, borderRadius: 14, backgroundColor: pressed ? c.heroDeep : c.onHeroSoft, alignItems: 'center', justifyContent: 'center' })}>
-      <Icon name={icon} size={21} color="#fff" />
-      {dot ? <View style={{ position: 'absolute', top: 7, end: 8, width: 9, height: 9, borderRadius: 5, backgroundColor: '#FFD43B', borderWidth: 2, borderColor: c.hero }} /> : null}
+      style={({ pressed }) => ({ width: 42, height: 42, borderRadius: 14, backgroundColor: pressed ? c.heroPress : c.onHeroSoft, alignItems: 'center', justifyContent: 'center' })}>
+      <Icon name={icon} size={21} color={c.onHero} />
+      {dot ? <View style={{ position: 'absolute', top: 7, end: 8, width: 9, height: 9, borderRadius: 5, backgroundColor: c.badge, borderWidth: 2, borderColor: c.hero }} /> : null}
     </Pressable>
   );
 }
@@ -139,9 +139,9 @@ export function Tag({ text, tone = 'gray', icon }: { text: string; tone?: 'gray'
 
 export function Progress({ value, tone = 'brand', onHero }: { value: number; tone?: 'brand' | 'blue' | 'ok'; onHero?: boolean }) {
   const { c } = useTheme();
-  const fill = onHero ? '#fff' : tone === 'blue' ? c.blue : tone === 'ok' ? c.ok : c.brand;
+  const fill = onHero ? c.accent : tone === 'blue' ? c.blue : tone === 'ok' ? c.ok : c.brand;
   return (
-    <Bone style={{ height: 10, borderRadius: 6, backgroundColor: onHero ? 'rgba(255,255,255,0.25)' : c.cardAlt, overflow: 'hidden' }}>
+    <Bone style={{ height: 10, borderRadius: 6, backgroundColor: onHero ? c.heroTrack : c.cardAlt, overflow: 'hidden' }}>
       <View style={{ width: `${Math.max(0, Math.min(100, value))}%`, height: '100%', borderRadius: 6, backgroundColor: fill }} />
     </Bone>
   );

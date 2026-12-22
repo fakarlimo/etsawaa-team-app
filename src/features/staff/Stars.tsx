@@ -113,7 +113,7 @@ function StarEditor({ person, day, onClose }: { person: StarCyclePerson; day: st
             <Button kind={direction === 'deduct' ? 'primary' : 'soft'} icon="minus" title={t('Deduct stars')} style={{ flex: 1 }} onPress={() => setDirection('deduct')} />
           </HRow>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-            {quick.map((n) => <Pressable key={n} onPress={() => setAmount(String(n))} style={{ width: 52, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: digits === String(n) ? c.hero : c.cardAlt }}><Txt v="bodyBold" color={digits === String(n) ? '#fff' : c.ink}>{new Intl.NumberFormat(i18n.language).format(n)}</Txt></Pressable>)}
+            {quick.map((n) => <Pressable key={n} onPress={() => setAmount(String(n))} style={{ width: 52, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: digits === String(n) ? c.red : c.cardAlt }}><Txt v="bodyBold" color={digits === String(n) ? '#fff' : c.ink}>{new Intl.NumberFormat(i18n.language).format(n)}</Txt></Pressable>)}
           </View>
           <Field label={t('Number of stars')} keyboardType="number-pad" maxLength={9} value={amount} onChangeText={setAmount} />
           <Field label={t('Reason (optional)')} multiline maxLength={500} value={reason} onChangeText={setReason} />

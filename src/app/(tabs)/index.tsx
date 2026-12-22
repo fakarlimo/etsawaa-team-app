@@ -63,12 +63,13 @@ export default function Home() {
     ...(h.myTraining ? [{ label: t('home.training'), value: dateText(h.myTraining.ends_on, lang), sub: t(h.myTraining.paid ? 'home.paidTrainingUntil' : 'home.unpaidTrainingUntil', { date: dateText(h.myTraining.ends_on, lang) }), link: t('home.details'), to: '/my-earnings' }] : []),
   ];
   const cardW = width - 32;
+  const logoH = width < 350 ? 72 : 92; // five things share this row on small phones
 
   const top = (
     <View>
       <Row gap={8} style={{ minHeight: 48 }}>
         <HeaderButton icon="menu" label={t('common.menu')} onPress={() => go('/menu')} />
-        <Image source={require('../../../assets/brand/hug-logo.webp')} style={{ height: 60, width: 64 }} contentFit="contain" />
+        <Image source={require('../../../assets/brand/hug-logo.webp')} style={{ height: logoH, width: logoH * 1.056 }} contentFit="contain" />
         <View style={{ flex: 1 }} />
         <HeaderButton icon="languages" label={t('common.language')} onPress={() => setLanguage(lang === 'ar' ? 'en' : 'ar', (l) => i18n.changeLanguage(l))} />
         <HeaderButton icon={dark ? 'sun' : 'moon'} label={t('common.theme')} onPress={() => setTheme(dark ? 'light' : 'dark')} />
@@ -79,31 +80,31 @@ export default function Home() {
   );
   const hero = (
     <View>
-      <View><StoriesStrip onHero /></View>
+      <View><StoriesStrip /></View>
       <Row style={{ marginTop: 12, justifyContent: 'space-between' }}>
         <View style={{ flex: 1 }}>
-          <Txt v="title" color="#fff" style={{ fontSize: 24, lineHeight: 32 }}>{t(hour < 12 ? 'home.morning' : 'home.evening', { name: first })}</Txt>
-          <Txt v="small" color="rgba(255,255,255,0.85)">{[dateText(h.day, lang), h.admin ? t(h.profile?.role === 'administrator' ? 'Administrator' : 'Team leader') : h.profile?.job_title].filter(Boolean).join(' · ')}</Txt>
+          <Txt v="title" color={c.onHero} style={{ fontSize: 24, lineHeight: 32 }}>{t(hour < 12 ? 'home.morning' : 'home.evening', { name: first })}</Txt>
+          <Txt v="small" color={c.onHeroMuted}>{[dateText(h.day, lang), h.admin ? t(h.profile?.role === 'administrator' ? 'Administrator' : 'Team leader') : h.profile?.job_title].filter(Boolean).join(' · ')}</Txt>
         </View>
-        <Pressable onPress={() => router.navigate('/(tabs)/account' as Href)}><Avatar uri={photo} name={h.profile?.full_name} size={54} ring="rgba(255,255,255,0.5)" /></Pressable>
+        <Pressable onPress={() => router.navigate('/(tabs)/account' as Href)}><Avatar uri={photo} name={h.profile?.full_name} size={54} ring={c.accent} /></Pressable>
       </Row>
       <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} style={{ marginTop: 12, marginHorizontal: -16 }}
         onMomentumScrollEnd={(e) => setPage(Math.round(Math.abs(e.nativeEvent.contentOffset.x) / width))}>
         {cards.map((k) => (
           <View key={k.label} style={{ width, paddingHorizontal: 16 }}>
-            <View style={{ width: cardW, backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 22, padding: 16, gap: 6 }}>
+            <View style={{ width: cardW, backgroundColor: c.onHeroSoft, borderRadius: 22, padding: 16, gap: 6 }}>
               {k.node ? k.node : <>
-              <Txt v="small" color="rgba(255,255,255,0.85)" style={{ fontFamily: font.bold }}>{k.label}</Txt>
-              <Txt v="number" color="#fff">{k.value}</Txt>
-              {k.sub ? <Txt v="small" color="#fff">{k.sub}</Txt> : null}
+              <Txt v="small" color={c.onHeroMuted} style={{ fontFamily: font.bold }}>{k.label}</Txt>
+              <Txt v="number" color={c.onHero}>{k.value}</Txt>
+              {k.sub ? <Txt v="small" color={c.onHero}>{k.sub}</Txt> : null}
               {k.progress != null ? <Progress value={k.progress} onHero /> : null}
-              <Pressable onPress={() => go(k.to)} style={{ alignSelf: 'flex-start', paddingVertical: 4 }}><Txt v="small" color="#fff" style={{ fontFamily: font.heavy, textDecorationLine: 'underline' }}>{k.link}</Txt></Pressable>
+              <Pressable onPress={() => go(k.to)} style={{ alignSelf: 'flex-start', paddingVertical: 4 }}><Txt v="small" color={c.onHero} style={{ fontFamily: font.heavy, textDecorationLine: 'underline' }}>{k.link}</Txt></Pressable>
               </>}
             </View>
           </View>
         ))}
       </ScrollView>
-      {cards.length > 1 ? <Row gap={6} style={{ justifyContent: 'center', marginTop: 8 }}>{cards.map((k, i) => <View key={k.label} style={{ width: i === page ? 18 : 6, height: 6, borderRadius: 3, backgroundColor: i === page ? '#fff' : 'rgba(255,255,255,0.45)' }} />)}</Row> : null}
+      {cards.length > 1 ? <Row gap={6} style={{ justifyContent: 'center', marginTop: 8 }}>{cards.map((k, i) => <View key={k.label} style={{ width: i === page ? 18 : 6, height: 6, borderRadius: 3, backgroundColor: i === page ? c.accent : c.heroTrack }} />)}</Row> : null}
     </View>
   );
 

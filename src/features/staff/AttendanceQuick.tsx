@@ -11,6 +11,7 @@ import { useSession } from '../../state/session';
 import { font } from '../../theme/tokens';
 import { toast } from '../../ui/Overlays';
 import { Icon, Row as HRow, Txt } from '../../ui/primitives';
+import { useTheme } from '../../theme/ThemeProvider';
 import { PersonAvatar } from '../team/parts';
 import { ruleFor } from './Attendance';
 import { useAwayToday } from './SuspendedToggle';
@@ -50,6 +51,7 @@ export function useAttendanceToday() {
  * down and the next person takes the place. When the list is empty the card is not shown.
  */
 export function AttendanceQuickCard({ people }: { people: Row[] }) {
+  const { c } = useTheme();
   const { t, i18n } = useTranslation();
   const mutation = useCommand();
   const [done, setDone] = useState<string[]>([]);
@@ -65,24 +67,24 @@ export function AttendanceQuickCard({ people }: { people: Row[] }) {
   return (
     <View style={{ gap: 10 }}>
       <HRow style={{ justifyContent: 'space-between' }}>
-        <Txt v="small" color="rgba(255,255,255,0.85)" style={{ fontFamily: font.bold }}>{t('Take attendance')}</Txt>
-        <Txt v="small" color="#fff">{t('Left today: {{value}}', { value: count })}</Txt>
+        <Txt v="small" color={c.onHeroMuted} style={{ fontFamily: font.bold }}>{t('Take attendance')}</Txt>
+        <Txt v="small" color={c.onHero}>{t('Left today: {{value}}', { value: count })}</Txt>
       </HRow>
       {shown.length ? (
         <HRow gap={8}>
           {shown.map((p) => (
             <Animated.View key={p.id} entering={FadeIn.duration(260)} exiting={FadeOutDown.duration(240)} layout={LinearTransition.duration(220)} style={{ flex: 1 }}>
               <Pressable accessibilityRole="button" accessibilityLabel={t('Mark {{name}} present', { name: p.full_name })} onPress={() => mark(p)}
-                style={({ pressed }) => ({ alignItems: 'center', gap: 6, paddingVertical: 10, paddingHorizontal: 4, borderRadius: 16, backgroundColor: pressed ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.16)' })}>
+                style={({ pressed }) => ({ alignItems: 'center', gap: 6, paddingVertical: 10, paddingHorizontal: 4, borderRadius: 16, backgroundColor: pressed ? c.heroPress : c.hero })}>
                 <PersonAvatar person={p} size={44} />
-                <Txt v="xs" color="#fff" lines={1} center>{String(p.full_name).split(/\s+/).slice(0, 2).join(' ')}</Txt>
-                <HRow gap={4}><Icon name="check" size={12} color="#fff" /><Txt v="xs" color="#fff" style={{ fontFamily: font.bold }}>{t('Present')}</Txt></HRow>
+                <Txt v="xs" color={c.onHero} lines={1} center>{String(p.full_name).split(/\s+/).slice(0, 2).join(' ')}</Txt>
+                <HRow gap={4}><Icon name="check" size={12} color={c.onHero} /><Txt v="xs" color={c.onHero} style={{ fontFamily: font.bold }}>{t('Present')}</Txt></HRow>
               </Pressable>
             </Animated.View>
           ))}
         </HRow>
       ) : (
-        <HRow gap={6}><Icon name="circle-check" size={18} color="#fff" /><Txt v="small" color="#fff">{t('Attendance is taken for everyone today.')}</Txt></HRow>
+        <HRow gap={6}><Icon name="circle-check" size={18} color={c.onHero} /><Txt v="small" color={c.onHero}>{t('Attendance is taken for everyone today.')}</Txt></HRow>
       )}
     </View>
   );

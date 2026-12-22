@@ -141,7 +141,7 @@ export function Player({ uri, seconds }: { uri: string; seconds?: number }) {
   return (
     <HRow gap={10}>
       <Pressable onPress={() => { if (st.playing) player.pause(); else { if (st.didJustFinish || (total && st.currentTime >= total - 0.2)) void player.seekTo(0); player.play(); } }}
-        style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: c.hero, alignItems: 'center', justifyContent: 'center' }}>
+        style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: c.red, alignItems: 'center', justifyContent: 'center' }}>
         <Icon name={st.playing ? 'pause' : 'play'} size={18} color="#fff" />
       </Pressable>
       <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: c.cardAlt, overflow: 'hidden' }}><View style={{ width: `${pct}%`, height: '100%', backgroundColor: c.brand }} /></View>

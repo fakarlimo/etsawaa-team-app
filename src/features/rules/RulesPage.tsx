@@ -76,7 +76,7 @@ export function RulesPage() {
   return (
     <Screen title={t('Company rules')} scroll={false}
       actions={admin && !draft ? <HeaderButton icon="pencil-line" label={t('Edit the rules')} onPress={start} /> : undefined}>
-      <ScrollView ref={scroll} contentContainerStyle={{ gap: 12, paddingBottom: insets.bottom + 40 }}
+      <ScrollView ref={scroll} contentContainerStyle={{ gap: 12, padding: 16, paddingBottom: insets.bottom + 40 }}
         refreshControl={draft ? undefined : <RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />}>
         {draft ? (
           <Card style={{ gap: 8, backgroundColor: c.blueSoft }}>
@@ -86,15 +86,15 @@ export function RulesPage() {
         ) : null}
         <View style={{ backgroundColor: c.hero, borderRadius: 24, padding: 18, gap: 8, overflow: 'hidden' }}>
           <Image source={require('../../../assets/brand/hug-logo.webp')} style={{ width: 118, height: 112 }} contentFit="contain" />
-          <Txt v="xs" color="rgba(255,255,255,0.8)">Etsawaa · Hug</Txt>
-          <Txt v="title" color="#fff">{doc.title}</Txt>
-          {doc.intro ? <Txt v="small" color="rgba(255,255,255,0.9)" style={{ lineHeight: 22 }}>{doc.intro}</Txt> : null}
+          <Txt v="xs" color={c.onHeroMuted}>Etsawaa · Hug</Txt>
+          <Txt v="title" color={c.onHero}>{doc.title}</Txt>
+          {doc.intro ? <Txt v="small" color={c.onHeroMuted} style={{ lineHeight: 22 }}>{doc.intro}</Txt> : null}
           <HRow gap={8} style={{ flexWrap: 'wrap' }}>
-            <View style={{ backgroundColor: 'rgba(255,255,255,0.16)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
-              <Txt v="xs" color="#fff" style={{ fontFamily: font.bold }}>{t('{{count}} sections', { count: doc.sections.length, value: number(doc.sections.length, i18n.language) })}</Txt>
+            <View style={{ backgroundColor: c.onHeroSoft, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
+              <Txt v="xs" color={c.onHero} style={{ fontFamily: font.bold }}>{t('{{count}} sections', { count: doc.sections.length, value: number(doc.sections.length, i18n.language) })}</Txt>
             </View>
-            <View style={{ backgroundColor: 'rgba(255,255,255,0.16)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
-              <Txt v="xs" color="#fff">{t('Last updated: {{date}}', { date: updated })}</Txt>
+            <View style={{ backgroundColor: c.onHeroSoft, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
+              <Txt v="xs" color={c.onHero}>{t('Last updated: {{date}}', { date: updated })}</Txt>
             </View>
           </HRow>
           {admin && !draft ? <Button small kind="soft" icon="pencil-line" title={t('Edit the rules')} onPress={start} style={{ alignSelf: 'flex-start', marginTop: 4 }} /> : null}
@@ -209,7 +209,7 @@ function RulesEditor({ draft, setDraft, expected, changed, onPreview, onClose }:
           <Button title={t(save.isPending ? 'Saving…' : 'Save and publish')} style={{ flex: 1 }} disabled={save.isPending || !changed} onPress={() => void submit()} />
         </HRow>
       </View>}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12, paddingBottom: insets.bottom + 40 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12, padding: 16, paddingBottom: insets.bottom + 40 }}>
         <Card style={{ backgroundColor: c.blueSoft }}><HRow gap={8}><Icon name="pencil-line" size={18} color={c.blue} /><Txt v="small" color={c.blue} style={{ flex: 1, fontFamily: font.bold }}>{t('Editing the rules: employees see changes only after you save.')}</Txt></HRow></Card>
         <Card style={{ gap: 10 }}>
           <Field label={t('Page title')} value={draft.title} maxLength={120} onChangeText={(v) => setDraft({ ...draft, title: v })} />

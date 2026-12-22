@@ -25,7 +25,7 @@ export function LanguageSwitch() {
     <View style={{ flexDirection: 'row', backgroundColor: c.cardAlt, borderRadius: 14, padding: 4, gap: 4 }}>
       {(['ar', 'en'] as const).map((l) => (
         <Pressable key={l} onPress={() => setLanguage(l, (x) => i18n.changeLanguage(x))}
-          style={{ flex: 1, borderRadius: 11, paddingVertical: 10, alignItems: 'center', backgroundColor: i18n.language === l ? c.hero : 'transparent' }}>
+          style={{ flex: 1, borderRadius: 11, paddingVertical: 10, alignItems: 'center', backgroundColor: i18n.language === l ? c.red : 'transparent' }}>
           <Txt v="bodyBold" color={i18n.language === l ? '#fff' : c.inkMuted} style={{ fontFamily: font.bold }}>{l === 'ar' ? 'العربية' : 'English'}</Txt>
         </Pressable>
       ))}

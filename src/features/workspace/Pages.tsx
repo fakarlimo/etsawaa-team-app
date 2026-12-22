@@ -388,7 +388,7 @@ export function SchedulePage({ initialDay }: { initialDay?: string }) {
                 const bg = k === 'past' && assigned ? c.okSoft : k === 'today' ? c.blueSoft : k === 'fut' && assigned ? c.warnSoft : c.cardAlt;
                 return (
                   <Pressable key={d} onPress={() => setCell({ employee: p.id, day: d })} accessibilityLabel={`${p.full_name} ${dayLabel(d, i18n.language)}`}
-                    style={{ width: 52, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: bg, borderWidth: on ? 2 : 0, borderColor: c.hero }}>
+                    style={{ width: 52, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: bg, borderWidth: on ? 2 : 0, borderColor: c.red }}>
                     <Txt v="small">{assigned === 0 ? '+' : k === 'fut' ? String(assigned) : `${done}/${assigned}`}</Txt>
                   </Pressable>
                 );
@@ -478,7 +478,7 @@ export function DaysPage({ initialDay }: { initialDay?: string }) {
         {employeeRows.map(({ person, assigned, done }) => {
           const pct = assigned ? Math.round((done / assigned) * 100) : 0;
           return (
-            <Card key={person.id} onPress={() => { setSelected(person.id); setShown(10); }} style={{ width: 200, borderWidth: active === person.id ? 2 : 0, borderColor: c.hero }}>
+            <Card key={person.id} onPress={() => { setSelected(person.id); setShown(10); }} style={{ width: 200, borderWidth: active === person.id ? 2 : 0, borderColor: c.red }}>
               <Txt v="bodyBold" lines={1}>{person.full_name}</Txt>
               {assigned === 0 ? <Txt v="xs" color={c.inkMuted}>{t('No list')}</Txt> : <>
                 <Progress value={pct / 100} tone={pct >= 80 ? 'ok' : 'brand'} />
@@ -543,7 +543,7 @@ export function WorkspaceActivityPage() {
       <DayBar day={day} setDay={(v) => { setDay(v); setEmployee(''); setAction(''); }} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {Object.entries(actions).map(([key, [title, icon]]) => (
-          <Pressable key={key} onPress={() => setAction(action === key ? '' : key)} style={{ flexBasis: '47%', flexGrow: 1, padding: 10, borderRadius: 16, backgroundColor: action === key ? c.hero : c.card, gap: 2 }}>
+          <Pressable key={key} onPress={() => setAction(action === key ? '' : key)} style={{ flexBasis: '47%', flexGrow: 1, padding: 10, borderRadius: 16, backgroundColor: action === key ? c.red : c.card, gap: 2 }}>
             <HRow gap={6}><Icon name={icon} size={16} color={action === key ? '#fff' : c.blue} /><Txt v="h3" color={action === key ? '#fff' : c.ink}>{allRows.filter((r) => r.action === key && (!employee || r.employee_id === employee)).length}</Txt></HRow>
             <Txt v="xs" color={action === key ? '#fff' : c.inkMuted}>{t(title)}</Txt>
           </Pressable>
@@ -552,7 +552,7 @@ export function WorkspaceActivityPage() {
       {groups.size ? <>
         <Txt v="h3">{t('Activity by employee')}</Txt>
         {[...groups].map(([id, group]) => (
-          <Card key={id} tight onPress={() => setEmployee(employee === id ? '' : id)} style={{ borderWidth: employee === id ? 2 : 0, borderColor: c.hero }}>
+          <Card key={id} tight onPress={() => setEmployee(employee === id ? '' : id)} style={{ borderWidth: employee === id ? 2 : 0, borderColor: c.red }}>
             <HRow gap={6}><Txt v="bodyBold">{names.get(id) || t('Unknown person')}</Txt><StaffGroupIcon profileId={id} /></HRow>
             <Txt v="xs" color={c.inkMuted}>{Object.entries(actions).filter(([k]) => group.some((r) => r.action === k)).map(([k, [title]]) => `${t(title)} ${group.filter((r) => r.action === k).length}`).join(' · ')}</Txt>
           </Card>

@@ -34,7 +34,7 @@ export function AnnouncementCard({ card, compact, onPress }: { card: Announcemen
   ) : null;
   const kind = <HRow gap={4}><Icon name="megaphone" size={13} color="rgba(255,255,255,0.9)" /><Txt v="xs" color="rgba(255,255,255,0.9)">{t(kindLabel(card.kind))}</Txt></HRow>;
   return (
-    <Pressable disabled={!onPress} onPress={onPress} style={{ backgroundColor: c.hero, borderRadius: 24, padding: 16, gap: 8, alignItems: compact ? 'stretch' : 'center' }}>
+    <Pressable disabled={!onPress} onPress={onPress} style={{ backgroundColor: c.red, borderRadius: 24, padding: 16, gap: 8, alignItems: compact ? 'stretch' : 'center' }}>
       {compact ? (
         <HRow gap={12}>
           <PersonAvatar person={card} size={56} ring="#fff" story={card.profile_id} />

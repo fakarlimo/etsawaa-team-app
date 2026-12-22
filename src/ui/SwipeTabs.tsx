@@ -41,7 +41,7 @@ export function SwipeTabs({ items, initial = 0, onChange, segmented }: { items: 
         {items.map((t, i) => {
           // Segmented: a grey track with the active tab as a raised card-coloured pill, never brand red.
           const on = i === active;
-          const bg = on ? (segmented ? c.card : c.hero) : 'transparent';
+          const bg = on ? (segmented ? c.card : c.red) : 'transparent';
           const fg = loading ? 'transparent' : on ? (segmented ? c.ink : '#fff') : c.inkMuted;
           return (
           <Pressable key={t.key} onPress={() => go(i)} accessibilityRole="tab" accessibilityState={{ selected: on }}

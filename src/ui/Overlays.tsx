@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } fr
 import Animated, { FadeIn, FadeOut, SlideInDown, SlideOutDown, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { create } from 'zustand';
-import { useTheme } from '../theme/ThemeProvider';
+import { PageTheme, useTheme } from '../theme/ThemeProvider';
 import { font, radius } from '../theme/tokens';
 import { Icon, Row, Txt } from './primitives';
 
@@ -11,9 +11,11 @@ import { Icon, Row, Txt } from './primitives';
  * Bottom sheet for every form. It only ever opens from a button.
  * Closes with the X, a tap outside, or the phone's back.
  */
-export function Sheet({ visible, onClose, title, children, footer }: {
-  visible: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode;
-}) {
+type SheetProps = { visible: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode };
+export function Sheet(props: SheetProps) {
+  return <PageTheme><SheetBody {...props} /></PageTheme>;
+}
+function SheetBody({ visible, onClose, title, children, footer }: SheetProps) {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   return (
@@ -41,7 +43,11 @@ export function Sheet({ visible, onClose, title, children, footer }: {
 }
 
 /** Centred popup. `locked` popups cannot be dismissed (mandatory windows). */
-export function Popup({ visible, onClose, locked, children }: { visible: boolean; onClose?: () => void; locked?: boolean; children: ReactNode }) {
+type PopupProps = { visible: boolean; onClose?: () => void; locked?: boolean; children: ReactNode };
+export function Popup(props: PopupProps) {
+  return <PageTheme><PopupBody {...props} /></PageTheme>;
+}
+function PopupBody({ visible, onClose, locked, children }: PopupProps) {
   const { c } = useTheme();
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={() => { if (!locked) onClose?.(); }} statusBarTranslucent navigationBarTranslucent>
@@ -73,7 +79,7 @@ export const clearToast = () => useToastStore.getState().hide();
 export const toast = (t: string, action?: ToastAction) => useToastStore.getState().show(t, action);
 
 export function ToastHost() {
-  const { c } = useTheme();
+  const { c, dark } = useTheme();
   const { text, action, seq, hide } = useToastStore();
   useEffect(() => {
     if (!text) return;
@@ -86,7 +92,7 @@ export function ToastHost() {
       style={{ position: 'absolute', bottom: 110, left: 16, right: 16, alignItems: 'center' }}>
       <View style={{ backgroundColor: c.ink, paddingHorizontal: 18, paddingVertical: 11, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
         <Txt v="bodyBold" color={c.surface} style={{ fontFamily: font.bold, flexShrink: 1 }}>{text}</Txt>
-        {action ? <Pressable onPress={() => { action.onPress(); hide(); }} hitSlop={8}><Txt v="bodyBold" color={c.brand === '#C8101A' ? '#FF8A8F' : '#C8101A'} style={{ fontFamily: font.heavy }}>{action.label}</Txt></Pressable> : null}
+        {action ? <Pressable onPress={() => { action.onPress(); hide(); }} hitSlop={8}><Txt v="bodyBold" color={!dark ? '#FF8A8F' : '#C8101A'} style={{ fontFamily: font.heavy }}>{action.label}</Txt></Pressable> : null}
       </View>
     </Animated.View>
   );

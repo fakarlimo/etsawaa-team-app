@@ -112,7 +112,7 @@ function CommentBox({ postId, replyTo, onCancelReply }: { postId: string; replyT
         <Pressable accessibilityLabel={t('Mention colleagues')} disabled={busy} onPress={() => setPicking(true)} style={{ padding: 8 }}><Icon name="at-sign" size={20} color={c.inkMuted} /></Pressable>
         <TextInput value={body} onChangeText={setBody} maxLength={1000} multiline placeholder={t('Write a comment')} placeholderTextColor={c.inkFaint}
           style={{ flex: 1, minHeight: 42, maxHeight: 120, borderRadius: 21, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: c.cardAlt, color: c.ink, fontFamily: font.medium, ...dirStyle(body) }} />
-        <Pressable accessibilityLabel={t('Send')} disabled={!ready} onPress={() => void send()} style={{ width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: ready ? c.hero : c.cardAlt }}>
+        <Pressable accessibilityLabel={t('Send')} disabled={!ready} onPress={() => void send()} style={{ width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: ready ? c.red : c.cardAlt }}>
           <Icon name="send" size={18} color={ready ? '#fff' : c.inkFaint} />
         </Pressable>
       </HRow>

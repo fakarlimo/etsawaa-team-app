@@ -106,7 +106,7 @@ function VoiceBubble({ media, own }: { media: ChatMedia; own: boolean }) {
             <View style={{ flexDirection: 'row', alignItems: 'center', height: 26, gap: 1.5 }}>
               {bars.map((n, i) => <View key={i} style={{ flex: 1, height: `${Math.max(14, n * 100)}%`, borderRadius: 2, backgroundColor: (i + 0.5) / bars.length <= played ? tint : rest }} />)}
             </View>
-            <View pointerEvents="none" style={{ position: 'absolute', left: `${played * 100}%`, marginLeft: scrub != null ? -8 : -6, width: scrub != null ? 16 : 12, height: scrub != null ? 16 : 12, borderRadius: 8, backgroundColor: tint, borderWidth: 2, borderColor: own ? c.hero : c.card }} />
+            <View pointerEvents="none" style={{ position: 'absolute', left: `${played * 100}%`, marginLeft: scrub != null ? -8 : -6, width: scrub != null ? 16 : 12, height: scrub != null ? 16 : 12, borderRadius: 8, backgroundColor: tint, borderWidth: 2, borderColor: own ? c.red : c.card }} />
           </View>
         </GestureDetector>
         <Txt v="xs" color={own ? 'rgba(255,255,255,0.85)' : c.inkMuted}>{clock(shown)}</Txt>

@@ -4,17 +4,23 @@
 export type ThemeName = 'light' | 'dark';
 
 const light = {
-  hero: '#D3121B',
-  heroDeep: '#A50E15',
-  onHero: '#FFFFFF',
-  onHeroSoft: 'rgba(255,255,255,0.16)',
-  surface: '#F5F3F3',
+  // Header (owner pick 2026-12-22): white, so the logo is clear. Never red and never navy.
+  hero: '#FFFFFF',
+  onHero: '#15171C',
+  onHeroMuted: '#5C616B',
+  onHeroSoft: '#F1F3F7', // cards and square buttons inside the header
+  heroPress: '#E4E7ED',
+  heroTrack: '#D9DDE5',
+  accent: '#FFB800', // the logo's yellow: fills only, never text
+  red: '#D3121B', // main buttons, active tab, middle tab button
+  redDeep: '#A50E15',
+  surface: '#F3F4F6',
   card: '#FFFFFF',
-  cardAlt: '#FBF8F8',
-  ink: '#1B1416',
-  inkMuted: '#6B6062',
-  inkFaint: '#75696B',
-  line: '#EEE6E6',
+  cardAlt: '#F7F8FA',
+  ink: '#15171C',
+  inkMuted: '#5C616B',
+  inkFaint: '#6A6F7A',
+  line: '#E6E8ED',
   brand: '#C8101A',
   brandSoft: '#FBE4E5',
   blue: '#1F4FCC',
@@ -24,17 +30,23 @@ const light = {
   okSoft: '#E3F4E8',
   warn: '#B45309',
   warnSoft: '#FDF0DC',
-  skeleton: '#E9E3E3',
-  skeletonSoft: '#F4EFEF',
+  skeleton: '#E2E5EA',
+  skeletonSoft: '#ECEEF2',
   scrim: 'rgba(10,5,6,0.45)',
 };
 
 const dark: typeof light = {
-  // Charcoal (owner pick 2026-12-13): neutral grays, the logo red for the header and main buttons.
-  hero: '#C8141C',
-  heroDeep: '#A50E15',
+  // Charcoal (owner pick 2026-12-13): neutral grays, the logo red for the main buttons.
+  // The header is one step lighter than the page, so the rounded sheet still shows.
+  hero: '#17181C',
   onHero: '#FFFFFF',
-  onHeroSoft: 'rgba(255,255,255,0.16)',
+  onHeroMuted: '#B4B6BD',
+  onHeroSoft: '#25272D',
+  heroPress: '#30333A',
+  heroTrack: '#3D4049',
+  accent: '#FFB800',
+  red: '#C8141C',
+  redDeep: '#A50E15',
   surface: '#0E0F12',
   card: '#17181C',
   cardAlt: '#1E2025',

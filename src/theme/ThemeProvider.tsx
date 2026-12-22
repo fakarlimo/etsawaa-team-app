@@ -15,3 +15,17 @@ export function ThemeProvider({ children, fontFallback = false }: { children: Re
 }
 
 export const useTheme = () => useContext(ThemeCtx);
+
+/** Inside the page header: cards, fields and chips turn soft grey, because the header is as white as a card. */
+export function HeroTheme({ children }: { children: ReactNode }) {
+  const theme = useTheme();
+  const value = useMemo(() => ({ ...theme, c: { ...theme.c, card: theme.c.onHeroSoft, cardAlt: theme.c.heroPress, line: theme.c.heroTrack } }), [theme]);
+  return <ThemeCtx.Provider value={value}>{children}</ThemeCtx.Provider>;
+}
+
+/** Sheets and popups opened from the header go back to the normal page colours. */
+export function PageTheme({ children }: { children: ReactNode }) {
+  const theme = useTheme();
+  const value = useMemo(() => ({ ...theme, c: palettes[theme.name] }), [theme]);
+  return <ThemeCtx.Provider value={value}>{children}</ThemeCtx.Provider>;
+}

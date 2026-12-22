@@ -18,7 +18,7 @@ import { Popup, Sheet, toast } from '../../ui/Overlays';
 import { I18nManager } from 'react-native';
 
 export default function HugLogin() {
-  const { c } = useTheme();
+  const { c, dark } = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ email?: string }>();
@@ -63,13 +63,13 @@ export default function HugLogin() {
   };
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: c.hero }}>
-      <StatusBar style="light" />
+      <StatusBar style={dark ? 'light' : 'dark'} />
       <View style={{ paddingTop: insets.top + 10, paddingHorizontal: 18, paddingBottom: 60, gap: 8 }}>
         {router.canGoBack() ? <HeaderButton icon={I18nManager.isRTL ? 'arrow-right' : 'arrow-left'} label={t('Back')} onPress={() => router.back()} /> : <View style={{ height: 42 }} />}
         <Animated.View entering={FadeIn.duration(250)} style={{ alignItems: 'center', gap: 4 }}>
           <Animated.View entering={FadeIn.duration(250)}><Image source={require('../../../assets/brand/hug-logo.webp')} style={{ height: 136, width: 144 }} contentFit="contain" /></Animated.View>
-          <Txt v="title" color="#fff" style={{ fontSize: 24, lineHeight: 32 }}>{t('Employee portal')}</Txt>
-          <Txt v="body" color="rgba(255,255,255,0.9)">{s.mailIn ? t('auth.hugLast') : t('auth.hugSub')}</Txt>
+          <Txt v="title" color={c.onHero} style={{ fontSize: 24, lineHeight: 32 }}>{t('Employee portal')}</Txt>
+          <Txt v="body" color={c.onHeroMuted}>{s.mailIn ? t('auth.hugLast') : t('auth.hugSub')}</Txt>
         </Animated.View>
       </View>
       <Animated.ScrollView entering={FadeIn.duration(250)} style={{ flex: 1, marginTop: -36, backgroundColor: c.surface, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet }}

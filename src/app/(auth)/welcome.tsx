@@ -17,7 +17,7 @@ import { MfaFlow } from '../../features/auth/MfaFlow';
 
 /** Both accounts are required. Each button shows a green check once that account is signed in. */
 export default function Welcome() {
-  const { c } = useTheme();
+  const { c, dark } = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const s = useSession();
@@ -39,12 +39,12 @@ export default function Welcome() {
   );
   return (
     <View style={{ flex: 1, backgroundColor: c.hero }}>
-      <StatusBar style="light" />
+      <StatusBar style={dark ? 'light' : 'dark'} />
       <View style={{ paddingTop: insets.top + 34, paddingBottom: 58, paddingHorizontal: 22, alignItems: 'center', gap: 10 }}>
         <Animated.View entering={FadeIn.duration(250)}><Image source={require('../../../assets/brand/etsawaa-logo.webp')} style={{ width: 170, height: 70 }} contentFit="contain" /></Animated.View>
         <Animated.View entering={FadeIn.duration(250)} style={{ alignItems: 'center', gap: 10 }}>
-          <Txt v="title" color="#fff" center style={{ fontSize: 26, lineHeight: 34 }}>{t('auth.welcome')}</Txt>
-          <Txt v="body" color="rgba(255,255,255,0.9)" center>{t('auth.welcomeSub')}</Txt>
+          <Txt v="title" color={c.onHero} center style={{ fontSize: 26, lineHeight: 34 }}>{t('auth.welcome')}</Txt>
+          <Txt v="body" color={c.onHeroMuted} center>{t('auth.welcomeSub')}</Txt>
         </Animated.View>
       </View>
       <Animated.ScrollView entering={FadeIn.duration(250)} style={{ flex: 1, marginTop: -36, backgroundColor: c.surface, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet }}

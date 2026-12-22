@@ -160,7 +160,7 @@ export function WorkspacePage() {
   const [statusBusy, setStatusBusy] = useState(false);
   const [statusError, setStatusError] = useState('');
   const viewChip = (key: string, text: string, count: number, on: boolean, onPress: () => void, extra?: React.ReactNode, dim?: boolean, onLong?: () => void) => (
-    <Pressable key={key} onPress={onPress} onLongPress={onLong} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, backgroundColor: on ? c.hero : c.card, opacity: dim ? 0.6 : 1 }}>
+    <Pressable key={key} onPress={onPress} onLongPress={onLong} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, backgroundColor: on ? c.red : c.card, opacity: dim ? 0.6 : 1 }}>
       <Txt v="small" color={on ? '#fff' : c.ink}>{text}</Txt>
       <Txt v="xs" color={on ? '#fff' : c.inkMuted}>{count}</Txt>
       {extra}

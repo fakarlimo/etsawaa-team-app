@@ -76,7 +76,7 @@ function Overview({ tab, setTab, open }: { tab: Tab; setTab: (tab: Tab) => void;
   ];
   return (
     <Screen title={title} scroll={false}>
-      <ScrollView contentContainerStyle={{ gap: 12, paddingBottom: insets.bottom + 40 }}
+      <ScrollView contentContainerStyle={{ gap: 12, padding: 16, paddingBottom: insets.bottom + 40 }}
         refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />}>
         <Txt v="small" color={c.inkMuted}>{t('Write one description for each team. Every member gets it, and you can add tasks for one person.')}</Txt>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -216,7 +216,7 @@ function TeamForm({ record, onClose }: { record: TeamRecord; onClose: () => void
       footer={<EditFooter changed={changed} saving={save.isPending} reread={reread} setReread={setReread}
         rereadLabel={record.updated_at ? 'Ask the team to read it again' : undefined} preview={preview} setPreview={setPreview}
         onCancel={() => void leave()} onSave={() => void submit()} />}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12, paddingBottom: insets.bottom + 40 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12, padding: 16, paddingBottom: insets.bottom + 40 }}>
         <BackLink onPress={() => void leave()} />
         <EditBanner text={banner} />
         <LangSwitch lang={lang} setLang={setLang} />
@@ -283,7 +283,7 @@ function EmployeeForm({ state, onClose }: { state: JobState; onClose: () => void
     <Screen title={t('Job descriptions')} scroll={false}
       footer={<EditFooter changed={changed} saving={save.isPending} reread={reread} setReread={setReread} rereadLabel="Ask them to read it again"
         preview={preview} setPreview={setPreview} onCancel={() => void leave()} onSave={() => void submit()} />}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12, paddingBottom: insets.bottom + 40 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12, padding: 16, paddingBottom: insets.bottom + 40 }}>
         <BackLink onPress={() => void leave()} />
         <EditBanner text={t('Job description of {{name}}', { name: state.full_name })} />
         <LangSwitch lang={lang} setLang={setLang} />

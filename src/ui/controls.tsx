@@ -172,7 +172,7 @@ export function Fab({ icon, label, onPress, tabbed = true }: { icon: string; lab
   if (loading) return null;
   return (
     <Pressable onPress={onPress} accessibilityRole="button"
-      style={({ pressed }) => ({ position: 'absolute', start: 18, bottom: tabbed ? 100 : 24, height: 54, borderRadius: 18, backgroundColor: pressed ? c.heroDeep : c.hero, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', gap: 8 })}>
+      style={({ pressed }) => ({ position: 'absolute', start: 18, bottom: tabbed ? 100 : 24, height: 54, borderRadius: 18, backgroundColor: pressed ? c.redDeep : c.red, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', gap: 8 })}>
       <Icon name={icon} size={22} color="#fff" />
       <Text style={{ fontFamily: font.heavy, fontSize: 15, color: '#fff' }}>{label}</Text>
     </Pressable>

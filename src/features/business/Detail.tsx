@@ -342,7 +342,7 @@ export function BusinessDetail({ kind }: { kind: Kind }) {
             {r.archived ? <Tag icon="archive" text={t('Archived')} /> : null}
             {admin && kind === 'merchant' && (r.hidden || r.visible_to) ? <Tag icon={r.hidden ? 'eye-off' : 'eye'} text={r.hidden ? t('Hidden from employees') : t('Shown to {{name}}', { name: nameOf(r.visible_to) || t('Unknown person') })} tone="warn" /> : null}
           </HRow>
-          <Txt v="xs" color="rgba(255,255,255,0.85)">{t('Added {{date}}', { date: dateText(r.added_on, i18n.language) })} · {t('Last activity')}: {lastContact ? dateText(lastContact, i18n.language, true) : t('No activity yet')}</Txt>
+          <Txt v="xs" color={c.onHeroMuted}>{t('Added {{date}}', { date: dateText(r.added_on, i18n.language) })} · {t('Last activity')}: {lastContact ? dateText(lastContact, i18n.language, true) : t('No activity yet')}</Txt>
           <HRow gap={8} style={{ flexWrap: 'wrap' }}>
             {first ? <Button small kind="ok" icon="phone" title={t('Call')} onPress={() => void Linking.openURL(`tel:${first}`)} /> : null}
             {first ? <Button small kind="hero" icon="message-circle" title={t('WhatsApp')} onPress={() => void Linking.openURL(`https://wa.me/${normalizePhone(first)}`)} /> : null}

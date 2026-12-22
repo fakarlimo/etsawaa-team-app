@@ -81,7 +81,7 @@ export function ActivitySummary({ day, author, activity, prior, onboarded, onAut
               </View>
               {suspended(s.author_id) ? <SuspendedMark color="#fff" /> : null}
             </HRow>
-            <LevelStars growth={growth?.[s.author_id]} />
+            <LevelStars growth={growth?.[s.author_id]} onPhoto />
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
               <Tag tone="ok" text={t('Added: {{count}}', { count: s.createdIds.size })} />
               {firstTime !== null ? <Tag text={t('First work: {{count}}', { count: firstTime })} /> : null}

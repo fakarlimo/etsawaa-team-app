@@ -29,7 +29,7 @@ export function MyJobPage() {
   };
   const status = state.needs_read
     ? <Button small kind="soft" icon="circle-check" title={t('I have read it')} disabled={ack.isPending} onPress={() => void read()} style={{ alignSelf: 'flex-start', marginTop: 4 }} />
-    : state.last_read ? <HRow gap={6} style={{ marginTop: 4 }}><Icon name="circle-check" size={16} color="#fff" /><Txt v="small" color="#fff" style={{ fontFamily: font.bold }}>{t('Read on {{date}}', { date: longDate(state.last_read, i18n.language) })}</Txt></HRow> : null;
+    : state.last_read ? <HRow gap={6} style={{ marginTop: 4 }}><Icon name="circle-check" size={16} color={c.onHero} /><Txt v="small" color={c.onHero} style={{ fontFamily: font.bold }}>{t('Read on {{date}}', { date: longDate(state.last_read, i18n.language) })}</Txt></HRow> : null;
   const notice = state.needs_read ? (
     <Card style={{ backgroundColor: c.warnSoft }}>
       <HRow gap={8} style={{ alignItems: 'flex-start' }}>
@@ -42,7 +42,7 @@ export function MyJobPage() {
   return (
     <Screen title={title} scroll={false}
       footer={state.needs_read ? <Button icon="circle-check" title={t('I have read it')} disabled={ack.isPending} onPress={() => void read()} /> : undefined}>
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 40 }}
         refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />}>
         <View><JobView job={job} actions={status} notice={notice} /></View>
       </ScrollView>

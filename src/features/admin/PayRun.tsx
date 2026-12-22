@@ -216,7 +216,7 @@ export function PayRunPage({ kind = 'payroll' }: { kind?: Kind }) {
                   <PayFigure label="Penalties" value={Number(l.data?.penalties) ? egp(l.data?.penalties) : '—'} notes={penaltyNotes} tone={Number(l.data?.penalties) ? 'red' : undefined} />
                   <PayFigure label="Salary advances" value={Number(l.data?.advances_total) > 0 ? egp(l.data?.advances_total) : '—'} notes={advanceNotes} tone={Number(l.data?.advances_total) > 0 ? 'amber' : undefined} />
                 </>}
-                <View style={{ flexBasis: '47%', flexGrow: 1, backgroundColor: c.hero, borderRadius: 14, padding: 10, gap: 2 }}>
+                <View style={{ flexBasis: '47%', flexGrow: 1, backgroundColor: c.red, borderRadius: 14, padding: 10, gap: 2 }}>
                   <Txt v="xs" color="rgba(255,255,255,0.85)">{t(reward ? 'Incentive total' : 'Net salary')}</Txt>
                   <Txt v="h3" color="#fff">{egp(fixedAmount(l))}</Txt>
                   {l.change === null || l.change === undefined ? <Txt v="xs" color="rgba(255,255,255,0.8)">{t('First cycle')}</Txt>

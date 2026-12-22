@@ -88,7 +88,7 @@ export function AttendancePage() {
         const on = d === day;
         const friday = new Date(`${d}T00:00:00Z`).getUTCDay() === 5;
         return (
-          <Pressable key={d} onPress={() => setDay(d)} style={{ width: 50, paddingVertical: 8, alignItems: 'center', borderRadius: 14, backgroundColor: on ? c.hero : friday ? c.cardAlt : c.card, borderWidth: d === now && !on ? 1.5 : 0, borderColor: c.brand, opacity: d > now ? 0.5 : 1 }}>
+          <Pressable key={d} onPress={() => setDay(d)} style={{ width: 50, paddingVertical: 8, alignItems: 'center', borderRadius: 14, backgroundColor: on ? c.red : friday ? c.cardAlt : c.card, borderWidth: d === now && !on ? 1.5 : 0, borderColor: c.brand, opacity: d > now ? 0.5 : 1 }}>
             <Txt v="xs" color={on ? '#fff' : c.inkMuted}>{weekday(d)}</Txt>
             <Txt v="bodyBold" color={on ? '#fff' : c.ink}>{new Intl.NumberFormat(i18n.language).format(Number(d.slice(8)))}</Txt>
           </Pressable>

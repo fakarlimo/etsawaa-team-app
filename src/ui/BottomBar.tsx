@@ -39,7 +39,7 @@ export function BottomBar({ state, emitter, navigateToTab, badges }: BottomTabBa
         if ('mid' in tab) {
           return (
             <Pressable key={tab.route} onPress={go} accessibilityRole="tab" accessibilityLabel={t(tab.label)} accessibilityState={{ selected: on }}
-              style={{ width: 64, height: 64, borderRadius: 22, backgroundColor: c.hero, marginTop: -34, alignItems: 'center', justifyContent: 'center', borderWidth: 6, borderColor: c.surface }}>
+              style={{ width: 64, height: 64, borderRadius: 22, backgroundColor: c.red, marginTop: -34, alignItems: 'center', justifyContent: 'center', borderWidth: 6, borderColor: c.surface }}>
               <Icon name={tab.icon} size={26} color="#fff" />
             </Pressable>
           );

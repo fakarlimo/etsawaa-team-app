@@ -140,25 +140,25 @@ function PersonContent({ person, loading, refetch, tabbed, initialTab }: { perso
 
   const hero = (
     <View style={{ gap: 12 }}>
-      <Pressable disabled={!cover && !own} onPress={() => (own ? setPhotoMenu('cover') : setViewer(cover))} style={{ height: 120, borderRadius: 22, overflow: 'hidden', backgroundColor: c.heroDeep }}>
+      <Pressable disabled={!cover && !own} onPress={() => (own ? setPhotoMenu('cover') : setViewer(cover))} style={{ height: 120, borderRadius: 22, overflow: 'hidden', backgroundColor: c.onHeroSoft }}>
         {cover ? <Image source={{ uri: cover }} style={{ width: '100%', height: '100%' }} contentFit="cover" /> : null}
         {own ? <View style={{ position: 'absolute', bottom: 8, end: 8, backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 12, padding: 6 }}><Icon name="image-up" size={16} color="#fff" /></View> : null}
       </Pressable>
       <HRow gap={12} style={{ marginTop: -48, paddingHorizontal: 12, alignItems: 'flex-end' }}>
         <Pressable onPress={() => (own ? setPhotoMenu('avatar') : ring || hasStory ? openStory(id) : avatar ? setViewer(avatar) : undefined)}>
           <View style={{ borderWidth: 4, borderColor: c.hero, borderRadius: 50 }}><Avatar uri={avatar} name={person.full_name} size={88} ring={ring} /></View>
-          {own ? <View style={{ position: 'absolute', bottom: 4, end: 4, backgroundColor: c.brand, borderRadius: 13, padding: 5, borderWidth: 2, borderColor: c.hero }}><Icon name="camera" size={13} color="#fff" /></View> : null}
+          {own ? <View style={{ position: 'absolute', bottom: 4, end: 4, backgroundColor: c.red, borderRadius: 13, padding: 5, borderWidth: 2, borderColor: c.hero }}><Icon name="camera" size={13} color="#fff" /></View> : null}
         </Pressable>
       </HRow>
       <View style={{ gap: 4 }}>
-        <Txt v="h2" color="#fff">{person.full_name}</Txt>
+        <Txt v="h2" color={c.onHero}>{person.full_name}</Txt>
         <HRow gap={6} style={{ flexWrap: 'wrap' }}>
           {person.job_title ? <Tag text={t(person.job_title)} tone="ok" /> : null}
-          {isAdministrator ? (showsAdminBadge(person) ? <AdminBadge color="#fff" /> : null) : <><TrainingBadge employeeId={id} /><LevelStars growth={growth.data?.[id]} onHero /></>}
+          {isAdministrator ? (showsAdminBadge(person) ? <AdminBadge color={c.onHero} /> : null) : <><TrainingBadge employeeId={id} /><LevelStars growth={growth.data?.[id]} /></>}
         </HRow>
         <HRow gap={12} style={{ flexWrap: 'wrap' }}>
-          {person.joined_on ? <HRow gap={6}><Icon name="calendar-days" size={14} color="rgba(255,255,255,0.85)" /><Txt v="small" color="rgba(255,255,255,0.85)">{t('With us since {{date}}', { date: dateText(person.joined_on, i18n.language) })}</Txt></HRow> : null}
-          <HRow gap={6}><Icon name="message-square" size={14} color="rgba(255,255,255,0.85)" /><Txt v="small" color="rgba(255,255,255,0.85)">{t('{{count}} posts', { count: Number(person.posts ?? person.events ?? 0) })}</Txt></HRow>
+          {person.joined_on ? <HRow gap={6}><Icon name="calendar-days" size={14} color={c.onHeroMuted} /><Txt v="small" color={c.onHeroMuted}>{t('With us since {{date}}', { date: dateText(person.joined_on, i18n.language) })}</Txt></HRow> : null}
+          <HRow gap={6}><Icon name="message-square" size={14} color={c.onHeroMuted} /><Txt v="small" color={c.onHeroMuted}>{t('{{count}} posts', { count: Number(person.posts ?? person.events ?? 0) })}</Txt></HRow>
         </HRow>
       </View>
       {own ? <HRow gap={8}>
@@ -167,7 +167,7 @@ function PersonContent({ person, loading, refetch, tabbed, initialTab }: { perso
       </HRow> : null}
       {!own && id ? <HRow>
         <Button icon="message-circle" title={t('Send a message')} style={{ flex: 1 }} disabled={busy} onPress={async () => { setBusy(true); try { const room = await chatDirect(id); router.dismissTo(`/chats/${room}` as Href); } catch (e) { toast(t(chatError(e))); } finally { setBusy(false); } }} />
-        <Pressable onPress={() => setChatSettings(true)} style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' }}><Icon name="settings-2" size={20} color="#fff" /></Pressable>
+        <Pressable onPress={() => setChatSettings(true)} style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: c.onHeroSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="settings-2" size={20} color={c.onHero} /></Pressable>
       </HRow> : null}
     </View>
   );

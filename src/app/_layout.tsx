@@ -8,6 +8,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useFonts, Tajawal_400Regular, Tajawal_500Medium, Tajawal_700Bold, Tajawal_800ExtraBold } from '@expo-google-fonts/tajawal';
+import { StatusBar } from 'expo-status-bar';
 import { ThemeProvider, useTheme } from '../theme/ThemeProvider';
 import { Gates } from '../features/gates/Gates';
 import { SwitchBackBar } from '../features/gates/SwitchBackBar';
@@ -42,9 +43,10 @@ useSession.subscribe((next, prev) => {
 function Shell() {
   const session = useSession();
   const allowed = session.mailIn && hugDone(session);
-  const { c } = useTheme();
+  const { c, dark } = useTheme();
   return (
     <>
+      <StatusBar style={dark ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.surface }, animation: 'default', gestureEnabled: true, fullScreenGestureEnabled: false }}>
         <Stack.Screen name="index" options={{ animation: 'none' }} />
         <Stack.Screen name="(auth)" options={{ animation: 'fade', animationDuration: 300 }} />

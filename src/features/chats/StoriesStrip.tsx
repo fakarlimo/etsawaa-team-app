@@ -1,3 +1,4 @@
+import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import { dirStyle } from '../../ui/textDir';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View } from 'react-native';
@@ -46,7 +47,7 @@ export function StoryHost() {
 }
 
 /** Small stories row (Home and chats): your story first, then colleagues with new stories ringed. */
-export function StoriesStrip({ onHero }: { onHero?: boolean } = {}) {
+export function StoriesStrip() {
   const { t } = useTranslation();
   const { c } = useTheme();
   const profile = useSession((s) => s.profile);
@@ -69,12 +70,12 @@ export function StoriesStrip({ onHero }: { onHero?: boolean } = {}) {
             <ChatAvatar person={{ full_name: profile?.full_name ?? '', avatar_path: profile?.avatar_path }} ring={!!mine} size={54} />
             <Pressable onPress={() => setMake(true)} hitSlop={6} style={{ position: 'absolute', bottom: -2, end: -2, width: 22, height: 22, borderRadius: 11, backgroundColor: c.brand, borderWidth: 2, borderColor: c.card, alignItems: 'center', justifyContent: 'center' }}><Icon name="plus" size={12} color="#fff" /></Pressable>
           </View>
-          <Txt v="xs" lines={1} color={onHero ? '#fff' : undefined}>{t('Your story')}</Txt>
+          <Txt v="xs" lines={1}>{t('Your story')}</Txt>
         </Pressable>
         {people.filter((s) => !s.muted || showMuted).map((s) => (
           <Pressable key={s.author_id} onPress={() => open(s.author_id)} onLongPress={() => setMenu(s)} style={{ alignItems: 'center', gap: 4, width: 62, opacity: s.muted ? 0.55 : 1 }}>
             <ChatAvatar person={s} ring={stories.some((x) => x.author_id === s.author_id && !x.seen)} size={54} />
-            <Txt v="xs" lines={1} color={onHero ? '#fff' : undefined}>{s.full_name.split(/\s+/)[0]}</Txt>
+            <Txt v="xs" lines={1}>{s.full_name.split(/\s+/)[0]}</Txt>
           </Pressable>
         ))}
         {people.some((s) => s.muted) ? <Pressable onPress={() => setShowMuted(!showMuted)} style={{ alignItems: 'center', justifyContent: 'center', width: 44 }}><Icon name="bell-off" size={20} color={showMuted ? c.brand : c.inkMuted} /></Pressable> : null}
@@ -195,6 +196,7 @@ function StoryViewer({ me, list, initial, onClose }: { me: string; list: Story[]
   const rtl = i18n.dir() === 'rtl';
   return (
     <Modal visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+        <StatusBar style="light" />
       <KeyboardAvoidingView style={{ flex: 1, backgroundColor: '#000' }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 10, gap: 10 }}>
           <View style={{ flexDirection: 'row', gap: 4 }}>{list.map((s, i) => <View key={s.id} style={{ flex: 1, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.3)', overflow: 'hidden' }}><View style={{ height: 3, width: `${(i < index ? 1 : i === index ? progress : 0) * 100}%`, backgroundColor: '#fff' }} /></View>)}</View>

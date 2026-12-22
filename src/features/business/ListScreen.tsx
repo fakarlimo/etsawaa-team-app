@@ -244,9 +244,9 @@ export function BusinessList({ kind, tab }: { kind: Kind; tab?: boolean }) {
   const selTop = sel ? (
     <HRow gap={8} style={{ minHeight: 48 }}>
       <HeaderButton icon="x" label={t('Cancel')} onPress={() => setSel(null)} />
-      <Txt v="title" color="#fff" style={{ flex: 1 }}>{t('mail.selected', { count: sel.size })}</Txt>
-      <Pressable onPress={() => setSel(new Set(rows.map((r) => r.id)))} style={{ backgroundColor: 'rgba(255,255,255,0.16)', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}>
-        <Txt v="small" color="#fff" style={{ fontFamily: font.bold }}>{t('mail.selectAll')}</Txt>
+      <Txt v="title" color={c.onHero} style={{ flex: 1 }}>{t('mail.selected', { count: sel.size })}</Txt>
+      <Pressable onPress={() => setSel(new Set(rows.map((r) => r.id)))} style={{ backgroundColor: c.onHeroSoft, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}>
+        <Txt v="small" color={c.onHero} style={{ fontFamily: font.bold }}>{t('mail.selectAll')}</Txt>
       </Pressable>
     </HRow>
   ) : undefined;

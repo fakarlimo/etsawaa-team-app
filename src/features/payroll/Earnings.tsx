@@ -56,17 +56,17 @@ export function EarningsSummary({ data, kind, frozen, admin }: { data: Row; kind
   if (data.pay_mode === 'commission') return (
     <View style={{ gap: 10 }}>
       {hero(<>
-        <HRow style={{ justifyContent: 'space-between' }}><Txt v="bodyBold" color="#fff">{t(kind === 'payroll' ? 'My commission this cycle' : 'Approved bonuses')}</Txt><Tag text={t('Pay system: commission')} tone="gray" /></HRow>
+        <HRow style={{ justifyContent: 'space-between' }}><Txt v="bodyBold" color={c.onHero}>{t(kind === 'payroll' ? 'My commission this cycle' : 'Approved bonuses')}</Txt><Tag text={t('Pay system: commission')} tone="gray" /></HRow>
         {kind === 'payroll' ? <>
           <HRow gap={8} style={{ flexWrap: 'wrap' }}>
-            <View><Txt v="xs" color="rgba(255,255,255,0.8)">{t('Approved merchants')}</Txt><Txt v="h2" color="#fff">{num(data.approved_merchants)}</Txt></View>
-            <Txt v="h2" color="#fff">×</Txt>
-            <View><Txt v="xs" color="rgba(255,255,255,0.8)">{t('Commission per approved merchant')}</Txt><Txt v="h2" color="#fff">{egp(data.commission)}</Txt></View>
-            <Txt v="h2" color="#fff">=</Txt>
-            <View><Txt v="xs" color="rgba(255,255,255,0.8)">{t('Due so far')}</Txt><Txt v="h2" color="#fff">{egp(num(data.approved_merchants) * num(data.commission))}</Txt></View>
+            <View><Txt v="xs" color={c.onHeroMuted}>{t('Approved merchants')}</Txt><Txt v="h2" color={c.onHero}>{num(data.approved_merchants)}</Txt></View>
+            <Txt v="h2" color={c.onHero}>×</Txt>
+            <View><Txt v="xs" color={c.onHeroMuted}>{t('Commission per approved merchant')}</Txt><Txt v="h2" color={c.onHero}>{egp(data.commission)}</Txt></View>
+            <Txt v="h2" color={c.onHero}>=</Txt>
+            <View><Txt v="xs" color={c.onHeroMuted}>{t('Due so far')}</Txt><Txt v="h2" color={c.onHero}>{egp(num(data.approved_merchants) * num(data.commission))}</Txt></View>
           </HRow>
-          <Txt v="xs" color="rgba(255,255,255,0.85)">{t('There is no base salary or target with commission pay. The commission is paid with the salary, and penalties are deducted from it.')}</Txt>
-        </> : <><Txt v="number" color="#fff">{egp(data.amount)}</Txt><Txt v="xs" color="rgba(255,255,255,0.85)">{t('Commission pay: bonuses only here, commission is paid with the salary')}</Txt></>}
+          <Txt v="xs" color={c.onHeroMuted}>{t('There is no base salary or target with commission pay. The commission is paid with the salary, and penalties are deducted from it.')}</Txt>
+        </> : <><Txt v="number" color={c.onHero}>{egp(data.amount)}</Txt><Txt v="xs" color={c.onHeroMuted}>{t('Commission pay: bonuses only here, commission is paid with the salary')}</Txt></>}
       </>)}
       <TrainingPayLines data={data} />
     </View>
@@ -78,11 +78,11 @@ export function EarningsSummary({ data, kind, frozen, admin }: { data: Row; kind
     return (
       <View style={{ gap: 10 }}>
         {hero(<>
-          <Txt v="small" color="rgba(255,255,255,0.85)">{t(frozen ? 'Reward due for payment' : 'Reward earned to date')}</Txt>
-          <Txt v="number" color="#fff">{egp(data.amount)}</Txt>
-          <Txt v="xs" color="rgba(255,255,255,0.85)">{data.training_reward_blocked ? t('Target rewards are paused for this cycle because it includes unpaid training.') : t('{{extra}} extra merchants × {{reward}}', { extra, reward: egp(data.reward) })}{num(data.bonuses) > 0 ? ` + ${t('Approved bonuses')} ${egp(data.bonuses)}` : ''}</Txt>
+          <Txt v="small" color={c.onHeroMuted}>{t(frozen ? 'Reward due for payment' : 'Reward earned to date')}</Txt>
+          <Txt v="number" color={c.onHero}>{egp(data.amount)}</Txt>
+          <Txt v="xs" color={c.onHeroMuted}>{data.training_reward_blocked ? t('Target rewards are paused for this cycle because it includes unpaid training.') : t('{{extra}} extra merchants × {{reward}}', { extra, reward: egp(data.reward) })}{num(data.bonuses) > 0 ? ` + ${t('Approved bonuses')} ${egp(data.bonuses)}` : ''}</Txt>
           <Progress value={share / 100} onHero />
-          <Txt v="xs" color="rgba(255,255,255,0.85)">{t('{{approved}} of {{target}} merchants approved', { approved, target })}</Txt>
+          <Txt v="xs" color={c.onHeroMuted}>{t('{{approved}} of {{target}} merchants approved', { approved, target })}</Txt>
         </>)}
         <TrainingPayLines data={data} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -100,21 +100,21 @@ export function EarningsSummary({ data, kind, frozen, admin }: { data: Row; kind
   return (
     <View style={{ gap: 10 }}>
       {hero(<>
-        <Txt v="small" color="rgba(255,255,255,0.85)">{t(frozen ? 'Salary due for payment' : 'Earned to date')}</Txt>
-        <Txt v="number" color="#fff">{egp(data.amount)}</Txt>
-        {fullyUnpaid ? <Txt v="xs" color="rgba(255,255,255,0.85)">{t('No base salary for a cycle spent entirely in unpaid training.')}</Txt> : null}
-        {hasDays && !fullyUnpaid ? <Txt v="xs" color="rgba(255,255,255,0.85)">
+        <Txt v="small" color={c.onHeroMuted}>{t(frozen ? 'Salary due for payment' : 'Earned to date')}</Txt>
+        <Txt v="number" color={c.onHero}>{egp(data.amount)}</Txt>
+        {fullyUnpaid ? <Txt v="xs" color={c.onHeroMuted}>{t('No base salary for a cycle spent entirely in unpaid training.')}</Txt> : null}
+        {hasDays && !fullyUnpaid ? <Txt v="xs" color={c.onHeroMuted}>
           {data.salary_rule === 'full_cycle' && remaining === 0 ? (num(data.lost_days) > 0 ? t('Monthly salary {{salary}} − {{days}} unpaid days × {{rate}}', { salary: egp(data.base_salary), days: num(data.lost_days), rate: egp(data.daily_rate) }) : t('Full monthly salary for the whole cycle')) : t('{{days}} attendance days × {{rate}} daily pay', { days: paid, rate: egp(data.daily_rate) })}
           {num(data.penalties) > 0 ? ` − ${t('Penalties')} ${egp(data.penalties)}` : ''}
         </Txt> : null}
         {hasDays ? <>
-          <View style={{ flexDirection: 'row', height: 10, borderRadius: 5, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.2)' }}>
+          <View style={{ flexDirection: 'row', height: 10, borderRadius: 5, overflow: 'hidden', backgroundColor: c.heroTrack }}>
             {bar(paid, '#22C55E')}{bar(off, '#F87171')}{bar(missing, '#FBBF24')}{bar(num(data.unpaid_training_elapsed_days), '#A78BFA')}
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 10 }}>
-            <Txt v="xs" color="#fff">{t('Paid days')} {paid}</Txt><Txt v="xs" color="#fff">{t('Unpaid days')} {off}</Txt><Txt v="xs" color="#fff">{t('No record')} {missing}</Txt><Txt v="xs" color="#fff">{t('Remaining')} {remaining}</Txt>
-            {num(data.unpaid_training_elapsed_days) > 0 ? <Txt v="xs" color="#fff">{t('Unpaid training days')} {num(data.unpaid_training_elapsed_days)}</Txt> : null}
-            <Txt v="xs" color="#fff">{t('{{elapsed}} of {{total}} days passed', { elapsed: num(data.elapsed_days), total })}</Txt>
+            <Txt v="xs" color={c.onHero}>{t('Paid days')} {paid}</Txt><Txt v="xs" color={c.onHero}>{t('Unpaid days')} {off}</Txt><Txt v="xs" color={c.onHero}>{t('No record')} {missing}</Txt><Txt v="xs" color={c.onHero}>{t('Remaining')} {remaining}</Txt>
+            {num(data.unpaid_training_elapsed_days) > 0 ? <Txt v="xs" color={c.onHero}>{t('Unpaid training days')} {num(data.unpaid_training_elapsed_days)}</Txt> : null}
+            <Txt v="xs" color={c.onHero}>{t('{{elapsed}} of {{total}} days passed', { elapsed: num(data.elapsed_days), total })}</Txt>
           </View>
         </> : null}
       </>)}

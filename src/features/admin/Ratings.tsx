@@ -141,7 +141,7 @@ function RatingEditor({ employee, day, data, onClose }: { employee: Row; day: st
   };
   const btn = (n: number, over = false) => (
     <Pressable key={n} onPress={() => setScore(n)} accessibilityState={{ selected: score === n }}
-      style={{ minWidth: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: score === n ? (over ? c.ok : c.hero) : c.cardAlt, borderWidth: 1, borderColor: c.line }}>
+      style={{ minWidth: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: score === n ? (over ? c.ok : c.red) : c.cardAlt, borderWidth: 1, borderColor: c.line }}>
       <Txt v="bodyBold" color={score === n ? '#fff' : c.ink}>{n}</Txt>
     </Pressable>
   );

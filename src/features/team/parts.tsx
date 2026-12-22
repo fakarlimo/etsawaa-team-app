@@ -1,3 +1,4 @@
+import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { dirStyle } from '../../ui/textDir';
 import { Modal, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
@@ -144,7 +145,7 @@ export function CommentBox({ kind, itemId, onSaved, dark }: { kind: 'photo' | 'a
       <HRow gap={8}>
         <TextInput value={value} onChangeText={setValue} placeholder={t('Write a comment')} placeholderTextColor={dark ? 'rgba(255,255,255,0.6)' : c.inkFaint} multiline maxLength={1000}
           style={{ flex: 1, minHeight: 44, maxHeight: 110, borderRadius: 22, backgroundColor: dark ? 'rgba(255,255,255,0.12)' : c.cardAlt, paddingHorizontal: 14, paddingVertical: 10, color: dark ? '#fff' : c.ink, fontFamily: font.medium, ...dirStyle(value) }} />
-        <Pressable disabled={!value.trim() || command.isPending} onPress={send} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.hero, alignItems: 'center', justifyContent: 'center', opacity: value.trim() ? 1 : 0.5 }}><Icon name="send" size={18} color="#fff" /></Pressable>
+        <Pressable disabled={!value.trim() || command.isPending} onPress={send} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.red, alignItems: 'center', justifyContent: 'center', opacity: value.trim() ? 1 : 0.5 }}><Icon name="send" size={18} color="#fff" /></Pressable>
       </HRow>
     </View>
   );
@@ -191,6 +192,7 @@ export function PhotoView({ photoId, photos, onClose, onMove, onChanged }: { pho
   };
   return (
     <Modal visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+        <StatusBar style="light" />
       <View style={{ flex: 1, backgroundColor: '#000' }}>
         <HRow style={{ paddingTop: insets.top + 8, paddingHorizontal: 12, paddingBottom: 8 }}>
           <Pressable hitSlop={10} onPress={onClose}><Icon name="x" size={26} color="#fff" /></Pressable>

@@ -78,10 +78,10 @@ export default function MailTab() {
   const selectTop = sel ? (
     <Row gap={8} style={{ minHeight: 48 }}>
       <HeaderButton icon="x" label={t('mail.cancelSelect')} onPress={() => setSel(null)} />
-      <Txt v="title" color="#fff" style={{ flex: 1 }}>{t('mail.selected', { count: sel.size })}</Txt>
+      <Txt v="title" color={c.onHero} style={{ flex: 1 }}>{t('mail.selected', { count: sel.size })}</Txt>
       <Pressable onPress={() => setSel(sel.size === items.length ? null : new Set(items.map((m) => m.id)))} hitSlop={8}
-        style={{ backgroundColor: 'rgba(255,255,255,0.16)', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}>
-        <Txt v="small" color="#fff" style={{ fontFamily: font.bold }}>{sel.size === items.length ? t('mail.unselectAll') : t('mail.selectAll')}</Txt>
+        style={{ backgroundColor: c.onHeroSoft, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}>
+        <Txt v="small" color={c.onHero} style={{ fontFamily: font.bold }}>{sel.size === items.length ? t('mail.unselectAll') : t('mail.selectAll')}</Txt>
       </Pressable>
     </Row>
   ) : undefined;

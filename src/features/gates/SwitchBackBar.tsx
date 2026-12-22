@@ -21,7 +21,7 @@ export function SwitchBackBar() {
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', top: insets.top + 6, start: 12, end: 12, alignItems: 'center' }}>
       <Pressable onPress={async () => { await switchBack(); cache.clear(); router.replace('/users' as Href); }}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#1B1416', borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8 }}>
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#1B1416', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)', borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8 }}>
         <Icon name="log-out" size={16} color="#fff" />
         <Txt v="small" color="#fff">{t('You are signed in as {{name}}', { name: info.target_name })} · {t('Back to my account')}</Txt>
       </Pressable>

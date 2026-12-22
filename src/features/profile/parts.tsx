@@ -41,19 +41,19 @@ export function LevelBadge({ level }: { level?: number | null }) {
   if (!level) return null;
   return <Tag icon="shield" tone="blue" text={t('Level {{number}}', { number: new Intl.NumberFormat(i18n.language).format(level) })} />;
 }
-export function LevelStars({ growth, onHero }: { growth?: StaffGrowthBadge | null; onHero?: boolean }) {
+export function LevelStars({ growth, onPhoto }: { growth?: StaffGrowthBadge | null; onPhoto?: boolean }) {
   const { i18n } = useTranslation();
   if (!growth) return null;
   const total = growth.stars === null ? null : Number(growth.stars);
   const filled = total === null || total <= 0 ? 0 : Math.min(5, Math.floor(total));
-  const color = onHero ? '#FFD34D' : '#F5B301';
+  const color = onPhoto ? '#FFD34D' : '#F5B301';
   return (
     <HRow gap={6}>
       <LevelBadge level={growth.level} />
       {total !== null ? (
         <HRow gap={1}>
-          {filled ? Array.from({ length: filled }, (_, i) => <Icon key={i} name="star" size={15} color={color} />) : <Icon name="star" size={15} color={onHero ? 'rgba(255,255,255,0.6)' : '#B8B0B2'} />}
-          {total > 5 ? <Txt v="xs" color={onHero ? '#fff' : undefined}>+{localizedStars(String(total - 5), i18n.language)}</Txt> : total <= 0 ? <Txt v="xs" color={onHero ? '#fff' : undefined}>{localizedStars(String(growth.stars), i18n.language)}</Txt> : null}
+          {filled ? Array.from({ length: filled }, (_, i) => <Icon key={i} name="star" size={15} color={color} />) : <Icon name="star" size={15} color={onPhoto ? 'rgba(255,255,255,0.6)' : '#B8B0B2'} />}
+          {total > 5 ? <Txt v="xs" color={onPhoto ? '#fff' : undefined}>+{localizedStars(String(total - 5), i18n.language)}</Txt> : total <= 0 ? <Txt v="xs" color={onPhoto ? '#fff' : undefined}>{localizedStars(String(growth.stars), i18n.language)}</Txt> : null}
         </HRow>
       ) : null}
     </HRow>

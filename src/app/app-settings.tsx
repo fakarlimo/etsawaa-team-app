@@ -27,7 +27,7 @@ export default function AppSettings() {
       <Section title={t('settings.theme')} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {themes.map(([key, label, icon]) => (
-          <Pressable key={key} onPress={() => setTheme(key)} style={{ flex: 1, alignItems: 'center', gap: 6, paddingVertical: 14, borderRadius: 18, backgroundColor: theme === key ? c.hero : c.card }}>
+          <Pressable key={key} onPress={() => setTheme(key)} style={{ flex: 1, alignItems: 'center', gap: 6, paddingVertical: 14, borderRadius: 18, backgroundColor: theme === key ? c.red : c.card }}>
             <Icon name={icon} size={20} color={theme === key ? '#fff' : c.ink} />
             <Txt v="small" color={theme === key ? '#fff' : c.ink}>{t(label)}</Txt>
           </Pressable>

@@ -12,6 +12,8 @@ import { Icon, Row, Txt } from '../../ui/primitives';
 import { clockText } from '../../portal/lib/meetings';
 import { callsNative } from '../../../modules/etsawaa-calls';
 import { callDecline, callName, callsActive, ringsMe, type Call } from './api';
+
+const ringKey = (c: Call, me: string) => `${c.id}:${c.members.find((m) => m.user_id === me)?.rang_at ?? ''}`;
 import { useCalls } from './callStore';
 import { IncomingCall } from './IncomingCall';
 import { registerPush, sendPendingDeclines, shareAuthWithNative } from './push';
@@ -66,7 +68,7 @@ export function CallHost() {
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 3_000); return () => clearInterval(id); }, []);
 
   const current = useCalls((s) => s.active?.call?.id ?? (s.active ? 'pending' : null));
-  const incoming = useMemo(() => (active.data ?? []).find((c) => ringsMe(c, me, now) && c.started_by !== me && c.id !== current && !declined.includes(c.id)),
+  const incoming = useMemo(() => (active.data ?? []).find((c) => ringsMe(c, me, now) && c.started_by !== me && c.id !== current && !declined.includes(ringKey(c, me))),
     [active.data, me, now, current, declined]);
 
   useEffect(() => {
@@ -75,10 +77,10 @@ export function CallHost() {
     if (current) return;
     ringer.ring();
     return () => ringer.stop();
-  }, [incoming?.id, current]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [incoming ? ringKey(incoming, me) : '', current]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const decline = (c: Call) => {
-    setDeclined((d) => [...d, c.id]);
+    setDeclined((d) => [...d, ringKey(c, me)]);
     callsNative?.cancelCall(c.id);
     ringer.stop();
     void callDecline(c.id).catch(() => undefined).finally(() => void qc.invalidateQueries({ queryKey: ACTIVE_KEY }));
@@ -87,7 +89,7 @@ export function CallHost() {
   return (
     <>
       {incoming ? <IncomingCall call={incoming} me={me} name={callName(incoming, me)} onDecline={() => decline(incoming)}
-        onAnswer={(record) => { setDeclined((d) => [...d, incoming.id]); void useCalls.getState().answer(incoming, record); }} /> : null}
+        onAnswer={(record) => { setDeclined((d) => [...d, ringKey(incoming, me)]); void useCalls.getState().answer(incoming, record); }} /> : null}
       <CallBar />
     </>
   );

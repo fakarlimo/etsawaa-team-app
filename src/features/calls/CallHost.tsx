@@ -20,6 +20,7 @@ import { useCalls } from './callStore';
 import { IncomingCall } from './IncomingCall';
 import { NoticeHost } from './NoticeHost';
 import { pushReady, registerPush, sendPendingDeclines, shareAuthWithNative, shareWords } from './push';
+import { listenRinging, tellRinging } from './ringSignal';
 import { ringer } from './ringer';
 
 const ringKey = (c: Call, me: string) => `${c.id}:${c.members.find((m) => m.user_id === me)?.rang_at ?? ''}`;
@@ -111,6 +112,12 @@ export function CallHost() {
     ringer.ring();
     return () => ringer.stop();
   }, [incoming ? ringKey(incoming, me) : '', current, front]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The caller sees "Ringing…" once this phone really rings.
+  const incomingId = incoming?.id;
+  useEffect(() => (incomingId ? tellRinging(incomingId) : undefined), [incomingId]);
+  const waitingId = useCalls((s) => (s.active?.outgoing && s.active.call?.status === 'ringing' && s.active.rangFor !== s.active.call.id ? s.active.call.id : ''));
+  useEffect(() => (waitingId ? listenRinging(waitingId, () => useCalls.getState().rang(waitingId)) : undefined), [waitingId]);
 
   // A running call: keep it alive with the screen off, and put the screen out against the ear.
   const running = useCalls((s) => !!s.active?.room);

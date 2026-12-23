@@ -17,7 +17,7 @@ export function Compare({ kind, ids, onClose }: { kind: Kind; ids: string[]; onC
   const coverage = useRows('shipping_coverage', { enabled: kind === 'shipping' }).data ?? [];
   const products = useRows('packaging_products', { enabled: kind === 'packaging' }).data ?? [];
   const prices = useRows('packaging_prices', { enabled: kind === 'packaging' }).data ?? [];
-  const egp = (n: unknown) => money(Number(n) || 0, 'EGP', i18n.language);
+  const egp = (n: unknown) => money(Number(n) || 0, 'EGP', i18n.language, true);
   const day = today();
   const ship = offers.filter((x) => ids.includes(x.business_id) && x.effective_on <= day && (!x.expires_on || x.expires_on >= day)).map<Row>((x) => ({
     ...shipping.find((s) => s.business_id === x.business_id), ...x,

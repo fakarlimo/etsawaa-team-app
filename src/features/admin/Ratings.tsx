@@ -13,7 +13,7 @@ import { useSession } from '../../state/session';
 import { useTheme } from '../../theme/ThemeProvider';
 import { font } from '../../theme/tokens';
 import { Button, Card, Empty, Icon, Row as HRow, Txt } from '../../ui/primitives';
-import { Field, KV, SearchField } from '../../ui/controls';
+import { StatTile, Field, KV, SearchField } from '../../ui/controls';
 import { CycleNav } from '../../ui/data';
 import { Popup, Sheet } from '../../ui/Overlays';
 import { Screen } from '../../ui/Screen';
@@ -175,7 +175,7 @@ function RatingReview({ people, data, busy, onWrite, onConvert }: { people: Pers
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {([['People in the cycle', String(people.length)], ['Proposed deductions', money(people.reduce((n, e) => n + Number(e.summary.amount || 0), 0), 'EGP', i18n.language)],
           ['Suggested for commission', String(people.filter((e) => e.summary.outcome === 'commission').length)], ['Approved', `${people.filter((e) => e.summary.review).length} / ${people.length}`]] as const).map(([k, v]) => (
-          <Card key={k} tight style={{ flexBasis: '47%', flexGrow: 1 }}><Txt v="xs" color={c.inkMuted}>{t(k)}</Txt><Txt v="h3">{v}</Txt></Card>
+          <StatTile key={k} label={t(k)} value={v} />
         ))}
       </View>
       {missing.length ? <Card style={{ backgroundColor: c.warnSoft }}>

@@ -6,7 +6,8 @@ import { useTranslation } from 'react-i18next';
 import { command, useEmployeeAccountPauses, useRows } from '../../portal/lib/api';
 import { money, type Row } from '../../portal/lib/domain';
 import { ruleFor } from '../staff/Attendance';
-import { SearchField } from '../../ui/controls';
+import { targetFor } from '../staff/target';
+import { SearchField, StatTile } from '../../ui/controls';
 import { toast } from '../../ui/Overlays';
 import { awayInPeriod, hideAway } from '../../portal/lib/staff-visibility';
 import { SuspendedToggle } from '../staff/SuspendedToggle';
@@ -32,7 +33,7 @@ const attendanceLabels: Record<string, string> = {
  */
 export function WorkStart() {
   const { t, i18n } = useTranslation();
-  const { c } = useTheme();
+  const { c, dark } = useTheme();
   const today = useCairoDay();
   const [chosen, setChosen] = useState<string | null>(null);
   const [showAway, setShowAway] = useState(false);
@@ -83,7 +84,7 @@ export function WorkStart() {
       return !b || (b.status === 'onboarded' && !b.archived);
     }).length;
     const term = (terms.data || []).find((x) => x.employee_id === id && x.cycle_id === cycle.id);
-    const target = Number(term?.target ?? ruleFor(rules.data || [], id, cycle.starts_on)?.target ?? 0);
+    const target = targetFor(person(id), term?.target ?? ruleFor(rules.data || [], id, cycle.starts_on)?.target);
     return { approved, target, percent: target ? Math.round((approved / target) * 100) : 0 };
   };
   const num = (n: number) => new Intl.NumberFormat(i18n.language === 'ar' ? 'ar-EG' : 'en-GB').format(n);
@@ -121,7 +122,7 @@ export function WorkStart() {
             <View style={{ width: `${Math.min(100, tg.percent)}%`, height: '100%', borderRadius: 3, backgroundColor: tg.percent >= 100 ? c.ok : tg.percent >= 50 ? c.blue : c.brand }} />
           </View>
           <Txt v="xs" style={{ fontFamily: font.bold }}>{num(tg.percent)}%</Txt>
-        </Pressable> : <Txt v="xs" color={c.inkMuted}>{t('No target set')}</Txt>}
+        </Pressable> : <Txt v="xs" color={c.inkMuted}>{t('pay.noTarget')}</Txt>}
       </View>
     );
   };
@@ -129,12 +130,9 @@ export function WorkStart() {
   const loading = queries.some((q) => q.isLoading);
   const error = queries.some((q) => q.isError);
   const earliest = started[0];
-  const stat = (icon: string, label: string, value: string, sub: string, onPress?: () => void) => (
-    <Pressable key={label} disabled={!onPress} onPress={onPress} accessibilityRole={onPress ? 'button' : undefined} style={{ flex: 1, minWidth: '46%', backgroundColor: c.cardAlt, borderRadius: 16, padding: 12, gap: 2 }}>
-      <HRow gap={6}><Icon name={icon} size={15} color={c.brand} /><Txt v="xs" color={c.inkMuted}>{label}</Txt></HRow>
-      <Txt v="h2">{value}</Txt>
-      <Txt v="xs" color={onPress ? c.blue : c.inkMuted} lines={1}>{sub}</Txt>
-    </Pressable>
+  // Each box has its own colour; the soft fill and the strong text come from the same family in both themes.
+  const stat = (icon: string, label: string, value: string, sub: string, bg: string, fg: string, onPress?: () => void) => (
+    <StatTile key={label} icon={icon} label={label} value={value} sub={sub} bg={bg} fg={fg} subColor={onPress ? c.blue : c.inkMuted} onPress={onPress} />
   );
   return (
     <Card style={{ gap: 12 }}>
@@ -152,11 +150,11 @@ export function WorkStart() {
       {error ? <Button kind="ghost" icon="rotate-cw" title={t('Retry')} onPress={() => queries.forEach((q) => void q.refetch())} />
         : loading ? <Txt v="small" color={c.inkMuted}>{t('Loading')}</Txt> : <>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {stat('users', t('Started work'), t('{{started}} of {{total}}', { started: started.length, total: started.length + idle.length }), t('{{count}} have not started', { count: idle.length }))}
-            {stat('clock-3', t('Earliest start'), earliest ? workTime(earliest.first.created_at, i18n.language) : '—', earliest ? person(earliest.author_id)?.full_name || t('Unknown person') : '—')}
-            {stat('store', t('Merchants worked on'), String(new Set(rows.map((r) => r.business_id)).size), t('{{count}} activities', { count: rows.length }), () => setList('worked'))}
-            {stat('badge-check', t('Merchants onboarded'), num(joinedToday.length), t('Show the list'), () => setList('joined'))}
-            {stat('package-plus', t('Products added'), store.isLoading ? '…' : store.isError ? '—' : num(store.data?.totals.products_added || 0), store.isError ? t("The store's activity is not available right now.") : t('Show the list'), store.isError ? undefined : () => setList('products'))}
+            {stat('badge-check', t('Merchants onboarded'), num(joinedToday.length), t('Show the list'), c.okSoft, c.ok, () => setList('joined'))}
+            {stat('package-plus', t('Products added'), store.isLoading ? '…' : store.isError ? '—' : num(store.data?.totals.products_added || 0), store.isError ? t("The store's activity is not available right now.") : t('Show the list'), c.blueSoft, c.blue, store.isError ? undefined : () => setList('products'))}
+            <View style={{ flexBasis: '100%' }}>{stat('store', t('Merchants worked on'), num(new Set(rows.map((r) => r.business_id)).size), t('{{count}} activities', { count: rows.length }), c.brandSoft, c.brand, () => setList('worked'))}</View>
+            {stat('users', t('Started work'), t('{{started}} of {{total}}', { started: started.length, total: started.length + idle.length }), t('{{count}} have not started', { count: idle.length }), c.warnSoft, c.warn)}
+            {stat('clock-3', t('Earliest start'), earliest ? workTime(earliest.first.created_at, i18n.language) : '—', earliest ? person(earliest.author_id)?.full_name || t('Unknown person') : '—', dark ? '#251A3D' : '#EDE7FB', dark ? '#B79BFF' : '#6D28D9')}
           </View>
           {!started.length && !idle.length ? <Txt v="small" color={c.inkMuted}>{t('No work activity')}</Txt> : null}
           {people.length > 6 ? <SearchField value={search} onChange={setSearch} placeholder={t('Search by name')} /> : null}

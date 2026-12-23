@@ -240,7 +240,7 @@ export function BusinessDetail({ kind }: { kind: Kind }) {
       {editable ? <Button kind="soft" icon="plus" title={t('Add offer')} onPress={() => setSub('offer')} /> : null}
       {offers.filter((x) => x.business_id === r.id).sort((x, y) => y.effective_on.localeCompare(x.effective_on)).map((o) => (
         <Card key={o.id}>
-          <Txt v="h3">{money(o.price, 'EGP', i18n.language)}</Txt>
+          <Txt v="h3">{money(o.price, 'EGP', i18n.language, true)}</Txt>
           <KV rows={[[t('Minimum orders'), String(o.min_orders ?? '—')], [t('Shipping coverage'), o.governorates?.length ? o.governorates.map((g: string) => t(g)).join('، ') : t('All covered governorates')], [t('Effective on'), dateText(o.effective_on, i18n.language)], [t('Expires on'), o.expires_on ? dateText(o.expires_on, i18n.language) : '—'], ...(o.notes ? [[t('Notes'), o.notes] as [string, ReactNode]] : [])]} />
         </Card>
       ))}
@@ -255,7 +255,7 @@ export function BusinessDetail({ kind }: { kind: Kind }) {
         return (
           <Card key={p.id}>
             <Txt v="h3">{p.name}</Txt>
-            <KV rows={[[t('Dimensions'), p.dimensions || '—'], [t('Unit'), t(p.unit || '')], [t('Price'), price != null ? money(price, 'EGP', i18n.language) : '—']]} />
+            <KV rows={[[t('Dimensions'), p.dimensions || '—'], [t('Unit'), t(p.unit || '')], [t('Price'), price != null ? money(price, 'EGP', i18n.language, true) : '—']]} />
             {editable ? <Button small kind="ghost" icon="plus" title={t('Add price')} onPress={() => { setPriceFor(p.id); setSub('price'); }} /> : null}
           </Card>
         );

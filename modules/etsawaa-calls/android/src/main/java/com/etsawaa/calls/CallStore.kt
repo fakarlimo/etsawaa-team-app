@@ -56,6 +56,14 @@ object CallStore {
 
   data class Auth(val url: String, val key: String, val token: String)
 
+  /** The server and its public key. Still known when the session has expired: a phone closed for hours rings too. */
+  fun server(context: Context): Pair<String, String>? {
+    val p = prefs(context)
+    val url = p.getString("url", null) ?: return null
+    val key = p.getString("key", null)?.ifBlank { null } ?: return null
+    return url to key
+  }
+
   fun auth(context: Context): Auth? {
     val p = prefs(context)
     val url = p.getString("url", null) ?: return null

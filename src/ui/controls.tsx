@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { dirStyle } from './textDir';
-import { Pressable, ScrollView, Switch, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { Pressable, ScrollView, Switch, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { font, radius } from '../theme/tokens';
 import { useSkeleton } from './Skeleton';
@@ -195,6 +195,22 @@ export function KV({ rows }: { rows: [string, ReactNode][] }) {
         </Row>
       ))}
     </View>
+  );
+}
+
+/** One figure in a box, centred. Sits in a row that wraps, or stretches with flex. */
+export function StatTile({ label, value, sub, icon, bg, fg, subColor, onPress, style }: {
+  label: string; value: string; sub?: string; icon?: string; bg?: string; fg?: string; subColor?: string; onPress?: () => void; style?: StyleProp<ViewStyle>;
+}) {
+  const { c } = useTheme();
+  return (
+    <Pressable disabled={!onPress} onPress={onPress} accessibilityRole={onPress ? 'button' : undefined}
+      style={[{ flexGrow: 1, flexBasis: '46%', backgroundColor: bg ?? c.card, borderRadius: 18, paddingHorizontal: 10, paddingVertical: 12, gap: 3, alignItems: 'center', justifyContent: 'center' }, style]}>
+      {icon ? <Icon name={icon} size={18} color={fg ?? c.brand} /> : null}
+      <Txt v="xs" center color={fg ?? c.inkMuted}>{label}</Txt>
+      <Txt v="h3" center>{value}</Txt>
+      {sub ? <Txt v="xs" center color={subColor ?? c.inkMuted} lines={2}>{sub}</Txt> : null}
+    </Pressable>
   );
 }
 

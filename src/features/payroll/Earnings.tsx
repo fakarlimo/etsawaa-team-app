@@ -6,7 +6,7 @@ import { router, type Href } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { command, errorText, rpc, supabase, useCommand, useDirectory, useEmployeeAccountPauses, usePrimaryAdmin, useRatingSummary, useRows } from '../../portal/lib/api';
-import { cycleFor, dateText, isAdminRole, money, today, type Row } from '../../portal/lib/domain';
+import { cycleFor, cycleName, dateText, isAdminRole, money, today, type Row } from '../../portal/lib/domain';
 import { label } from '../../portal/lib/i18n';
 import { accountPauseOverlaps, accountPausedOn } from '../../portal/lib/account-pauses';
 import { awayInPeriod, hideAway } from '../../portal/lib/staff-visibility';
@@ -16,12 +16,13 @@ import { useSession } from '../../state/session';
 import { useTheme } from '../../theme/ThemeProvider';
 import { font } from '../../theme/tokens';
 import { Bone, Button, Card, Empty, Icon, Progress, Row as HRow, Tag, Txt } from '../../ui/primitives';
-import { Chips, Field, KV, Note, SearchField } from '../../ui/controls';
+import { Chips, Field, KV, Note, SearchField, StatTile } from '../../ui/controls';
 import { Badge, CycleNav, DataCards, shiftDay } from '../../ui/data';
 import { Picker } from '../../ui/Picker';
 import { Popup, Sheet, toast } from '../../ui/Overlays';
 import { FormSheet } from '../../ui/RecordForm';
 import { Screen } from '../../ui/Screen';
+import { targetFor } from '../staff/target';
 import { AdjustmentSheet } from '../staff/Approvals';
 import { ATT, ATT_LABEL, ruleFor } from '../staff/Attendance';
 import { RatingPct, TrainingBadge } from '../profile/parts';
@@ -43,11 +44,10 @@ function TrainingPayLines({ data }: { data?: Row }) {
 }
 
 function Tile({ title, value, sub }: { title: string; value: string; sub?: string }) {
-  const { c } = useTheme();
-  return <View style={{ flex: 1, minWidth: 140, backgroundColor: c.card, borderRadius: 18, padding: 12, gap: 2 }}><Txt v="xs" color={c.inkMuted}>{title}</Txt><Txt v="h3">{value}</Txt>{sub ? <Txt v="xs" color={c.inkMuted}>{sub}</Txt> : null}</View>;
+  return <StatTile label={title} value={value} sub={sub} />;
 }
 
-export function EarningsSummary({ data, kind, frozen, admin }: { data: Row; kind: 'payroll' | 'incentive'; frozen: boolean; admin: boolean }) {
+export function EarningsSummary({ data, kind, frozen, admin, role }: { data: Row; kind: 'payroll' | 'incentive'; frozen: boolean; admin: boolean; role?: string }) {
   const { t, i18n } = useTranslation();
   const { c } = useTheme();
   const egp = (v: unknown) => money(num(v), 'EGP', i18n.language);
@@ -73,7 +73,7 @@ export function EarningsSummary({ data, kind, frozen, admin }: { data: Row; kind
     </View>
   );
   if (kind === 'incentive') {
-    const approved = num(data.approved_merchants); const target = num(data.target);
+    const approved = num(data.approved_merchants); const target = targetFor({ role }, data.target);
     const extra = Math.max(0, approved - target);
     const share = target ? Math.min(100, (approved / target) * 100) : approved ? 100 : 0;
     return (
@@ -81,14 +81,14 @@ export function EarningsSummary({ data, kind, frozen, admin }: { data: Row; kind
         {hero(<>
           <Txt v="small" color={c.onHeroMuted}>{t(frozen ? 'Reward due for payment' : 'Reward earned to date')}</Txt>
           <Txt v="number" color={c.onHero}>{egp(data.amount)}</Txt>
-          <Txt v="xs" color={c.onHeroMuted}>{data.training_reward_blocked ? t('Target rewards are paused for this cycle because it includes unpaid training.') : t('{{extra}} extra merchants × {{reward}}', { extra, reward: egp(data.reward) })}{num(data.bonuses) > 0 ? ` + ${t('Approved bonuses')} ${egp(data.bonuses)}` : ''}</Txt>
-          <Progress value={share / 100} onHero />
-          <Txt v="xs" color={c.onHeroMuted}>{t('{{approved}} of {{target}} merchants approved', { approved, target })}</Txt>
+          <Txt v="xs" color={c.onHeroMuted}>{data.training_reward_blocked ? t('Target rewards are paused for this cycle because it includes unpaid training.') : !target ? t('pay.noTarget') : t('{{extra}} extra merchants × {{reward}}', { extra, reward: egp(data.reward) })}{num(data.bonuses) > 0 ? ` + ${t('Approved bonuses')} ${egp(data.bonuses)}` : ''}</Txt>
+          {target ? <Progress value={share / 100} onHero /> : null}
+          <Txt v="xs" color={c.onHeroMuted}>{target ? t('{{approved}} of {{target}} merchants approved', { approved, target }) : t('pay.approvedCount', { count: approved })}</Txt>
         </>)}
         <TrainingPayLines data={data} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          <Tile title={t('Target')} value={String(target)} sub={t('Merchants in this cycle')} />
-          <Tile title={t('Reward per extra merchant')} value={egp(data.reward)} sub={t('For each merchant above the target')} />
+          {target ? <><Tile title={t('Target')} value={String(target)} sub={t('Merchants in this cycle')} />
+          <Tile title={t('Reward per extra merchant')} value={egp(data.reward)} sub={t('For each merchant above the target')} /></> : null}
           <Tile title={t('Approved bonuses')} value={egp(data.bonuses)} sub={data.due_on ? t('Paid on {{date}}', { date: dateText(data.due_on, i18n.language) }) : '—'} />
         </View>
       </View>
@@ -183,10 +183,10 @@ function PerformanceBoard({ cycle, onSelect, selected }: { cycle: Row; onSelect:
   const inCycle = (d?: string) => !!d && d >= cycle.starts_on && d <= cycle.ends_on;
   const rows = employees.filter((e) => e.joined_on <= cycle.ends_on && (!e.ended_on || e.ended_on >= cycle.starts_on)).map((e) => {
     const approved = credits.filter((x) => { if (x.employee_id !== e.id || x.cycle_id !== cycle.id || x.excluded) return false; const b = business.find((y) => y.id === x.business_id); return !b || (b.status === 'onboarded' && !b.archived); }).length;
-    const target = Number(terms.find((x) => x.employee_id === e.id && x.cycle_id === cycle.id)?.target ?? ruleFor(rules, e.id, cycle.starts_on)?.target ?? 0);
+    const p = profiles.find((x) => x.id === e.id);
+    const target = targetFor(p, terms.find((x) => x.employee_id === e.id && x.cycle_id === cycle.id)?.target ?? ruleFor(rules, e.id, cycle.starts_on)?.target);
     const added = business.filter((b) => b.kind === 'merchant' && b.owner_id === e.id && !b.archived && inCycle(b.added_on));
     const converted = added.filter((b) => b.status === 'onboarded').length;
-    const p = profiles.find((x) => x.id === e.id);
     return { id: e.id, name: p?.full_name || '—', active: p?.active !== false, approved, target, achievement: target ? Math.round((approved / target) * 100) : 0, added: added.length, conversion: added.length ? Math.round((converted / added.length) * 100) : 0 };
   }).sort((a, b) => b.approved - a.approved || b.achievement - a.achievement || a.name.localeCompare(b.name));
   // Suspended people with no merchants in this cycle are hidden unless asked for.
@@ -204,9 +204,9 @@ function PerformanceBoard({ cycle, onSelect, selected }: { cycle: Row; onSelect:
             {!r.active || accountPauseOverlaps(pauses, r.id, cycle.starts_on, cycle.ends_on) ? <SuspendedMark /> : null}
           </HRow>
           <HRow gap={10} style={{ flexWrap: 'wrap' }}>
-            <Txt v="xs">{t('Approved merchants')}: {r.approved}</Txt><Txt v="xs">{t('Target')}: {r.target}</Txt><Txt v="xs">{t('New merchants')}: {r.added}</Txt><Txt v="xs">{t('Lead to approved rate')}: {r.conversion}%</Txt>
+            <Txt v="xs">{t('Approved merchants')}: {r.approved}</Txt><Txt v="xs">{r.target ? `${t('Target')}: ${r.target}` : t('pay.noTarget')}</Txt><Txt v="xs">{t('New merchants')}: {r.added}</Txt><Txt v="xs">{t('Lead to approved rate')}: {r.conversion}%</Txt>
           </HRow>
-          <HRow gap={8}><View style={{ flex: 1 }}><Progress value={Math.min(100, r.achievement) / 100} tone={r.achievement >= 100 ? 'ok' : 'brand'} /></View><Txt v="xs">{r.achievement}%</Txt></HRow>
+          {r.target ? <HRow gap={8}><View style={{ flex: 1 }}><Progress value={Math.min(100, r.achievement) / 100} tone={r.achievement >= 100 ? 'ok' : 'brand'} /></View><Txt v="xs">{r.achievement}%</Txt></HRow> : null}
           <RatingPct pct={ratings.find((s) => s.employee_id === r.id)?.pct_to_date ?? null} settings={settings} />
         </Pressable>
       ))}
@@ -282,7 +282,7 @@ export function PayModeSheet({ employeeId, onClose }: { employeeId: string; onCl
       footer={<Button title={t('Save')} style={{ flex: 1 }} disabled={!reason.trim() || busy} onPress={async () => { setBusy(true); try { await rpc('set_pay_mode', { p_employee: employeeId, p_mode: mode, p_commission: Number(commission), p_effective_on: effective, p_reason: reason }); await cache.invalidateQueries(); onClose(); } catch (e) { toast(errorText(e)); } finally { setBusy(false); } }} />}>
       <PayModeChoice mode={mode} onChange={setMode} />
       {mode === 'commission' ? <Field label={t('Commission per approved merchant')} keyboardType="decimal-pad" value={commission} onChangeText={setCommission} /> : null}
-      <Picker label={t('Starts from cycle')} value={effective} onChange={setEffective} options={[...(!locked ? [{ value: current.starts_on, label: `${t('Current cycle')} · ${dateText(current.starts_on, i18n.language)}` }] : []), { value: next, label: `${t('Next cycle')} · ${dateText(next, i18n.language)}` }]} />
+      <Picker label={t('Starts from cycle')} value={effective} onChange={setEffective} options={[...(!locked ? [{ value: current.starts_on, label: `${t('Current cycle')} · ${cycleName(current, i18n.language)}` }] : []), { value: next, label: `${t('Next cycle')} · ${cycleName(cycleFor(next), i18n.language)}` }]} />
       {locked ? <Txt v="xs">{t('This period is locked. Use an administrative correction or settlement.')}</Txt> : null}
       <Field label={t('Reason')} required multiline value={reason} onChangeText={setReason} />
     </Sheet>
@@ -311,7 +311,7 @@ function SalaryForm({ employeeId, current, onClose }: { employeeId: string; curr
         { name: 'target', label: 'Target', type: 'number', show: () => mode === 'salary' },
         { name: 'reward', label: 'Reward per extra merchant', type: 'number', show: () => mode === 'salary' },
         { name: 'commission', label: 'Commission per approved merchant', type: 'number', required: true, show: () => mode === 'commission' },
-        { name: 'effective_on', label: 'Starts from cycle', required: true, options: [...(!locked ? [{ value: actual.starts_on, label: `${t('Current cycle')} (${dateText(actual.starts_on, i18n.language)})` }] : []), { value: next, label: `${t('Next cycle')} (${dateText(next, i18n.language)})` }] },
+        { name: 'effective_on', label: 'Starts from cycle', required: true, options: [...(!locked ? [{ value: actual.starts_on, label: `${t('Current cycle')} (${cycleName(actual, i18n.language)})` }] : []), { value: next, label: `${t('Next cycle')} (${cycleName(cycleFor(next), i18n.language)})` }] },
         { name: 'reason', label: 'Reason', type: 'textarea', required: true },
       ]}
       onSubmit={async (v) => {
@@ -499,11 +499,11 @@ export function EarningsPage({ kind: initialKind = 'payroll', personal = false, 
         : data ? (
           <View style={{ gap: 12 }}>
             <HRow gap={8} style={{ flexWrap: 'wrap' }}>
-              <View style={{ flex: 1, minWidth: 160 }}><Txt v="h2">{name}</Txt><Txt v="small" color={c.inkMuted}>{dateText(cycle.starts_on, i18n.language)} – {dateText(cycle.ends_on, i18n.language)}</Txt></View>
+              <View style={{ flex: 1, minWidth: 160 }}><Txt v="h2">{name}</Txt><Txt v="small" color={c.inkMuted}>{cycleName(cycle, i18n.language)}</Txt></View>
               <Badge value={statement?.status || 'draft'} /><TrainingBadge employeeId={selectedEmployee} /><Tag tone="gray" text={t(frozen ? 'Fixed for payment' : 'Estimate')} />
             </HRow>
             {manage ? <SalaryPanel employeeId={selectedEmployee} cycle={cycle} data={data} hasSalary locked={frozen} /> : null}
-            <EarningsSummary data={data} kind={kind} frozen={frozen} admin={admin} />
+            <EarningsSummary data={data} kind={kind} frozen={frozen} admin={admin} role={selectedEmployee === profile?.id ? profile?.role : person?.role} />
             <View style={{ gap: 8 }}>
               {admin && !frozen ? <Button icon="check" title={t(kind === 'payroll' ? 'Fix salary for payment' : 'Fix reward for payment')} disabled={mutation.isPending} onPress={() => setFixAsk(true)} /> : null}
               {admin && statement?.status === 'approved' ? <Button kind="soft" icon="rotate-ccw" title={t('Reopen for correction')} onPress={() => setForm('correction')} /> : null}
@@ -513,7 +513,7 @@ export function EarningsPage({ kind: initialKind = 'payroll', personal = false, 
             <Card>
               <Txt v="h3">{t(kind === 'incentive' ? 'Reward slip' : 'Pay slip')}</Txt>
               <KV rows={[
-                [t('Employee'), name || '—'], [t('Work cycle'), `${dateText(cycle.starts_on, i18n.language)} – ${dateText(cycle.ends_on, i18n.language)}`],
+                [t('Employee'), name || '—'], [t('Work cycle'), cycleName(cycle, i18n.language)],
                 [t('Payment date'), dateText(kind === 'incentive' ? cycle.incentive_due_on : cycle.salary_due_on, i18n.language)],
                 [t('Status'), t(statement?.status === 'paid' ? 'Paid' : frozen ? 'Fixed for payment' : 'Estimate')],
                 ...(kind !== 'incentive' && data.paid_days !== undefined ? [[t('Attendance'), `${t('Present')} ${data.present_days} · ${t('Paid leave')} ${data.paid_leave_days} · ${t('Absent')} ${data.absent_days} · ${t('Unpaid leave')} ${data.unpaid_leave_days} · ${t('No record')} ${data.missing_days}`] as [string, string]] : []),

@@ -17,7 +17,9 @@ import { SwipeTabs } from '../../ui/SwipeTabs';
 import { useTheme } from '../../theme/ThemeProvider';
 import { font, radius } from '../../theme/tokens';
 import { usePrefs } from '../../state/prefs';
-import { AddedToday, Attention, HomeActions, MyDay, PayoutNotice, UpcomingDates } from '../../features/home/Overview';
+import { HomeActions, MyDay, PayoutNotice, UpcomingDates } from '../../features/home/Overview';
+import { MonthToPay } from '../../features/home/MonthToPay';
+import { EmployeesMonth, MonthlyChart, ProductsPerMerchant, Totals } from '../../features/home/TeamNumbers';
 import { useHome } from '../../features/home/data';
 import { setLanguage } from '../../features/settings/LanguageSwitch';
 import { StoriesStrip } from '../../features/chats/StoriesStrip';
@@ -55,7 +57,6 @@ export default function Home() {
     { label: t('home.workStart'), value: t('home.ofN', { a: h.starts.length, b: h.activeStaff.length }), sub: h.firstStart ? t('home.firstStart', { time: workTime(h.firstStart, lang) }) : t('home.noneStarted'), progress: h.activeStaff.length ? (h.starts.length / h.activeStaff.length) * 100 : 0, link: '', to: '' },
     ...(h.unfixedPay ? [{ label: t('Pay salaries'), value: t('home.countSalaries', { count: h.unfixedPay }), sub: t('home.notFixed'), link: t('home.review'), to: '/pay-run' }] : []),
     ...(h.unfixedReward || h.waitingReview ? [{ label: t('home.merchantsTarget'), value: t('home.countMerchants', { count: h.waitingReview || h.unfixedReward }), sub: t('home.waitingTargetReview'), link: t('home.review'), to: '/reward-run' }] : []),
-    { label: t('home.staffRequests'), value: t('home.countRequests', { count: h.pendingRequests }), sub: t('home.waitingYou'), link: t('home.openRequests'), to: '/approvals' },
   ] : [
     { label: t('home.todayList'), value: t('home.ofN', { a: h.workedFromList, b: h.todayList.length }), sub: t('home.workedLeft', { a: h.workedFromList, b: Math.max(0, h.todayList.length - h.workedFromList) }), progress: h.todayList.length ? (h.workedFromList / h.todayList.length) * 100 : 0, link: t('home.openList'), to: '/merchants' },
     ...(h.hasPay ? [{ label: t('home.myEarnings'), value: egp(h.payroll?.amount ?? h.payroll?.net ?? 0), sub: h.cycle ? t('home.paidOn', { date: dateText(h.cycle.salary_due_on, lang) }) : '', link: t('home.details'), to: '/my-earnings' }] : []),
@@ -112,7 +113,7 @@ export default function Home() {
     <Screen top={top} hero={hero} tabbed loading={h.loading} onRefresh={() => void h.refetch()} refreshing={h.refreshing}>
       {h.admin ? <HomeActions onAnnounced={() => void h.refetch()} /> : null}
       <PayoutNotice />
-      {h.admin ? <><Attention h={h} attendanceLeft={attendanceLeft.length} /><WorkStart /></> : <MyDay h={h} />}
+      {h.admin ? <><Totals /><WorkStart /></> : <MyDay h={h} />}
       {h.nextMeeting ? (
         <Card onPress={() => go(`/meetings/${h.nextMeeting!.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <IconBox name="video" tone="blue" />
@@ -123,8 +124,8 @@ export default function Home() {
           {join.wait ? <Txt v="xs">{join.wait}</Txt> : join.allowed ? <Button small kind="blue" title={join.silent ? t('Join silently') : t('home.join')} onPress={() => go(`/meetings/${h.nextMeeting!.id}/room`)} /> : null}
         </Card>
       ) : null}
-      <UpcomingDates h={h} />
-      {h.admin ? <AddedToday day={h.day} /> : null}
+      {h.profile?.role === 'administrator' ? <MonthToPay h={h} /> : <UpcomingDates h={h} />}
+      {h.admin ? <><ProductsPerMerchant /><MonthlyChart day={h.day} /><EmployeesMonth day={h.day} /></> : null}
       <LatestPosts />
       <SwipeTabs items={[
         { key: 'work', label: t('home.work'), render: () => <WorkTab h={h} /> },
@@ -140,9 +141,8 @@ function WorkTab({ h }: { h: ReturnType<typeof useHome> }) {
   const { c } = useTheme();
   const next = h.upcoming[0];
   const a = h.announcement;
-  return (
+  const appointments = (
     <>
-      {a ? <AnnouncementCard card={a as Announcement} compact onPress={() => go(`/announcements/${a.id}`)} /> : null}
       {next ? (
         <>
           <Section title={t('home.nextStep')} />
@@ -159,28 +159,41 @@ function WorkTab({ h }: { h: ReturnType<typeof useHome> }) {
             title={h.nameOf(ap.business_id) || t('Merchant')} sub={`${t(ap.kind === 'meeting' ? 'Meeting' : 'Call')} · ${dateText(ap.starts_at, i18n.language, true)}`} onPress={() => go(`/merchants/${ap.business_id}`)} />
         )) : <Empty icon="calendar" title={t('home.noAppointments')} />}
       </Card>
-      <Section title={t('Latest notifications')} action={t('All')} onAction={() => go('/notifications')} />
-      <Card tight>
-        {h.notes.length ? h.notes.slice(0, 3).map((n) => (
-          <ListRow key={n.id} leading={<IconBox name="bell" tone={n.read_at ? 'gray' : 'brand'} size={38} />} title={t(String(n.title))}
-            sub={noteBody(n) || dateText(n.created_at, i18n.language, true)} onPress={() => openNotification(n)} />
-        )) : <Empty icon="bell" title={t('No notifications yet')} />}
-      </Card>
+    </>
+  );
+  const shortcuts = (
+    <>
       <Section title={t('home.shortcuts')} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {(h.admin ? [
-          ['briefcase', t('home.workspace'), '/workspace'],
-          ['calendar', t('Calendar'), '/calendar'], ['users', t('home.employees'), '/employees'], ['file-chart-column', t('Reports'), '/reports'],
+          ['message-circle', t('home.chat'), '/chats'], ['store', t('Merchants'), '/merchants'],
+          ['star', t('Daily rating'), '/ratings'], ['calendar-check', t('Attendance'), '/attendance'],
         ] : [
           ['calendar', t('Calendar'), '/calendar'], ['wallet', t('home.myEarnings'), '/my-earnings'],
           ['calendar-check', t('Attendance'), '/attendance'], ['file-text', t('home.myRequests'), '/approvals'],
         ]).map(([icon, label, to]) => (
-          <Pressable key={to} onPress={() => go(to)} style={{ width: '48%', flexGrow: 1, backgroundColor: c.card, borderRadius: radius.quick, padding: 14, gap: 8 }}>
+          <Pressable key={to} accessibilityRole="button" onPress={() => go(to)} style={{ width: '48%', flexGrow: 1, backgroundColor: c.card, borderRadius: radius.quick, padding: 14, gap: 8, alignItems: 'center' }}>
             <IconBox name={icon} size={40} />
-            <Txt v="bodyBold">{label}</Txt>
+            <Txt v="bodyBold" center>{label}</Txt>
           </Pressable>
         ))}
       </View>
+    </>
+  );
+  return (
+    <>
+      {a ? <AnnouncementCard card={a as Announcement} compact onPress={() => go(`/announcements/${a.id}`)} /> : null}
+      {h.admin ? <>{shortcuts}{appointments}</> : <>
+        {appointments}
+        <Section title={t('Latest notifications')} action={t('All')} onAction={() => go('/notifications')} />
+        <Card tight>
+          {h.notes.length ? h.notes.slice(0, 3).map((n) => (
+            <ListRow key={n.id} leading={<IconBox name="bell" tone={n.read_at ? 'gray' : 'brand'} size={38} />} title={t(String(n.title))}
+              sub={noteBody(n) || dateText(n.created_at, i18n.language, true)} onPress={() => openNotification(n)} />
+          )) : <Empty icon="bell" title={t('No notifications yet')} />}
+        </Card>
+        {shortcuts}
+      </>}
     </>
   );
 }

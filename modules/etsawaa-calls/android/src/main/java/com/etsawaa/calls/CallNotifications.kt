@@ -52,13 +52,14 @@ object CallNotifications {
     return PendingIntent.getActivity(context, code, launch, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
   }
 
-  fun show(context: Context, data: Map<String, String>) {
-    val callId = data["call_id"] ?: return
+  /** True when the phone really rings: not too late, and notifications are allowed. */
+  fun show(context: Context, data: Map<String, String>): Boolean {
+    val callId = data["call_id"] ?: return false
     val kind = data["kind"] ?: "audio"
     val group = data["group"] == "1"
     val sent = runCatching { java.time.Instant.parse(data["sent_at"]).toEpochMilli() }.getOrNull() ?: System.currentTimeMillis()
     val left = RING_MS - (System.currentTimeMillis() - sent)
-    if (left < 2_000) return
+    if (left < 2_000) return false
     ensureChannel(context)
     val id = idOf(callId)
     val caller = data["caller"].orEmpty()
@@ -102,7 +103,8 @@ object CallNotifications {
     }
     // Insistent: the sound repeats until the notification is answered, declined or cancelled.
     styled.flags = styled.flags or android.app.Notification.FLAG_INSISTENT
-    runCatching { NotificationManagerCompat.from(context).notify(id, styled) }
+    val manager = NotificationManagerCompat.from(context)
+    return runCatching { manager.notify(id, styled) }.isSuccess && manager.areNotificationsEnabled()
   }
 
   fun cancel(context: Context, callId: String) {

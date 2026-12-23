@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { I18nManager, Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useRows } from '../portal/lib/api';
-import { dateText, money, today, type Row } from '../portal/lib/domain';
+import { cycleName, money, today, type Row } from '../portal/lib/domain';
 import { label } from '../portal/lib/i18n';
 import { isBuiltInStatus, statusLabel } from '../portal/lib/status-labels';
 import { useTheme } from '../theme/ThemeProvider';
@@ -33,13 +33,15 @@ export type Column = { key: string; label: string; render?: (r: Row) => ReactNod
  * A website table on a phone: one card per row. The first column is the card
  * title, the rest are label / value lines. A tap opens the row.
  */
-export function DataCards({ rows, columns, onRow, loading, error, retry, empty = 'No records yet', emptyText, trailing, selection, onSelection, totalKey }: {
+export function DataCards({ rows, columns, onRow, loading, error, retry, empty = 'No records yet', emptyText, trailing, selection, onSelection, totalKey, card }: {
   rows: Row[]; columns: Column[]; onRow?: (r: Row) => void; loading?: boolean; error?: boolean; retry?: () => void;
   empty?: string; emptyText?: string; trailing?: (r: Row) => ReactNode;
   /** Selectable cards: the ids picked, and the setter. A circle at the start of each card toggles it. */
   selection?: string[]; onSelection?: (ids: string[]) => void;
   /** Money lists (website 35535c7): the row field to add up; the total of the rows shown sits above the cards. */
   totalKey?: string;
+  /** Draws the inside of a card itself, instead of the label and value lines. */
+  card?: (r: Row) => ReactNode;
 }) {
   const { t, i18n } = useTranslation();
   const { c } = useTheme();
@@ -71,6 +73,7 @@ export function DataCards({ rows, columns, onRow, loading, error, retry, empty =
     <View style={{ gap: 10 }}>
       {totalBar}
       {rows.slice(0, limit).map((r, i) => {
+        if (card) return <Card key={r.id ?? i} style={{ padding: 14 }} onPress={onRow ? () => onRow(r) : undefined}>{card(r)}</Card>;
         const title = value(head, r);
         return (
           <Card key={r.id ?? i} onPress={onRow ? () => onRow(r) : undefined}>
@@ -116,7 +119,7 @@ export function CycleNav({ cycle, onGo, disabled }: { cycle: { starts_on?: strin
       <HRow>
         <Pressable disabled={disabled} hitSlop={8} onPress={() => onGo(shift(starts, -1))} accessibilityLabel={t('Previous cycle')} style={{ padding: 6 }}><Icon name={rtl ? 'chevron-right' : 'chevron-left'} size={22} color={c.ink} /></Pressable>
         <View style={{ flex: 1, alignItems: 'center' }}>
-          <Txt v="bodyBold">{dateText(starts, i18n.language)} – {dateText(ends, i18n.language)}</Txt>
+          <Txt v="bodyBold">{cycleName({ ends_on: ends }, i18n.language)}</Txt>
           <Txt v="xs" color={c.inkMuted}>{t('Work cycle')}</Txt>
         </View>
         <Pressable disabled={disabled} hitSlop={8} onPress={() => onGo(shift(ends, 1))} accessibilityLabel={t('Next cycle')} style={{ padding: 6 }}><Icon name={rtl ? 'chevron-left' : 'chevron-right'} size={22} color={c.ink} /></Pressable>

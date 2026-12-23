@@ -5,7 +5,7 @@ import { router, type Href } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { errorText, rpc, serverCommand, useCommand, useDirectory, usePrimaryAdmin, useRows } from '../../portal/lib/api';
-import { cycleFor, dateText, isAdminRole, money, normalizePhone, staffPhone, localPhone, teamName, today, type Row } from '../../portal/lib/domain';
+import { cycleFor, cycleName, dateText, isAdminRole, money, normalizePhone, staffPhone, localPhone, teamName, today, type Row } from '../../portal/lib/domain';
 import { sortStaff } from '../../portal/lib/staff-order';
 import { label } from '../../portal/lib/i18n';
 import { trainingInput } from '../../portal/lib/training';
@@ -27,6 +27,7 @@ import { NOTIFY_CHANNELS, NOTIFY_EVENTS } from '../profile/notify-events';
 import { PersonAvatar } from '../team/parts';
 import { useStaffGrowthBadges } from '../../portal/features/staff/StaffGrowthApi';
 import { ruleFor } from '../staff/Attendance';
+import { targetFor as shownTarget } from '../staff/target';
 import { EmployeeNotes } from './EmployeeNotes';
 import { SuspendedToggle, useAwayToday } from '../staff/SuspendedToggle';
 import { hideAway } from '../../portal/lib/staff-visibility';
@@ -68,7 +69,7 @@ function SiteAccount({ person }: { person: Row }) {
   const { t } = useTranslation();
   const { c } = useTheme();
   if (person.role !== 'employee' && person.role !== 'team_leader') return null;
-  return <Txt v="xs" color={person.site_user_id ? c.ok : c.inkMuted}>{person.site_user_id ? t('Etsawaa account: {{name}}', { name: person.full_name || person.site_name || '—' }) : t('Etsawaa account not linked yet')}</Txt>;
+  return <Txt v="xs" lines={1} color={person.site_user_id ? c.ok : c.inkMuted}>{person.site_user_id ? t('Etsawaa account: {{name}}', { name: person.full_name || person.site_name || '—' }) : t('Etsawaa account not linked yet')}</Txt>;
 }
 
 export function useJobTitles(enabled = true) {
@@ -137,14 +138,16 @@ export function PeoplePage({ users = false }: { users?: boolean }) {
   const [switching, setSwitching] = useState<Row | null>(null);
   const [showAway, setShowAway] = useState(false);
   const awayToday = useAwayToday();
+  const numbers = useQuery({ queryKey: ['profile-addresses'], queryFn: () => rpc<Record<string, string>>('profile_addresses', {}), enabled: users && admin, staleTime: 300_000 }).data;
   const day = today();
   const cycle = cycles.find((x) => x.starts_on <= day && x.ends_on >= day);
   const achievedFor = (id: string) => (cycle ? credits.filter((x) => { if (x.employee_id !== id || x.cycle_id !== cycle.id || x.excluded) return false; const b = business.find((y) => y.id === x.business_id); return !b || (b.status === 'onboarded' && !b.archived); }).length : 0);
   const targetFor = (id: string) => Number((cycle && terms.find((x) => x.employee_id === id && x.cycle_id === cycle.id)?.target) ?? ruleFor(rules, id, cycle?.starts_on || day)?.target ?? 0);
   const rows = (query.data ?? []).filter((p) => users || p.role !== 'administrator')
-    .map<Row>((p) => ({ ...p, ...employees.find((e) => e.id === p.id), target: employees.some((e) => e.id === p.id) ? targetFor(p.id) : null, achieved: employees.some((e) => e.id === p.id) ? achievedFor(p.id) : null }))
+    .map<Row>((p) => ({ ...p, ...employees.find((e) => e.id === p.id), target: employees.some((e) => e.id === p.id) ? shownTarget(p, targetFor(p.id)) || null : null, achieved: employees.some((e) => e.id === p.id) ? achievedFor(p.id) : null }))
     .filter((p) => !search.trim() || `${p.full_name} ${p.email}`.toLowerCase().includes(search.trim().toLowerCase()));
   // Deactivated or suspended accounts are hidden by default; the button shows them again.
+  const canSwitch = (r: Row) => users && admin && r.active && r.role === 'employee' && r.id !== profile?.id && r.id !== primary;
   const awayList = hideAway(sortStaff(rows), { show: showAway, away: awayToday });
   return (
     <Screen title={t(users ? 'Users' : 'Employees')} sub={t(users ? 'Everyone who has an account, administrators included. Employees shows the team only.' : 'The team only. Users shows everyone who has an account, administrators included.')} loading={query.isPending} onRefresh={() => void query.refetch()}
@@ -156,16 +159,17 @@ export function PeoplePage({ users = false }: { users?: boolean }) {
         { key: 'full_name', label: 'Full name', render: (r) => (
           <HRow gap={10}><PersonAvatar person={r} size={42} story={r.id} /><View style={{ flex: 1, gap: 1 }}><HRow gap={6}><Txt v="bodyBold">{r.full_name}</Txt><StaffGroupIcon profileId={r.id} /></HRow><SiteAccount person={r} /></View></HRow>
         ) },
+        { key: 'number', label: 'ID number', hide: !users, render: (r) => numbers?.[r.id] ?? '—' },
         { key: 'email', label: 'Email', render: (r) => <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: font.medium, fontSize: 13, color: c.ink }}>{r.email || '—'}</Text>, narrow: true },
         { key: 'job_title', label: 'Job title', render: (r) => (r.job_title || r.title ? t(r.job_title || r.title) : '—') },
-        { key: 'role', label: 'Permission', render: (r) => <Badge value={r.role} /> },
+        { key: 'role', label: 'Permission', render: (r) => (canSwitch(r) ? <HRow gap={8} style={{ alignSelf: 'stretch', justifyContent: 'space-between', flexWrap: 'wrap' }}><Badge value={r.role} /><Button small kind="soft" icon="log-in" title={t('pay.switch')} onPress={() => setSwitching(r)} /></HRow> : <Badge value={r.role} />) },
         ...(users ? [] : [
-          { key: 'target', label: 'Target', render: (r: Row) => (r.target == null ? '—' : String(r.target)) },
-          { key: 'achieved', label: 'Target achieved', render: (r: Row) => { if (r.target == null) return '—'; const pct = r.target ? Math.round((r.achieved / r.target) * 100) : 0; return <View style={{ gap: 3, alignSelf: 'stretch' }}><Txt v="small" style={{ fontFamily: font.bold }}>{r.achieved}{r.target ? ` (${pct}%)` : ''}</Txt>{r.target ? <Progress value={Math.min(100, pct) / 100} tone={pct >= 100 ? 'ok' : 'brand'} /> : null}</View>; } },
+          { key: 'target', label: 'Target', render: (r: Row) => (r.target == null ? t('pay.noTarget') : String(r.target)) },
+          { key: 'achieved', label: 'Target achieved', render: (r: Row) => { if (r.target == null) return r.achieved == null ? '—' : String(r.achieved); const pct = r.target ? Math.round((r.achieved / r.target) * 100) : 0; return <View style={{ gap: 3, alignSelf: 'stretch' }}><Txt v="small" style={{ fontFamily: font.bold }}>{r.achieved}{r.target ? ` (${pct}%)` : ''}</Txt>{r.target ? <Progress value={Math.min(100, pct) / 100} tone={pct >= 100 ? 'ok' : 'brand'} /> : null}</View>; } },
         ]),
         { key: 'joined_on', label: 'Hiring date', render: (r) => (r.joined_on ? dateText(r.joined_on, i18n.language) : '—') },
         { key: 'active', label: 'Status', render: (r) => <HRow gap={6}>{!awayToday(r) ? <Badge value="active" /> : <SuspendedMark />}<TrainingBadge employeeId={r.id} /></HRow> },
-      ]} trailing={users && admin ? (r) => (r.active && r.role === 'employee' && r.id !== profile?.id && r.id !== primary ? <Button small kind="soft" icon="log-in" title={t('Switch')} onPress={() => setSwitching(r)} /> : null) : undefined} />
+      ]} />
       <Popup visible={!!switching} onClose={() => setSwitching(null)}>
         <Txt v="h2">{t('Switch to this account')}</Txt>
         <Txt v="body">{t("Open {{name}}'s account now?", { name: switching?.full_name || '' })}</Txt>
@@ -244,7 +248,7 @@ export function EmployeeDetailPage({ id }: { id: string }) {
           [t('Email'), p.email || '—'], [t('Permission'), t(label(p.role))], [t('Hiring date'), d(p.joined_on)],
           [t('Total merchants'), String(business.filter((b) => b.owner_id === p.id && b.kind === 'merchant').length)],
           [t('Merchants onboarded'), String(business.filter((b) => b.owner_id === p.id && b.status === 'onboarded').length)],
-          ...(rule ? [[t('Base salary'), money(rule.base_salary, 'EGP', i18n.language)], [t('Target'), String(rule.target)]] as [string, string][] : []),
+          ...(rule ? [[t('Base salary'), money(rule.base_salary, 'EGP', i18n.language)], [t('Target'), String(shownTarget(p, rule.target) || t('pay.noTarget'))]] as [string, string][] : []),
         ]} /></Card>
         {profile?.role === 'administrator' ? <PayoutMethods profileId={p.id} readOnly /> : null}
         {profile?.role === 'administrator' && aal2 && p.id !== profile.id && isAdminRole(p.role) && (p.id !== primary || profile.id === primary) ? <Button kind="ghost" icon="shield-off" title={t('Reset authenticator')} onPress={() => setResetAsk(true)} /> : null}
@@ -262,8 +266,8 @@ export function EmployeeDetailPage({ id }: { id: string }) {
     }
     if (tab === 'Appointments') return <DataCards rows={appointments.filter((a) => a.employee_id === p.id).map<Row>((a) => ({ ...a, name: business.find((b) => b.id === a.business_id)?.name }))} columns={[{ key: 'name', label: 'Name' }, { key: 'starts_at', label: 'Starts at', render: (r) => dateText(r.starts_at, i18n.language, true) }, { key: 'status', label: 'Status', render: (r) => <Badge value={r.status} /> }]} />;
     if (tab === 'Attendance') return <DataCards rows={attendance.filter((a) => a.employee_id === p.id).sort((a, b) => b.day.localeCompare(a.day))} columns={[{ key: 'day', label: 'Date', render: (r) => d(r.day) }, { key: 'status', label: 'Status', render: (r) => <Badge value={r.status} /> }, { key: 'note', label: 'Notes' }]} />;
-    if (tab === 'Performance') return <DataCards rows={credits.filter((x) => x.employee_id === p.id).map<Row>((x) => ({ ...x, id: `${x.business_id}:${x.cycle_id}`, name: business.find((b) => b.id === x.business_id)?.name, cycle: cycles.find((y) => y.id === x.cycle_id)?.starts_on, status: x.excluded ? 'rejected' : x.settled ? 'approved' : 'pending' }))} columns={[{ key: 'name', label: 'Name' }, { key: 'cycle', label: 'Cycle', render: (r) => d(r.cycle) }, { key: 'status', label: 'Status', render: (r) => <Badge value={r.status} /> }, { key: 'exclusion_reason', label: 'Reason' }]} />;
-    if (tab === 'Payroll' || tab === 'Work cycles') return <DataCards rows={statements.filter((s) => s.employee_id === p.id).map<Row>((s) => ({ ...s, cycle: cycles.find((x) => x.id === s.cycle_id)?.starts_on }))} columns={[{ key: 'cycle', label: 'Cycle', render: (r) => d(r.cycle) }, { key: 'kind', label: 'Type', render: (r) => t(label(r.kind)) }, { key: 'amount', label: 'Amount', render: (r) => money(r.amount, 'EGP', i18n.language) }, { key: 'status', label: 'Status', render: (r) => <Badge value={r.status} /> }]} />;
+    if (tab === 'Performance') return <DataCards rows={credits.filter((x) => x.employee_id === p.id).map<Row>((x) => ({ ...x, id: `${x.business_id}:${x.cycle_id}`, name: business.find((b) => b.id === x.business_id)?.name, cycle: cycles.find((y) => y.id === x.cycle_id)?.starts_on, status: x.excluded ? 'rejected' : x.settled ? 'approved' : 'pending' }))} columns={[{ key: 'name', label: 'Name' }, { key: 'cycle', label: 'Cycle', render: (r) => cycleName(cycles.find((x) => x.starts_on === r.cycle), i18n.language) }, { key: 'status', label: 'Status', render: (r) => <Badge value={r.status} /> }, { key: 'exclusion_reason', label: 'Reason' }]} />;
+    if (tab === 'Payroll' || tab === 'Work cycles') return <DataCards rows={statements.filter((s) => s.employee_id === p.id).map<Row>((s) => ({ ...s, cycle: cycles.find((x) => x.id === s.cycle_id)?.starts_on }))} columns={[{ key: 'cycle', label: 'Cycle', render: (r) => cycleName(cycles.find((x) => x.starts_on === r.cycle), i18n.language) }, { key: 'kind', label: 'Type', render: (r) => t(label(r.kind)) }, { key: 'amount', label: 'Amount', render: (r) => money(r.amount, 'EGP', i18n.language) }, { key: 'status', label: 'Status', render: (r) => <Badge value={r.status} /> }]} />;
     if (tab === 'Bonus') return <DataCards rows={adjustments.filter((a) => a.employee_id === p.id)} columns={[{ key: 'kind', label: 'Type', render: (r) => t(label(r.kind)) }, { key: 'amount', label: 'Amount', render: (r) => money(r.amount, 'EGP', i18n.language) }, { key: 'reason', label: 'Reason' }, { key: 'effective_on', label: 'Date', render: (r) => d(r.effective_on) }]} />;
     if (tab === 'Personal details') return (
       <View style={{ gap: 10 }}>
@@ -280,7 +284,7 @@ export function EmployeeDetailPage({ id }: { id: string }) {
     if (tab === 'Employment') return (
       <View style={{ gap: 10 }}>
         <Card><KV rows={[[t('Job title'), jobTitle ? t(jobTitle) : t('No job title')], [t('Hiring date'), d(p.joined_on)], [t('Ended on'), d(p.ended_on)],
-          ...(rule ? [[t('Base salary'), money(rule.base_salary, 'EGP', i18n.language)], [t('Target'), String(rule.target)], [t('Reward per extra merchant'), money(rule.reward, 'EGP', i18n.language)]] as [string, string][] : [])]} /></Card>
+          ...(rule ? [[t('Base salary'), money(rule.base_salary, 'EGP', i18n.language)], [t('Target'), String(shownTarget(p, rule.target) || t('pay.noTarget'))], [t('Reward per extra merchant'), money(rule.reward, 'EGP', i18n.language)]] as [string, string][] : [])]} /></Card>
         <Button kind="soft" icon="pencil" title={t('Edit')} onPress={() => setEdit(true)} />
         <Txt v="h3">{t('Activity')}</Txt>
         <DataCards rows={rules.filter((x) => x.employee_id === p.id)} columns={[{ key: 'effective_on', label: 'Effective on', render: (r) => d(r.effective_on) }, { key: 'base_salary', label: 'Base salary' }, { key: 'target', label: 'Target' }, { key: 'reward', label: 'Reward per extra merchant' }]} />

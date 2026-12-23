@@ -34,6 +34,8 @@ export type ActiveCall = {
   speaker: boolean; saveData: boolean; recording: boolean; recordBusy: boolean; weak: boolean;
   /** One-to-one: the other person dropped; hang up if they do not return in 25 seconds. */
   peerAway: boolean;
+  /** The call whose other phone said it is ringing. */
+  rangFor?: string;
 };
 type Target = { chat_id?: string; people?: string[]; label: string };
 
@@ -43,6 +45,7 @@ type Store = {
   answer: (call: Call | { id: string; kind?: CallKind; label?: string }, record?: boolean, voiceOnly?: boolean) => Promise<boolean>;
   hangup: () => void;
   sync: (calls: Call[]) => void;
+  rang: (callId: string) => void;
   toggleMic: () => Promise<void>;
   toggleCamera: () => Promise<void>;
   flip: () => void;
@@ -436,6 +439,7 @@ export const useCalls = create<Store>((set, get) => {
       finish(a.phase === 'in' || a.phase === 'reconnecting' ? i18n.t('Call ended') : a.outgoing ? i18n.t('Call cancelled') : '');
     },
 
+    rang: (callId) => { if (get().active?.call?.id === callId) update({ rangFor: callId }); },
     sync: (calls) => {
       const a = get().active;
       if (!a?.call || a.phase === 'ended' || a.phase === 'starting' || !a.room) return;

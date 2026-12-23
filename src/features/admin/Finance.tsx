@@ -7,9 +7,10 @@ import { dateText, money, today, type Row } from '../../portal/lib/domain';
 import { financeRows, spendingSummary } from '../../portal/lib/finance';
 import { uploadFile } from '../../portal/lib/media-store';
 import { useTheme } from '../../theme/ThemeProvider';
+import { methodName, MoneyCard, useMoneyFilter } from './money';
 import { Button, Card, Row as HRow, Txt } from '../../ui/primitives';
-import { Fab, KV } from '../../ui/controls';
-import { Badge, DataCards } from '../../ui/data';
+import { Fab, KV, StatTile } from '../../ui/controls';
+import { DataCards } from '../../ui/data';
 import { DateField } from '../../ui/DateField';
 import { Picker } from '../../ui/Picker';
 import { Sheet, toast } from '../../ui/Overlays';
@@ -70,21 +71,13 @@ export function FinancePage() {
   const table = (tab: string) => (
     <View style={{ gap: 10 }}>
       {tab !== 'paid' ? <Picker label={t('Obligation dates')} value={obligationPeriod} onChange={setObligationPeriod} options={[{ value: 'all', label: t('All due dates') }, { value: 'selected', label: t('Selected period only') }]} /> : null}
-      <DataCards totalKey="amount" rows={listFor(tab).map((r, i) => ({ ...r, id: r.id ?? `${tab}-${i}` }))} error={sources.some((x) => x.isError)} retry={() => sources.forEach((x) => void x.refetch())} columns={[
-        { key: 'name', label: 'Name', render: (r) => (
-          <View style={{ gap: 1 }}>
-            <Txt v="bodyBold">{r.name}</Txt>
-            <Txt v="xs" color={c.inkMuted}>{t(r.payment ? 'Paid on' : r.source_kind === 'subscription' ? 'Renews on' : 'Due date')}: {dateText(r.paid_on || r.due_on, i18n.language)}</Txt>
-            {r.payment && r.renewal_on ? <Txt v="xs" color={c.inkMuted}>{t('Next renewal date')}: {dateText(r.renewal_on, i18n.language)}</Txt> : null}
-          </View>
-        ) },
-        { key: 'category', label: 'Expense type', render: (r) => t(r.category) },
-        { key: 'amount', label: 'Amount', render: (r) => money(r.amount, r.currency, i18n.language) },
-        { key: tab === 'paid' ? 'paid_on' : 'due_on', label: tab === 'paid' ? 'Paid on' : 'Due date', render: (r) => dateText(r.paid_on || r.due_on, i18n.language) },
-        { key: 'method', label: 'Payment method' },
-        { key: 'status', label: 'Status', render: (r) => <Badge value={r.status} /> },
-        ...(tab !== 'paid' ? [{ key: 'action', label: 'Actions', render: (r: Row) => <Button small kind="soft" title={t('Record payment')} onPress={() => setSelected(r)} /> }] : []),
-      ]} />
+      <DataCards totalKey="amount" rows={listFor(tab).map((r, i) => ({ ...r, id: r.id ?? `${tab}-${i}` })).sort((a: Row, b: Row) => (tab === 'paid' ? String(b.paid_on).localeCompare(String(a.paid_on)) : String(a.due_on).localeCompare(String(b.due_on))))}
+        error={sources.some((x) => x.isError)} retry={() => sources.forEach((x) => void x.refetch())} columns={[]} card={(r) => (
+          <MoneyCard name={String(r.name).replace(/ · (payroll|incentive)$/, (_, k) => ` · ${t(k === 'payroll' ? 'Payroll' : 'Reward')}`)} status={r.status} amount={r.amount} currency={r.currency}
+            lines={[`${t(r.category)} · ${dateText(r.paid_on || r.due_on, i18n.language)}`, !!methodName(r.method) && `${t('pay.method')}: ${t(methodName(r.method))}`]}>
+            {tab !== 'paid' ? <Button small kind="soft" title={t('Record payment')} onPress={() => setSelected(r)} /> : null}
+          </MoneyCard>
+        )} />
     </View>
   );
   return (
@@ -106,9 +99,9 @@ export function FinancePage() {
         )}
         {invalidRange ? <Txt v="small" color={c.brand}>{t('Start date must not exceed end date')}</Txt> : null}
       </Card>
-      <HRow gap={8}>
-        <Card tight style={{ flex: 1 }}><Txt v="xs" color={c.inkMuted}>{t('Total spent to date')}{category ? ` · ${t(category)}` : ''}</Txt><Txt v="h3">{money(summary.total, currency, i18n.language)}</Txt></Card>
-        <Card tight style={{ flex: 1 }}><Txt v="xs" color={c.inkMuted}>{t(periodMode === 'month' && month === today().slice(0, 7) ? 'Spent this month' : 'Spent in selected period')}{category ? ` · ${t(category)}` : ''}</Txt><Txt v="h3">{invalidRange ? '—' : money(summary.periodTotal, currency, i18n.language)}</Txt></Card>
+      <HRow gap={8} style={{ alignItems: 'stretch' }}>
+        <StatTile style={{ flexBasis: 0 }} label={`${t('Total spent to date')}${category ? ` · ${t(category)}` : ''}`} value={money(summary.total, currency, i18n.language)} />
+        <StatTile style={{ flexBasis: 0 }} label={`${t(periodMode === 'month' && month === today().slice(0, 7) ? 'Spent this month' : 'Spent in selected period')}${category ? ` · ${t(category)}` : ''}`} value={invalidRange ? '—' : money(summary.periodTotal, currency, i18n.language)} />
       </HRow>
       <Txt v="xs" color={c.inkMuted}>{t('Spending totals include recorded payments only. Unpaid obligations are shown separately by due date.')}</Txt>
       <SwipeTabs items={[
@@ -122,6 +115,8 @@ export function FinancePage() {
   );
 }
 
+const dateOf = (r: Row) => String(r.paid_on || r.due_on || '');
+
 export function ExpensesPage() {
   const { t, i18n } = useTranslation();
   const query = useRows('expenses');
@@ -132,26 +127,24 @@ export function ExpensesPage() {
   const [receipt, setReceipt] = useState<PickedFile | null>(null);
   const [selected, setSelected] = useState<Row | null>(null);
   const mutation = useCommand();
-  const rows = (query.data ?? []).map((e) => {
+  const rows = (query.data ?? []).map<Row>((e) => {
     const o = obligations.find((x) => x.source_kind === 'expense' && x.source_id === e.id);
     const p = payments.find((x) => x.obligation_id === o?.id);
     return { ...e, obligation: o, status: p ? 'paid' : e.due_on < today() ? 'overdue' : 'unpaid', paid_on: p?.paid_on };
-  });
+  }).sort((a, b) => dateOf(b).localeCompare(dateOf(a)));
+  const filter = useMoneyFilter(rows, dateOf);
   return (
     <Screen title={t('Expenses')} loading={query.isPending} onRefresh={() => void query.refetch()} fab={<Fab tabbed={false} icon="plus" label={t('Add expense')} onPress={() => setOpen(true)} />}>
-      <DataCards totalKey="amount" rows={rows} error={query.isError} retry={() => void query.refetch()} columns={[
-        { key: 'name', label: 'Name' }, { key: 'category', label: 'Category', render: (r) => t(r.category) },
-        { key: 'amount', label: 'Amount', render: (r) => money(r.amount, r.currency, i18n.language) },
-        { key: 'due_on', label: 'Due date', render: (r) => dateText(r.due_on, i18n.language) },
-        { key: 'paid_on', label: 'Paid on', render: (r) => (r.paid_on ? dateText(r.paid_on, i18n.language) : '—') },
-        { key: 'status', label: 'Status', render: (r) => <Badge value={r.status} /> },
-        { key: 'action', label: 'Actions', render: (r) => (
-          <HRow gap={6}>
+      {filter.bar}
+      <DataCards totalKey="amount" rows={filter.shown} error={query.isError} retry={() => void query.refetch()} columns={[]} card={(r) => (
+        <MoneyCard name={r.name} status={r.status} amount={r.amount} currency={r.currency}
+          lines={[t(r.category), r.paid_on ? `${t('Paid on')} ${dateText(r.paid_on, i18n.language)}` : `${t('Due date')}: ${dateText(r.due_on, i18n.language)}`]}>
+          {(r.status !== 'paid' && r.obligation) || r.receipt_path ? <HRow gap={6}>
             {r.status !== 'paid' && r.obligation ? <Button small kind="soft" title={t('Record payment')} onPress={() => setSelected(r.obligation)} /> : null}
             {r.receipt_path ? <Button small kind="ghost" icon="receipt" title={t('Receipt')} onPress={async () => { const { data, error } = await supabase.storage.from('receipts').createSignedUrl(r.receipt_path, 60); if (error) toast(errorText(error)); else await Linking.openURL(data.signedUrl); }} /> : null}
-          </HRow>
-        ) },
-      ]} />
+          </HRow> : null}
+        </MoneyCard>
+      )} />
       <FormSheet visible={open} onClose={() => { setOpen(false); setReceipt(null); }} title="Add expense"
         initial={{ currency: 'EGP', due_on: today(), category: 'Operating expenses' }}
         fields={[
@@ -183,7 +176,6 @@ const nextRenewal = (r: Row) => { const d = new Date(r.renews_on + 'T12:00:00Z')
 
 export function SubscriptionsPage() {
   const { t, i18n } = useTranslation();
-  const { c } = useTheme();
   const query = useRows('subscriptions');
   const occurrences = useRows('subscription_occurrences').data ?? [];
   const categoryLookup = useRows('lookup_values').data ?? [];
@@ -193,23 +185,22 @@ export function SubscriptionsPage() {
   const [history, setHistory] = useState<Row | null>(null);
   const mutation = useCommand();
   const [key, setKey] = useState(randomUUID());
+  // The next renewal comes first; stopped ones go last.
+  const filter = useMoneyFilter([...(query.data ?? [])].sort((a, b) => Number(!!b.active) - Number(!!a.active) || String(a.renews_on).localeCompare(String(b.renews_on))), (r) => String(r.renews_on || ''));
+  const every = (r: Row) => (Number(r.interval_months) === 1 ? t('money.everyMonth') : t('money.everyMonths', { count: Number(r.interval_months) }));
   return (
     <Screen title={t('Subscriptions')} loading={query.isPending} onRefresh={() => void query.refetch()} fab={<Fab tabbed={false} icon="plus" label={t('Add subscription')} onPress={() => setOpen(true)} />}>
-      <DataCards totalKey="amount" rows={query.data ?? []} error={query.isError} retry={() => void query.refetch()} onRow={setHistory} columns={[
-        { key: 'name', label: 'Name', render: (r) => <View><Txt v="bodyBold">{r.name}</Txt><Txt v="xs" color={c.inkMuted}>{t('Next renewal date')}: {dateText(r.renews_on, i18n.language)}</Txt></View> },
-        { key: 'provider', label: 'Provider' }, { key: 'category', label: 'Expense type', render: (r) => t(r.category) },
-        { key: 'amount', label: 'Amount', render: (r) => money(r.amount, r.currency, i18n.language) },
-        { key: 'renews_on', label: 'Renews on', render: (r) => dateText(r.renews_on, i18n.language) },
-        { key: 'interval_months', label: 'Every (months)' },
-        { key: 'active', label: 'Status', render: (r) => <Badge value={r.active ? 'active' : 'inactive'} /> },
-        { key: 'actions', label: 'Actions', render: (r) => (
-          <HRow gap={6} style={{ flexWrap: 'wrap' }}>
-            <Button small kind="soft" title={t('Change renewal')} onPress={() => setSchedule(r)} />
-            {r.active ? <Button small kind="soft" title={t('Renew subscription')} onPress={() => { setKey(randomUUID()); setRenew(r); }} /> : null}
-            <Button small kind="ghost" title={t(r.active ? 'Cancel' : 'Restore')} onPress={() => mutation.mutate({ action: 'set_subscription_active', payload: { id: r.id, active: !r.active } })} />
+      {filter.bar}
+      <DataCards totalKey="amount" rows={filter.shown} error={query.isError} retry={() => void query.refetch()} onRow={setHistory} columns={[]} card={(r) => (
+        <MoneyCard name={r.name} status={r.active ? 'active' : 'inactive'} amount={r.amount} currency={r.currency}
+          lines={[t('money.renews', { date: dateText(r.renews_on, i18n.language) }), every(r)]}>
+          <HRow gap={6}>
+            {r.active ? <Button small kind="soft" title={t('pay.renew')} style={{ flex: 1, paddingHorizontal: 6 }} onPress={() => { setKey(randomUUID()); setRenew(r); }} /> : null}
+            <Button small kind="ghost" title={t('Edit')} style={{ flex: 1, paddingHorizontal: 6 }} onPress={() => setSchedule(r)} />
+            <Button small kind="ghost" title={t(r.active ? 'Cancel' : 'Restore')} style={{ flex: 1, paddingHorizontal: 6 }} onPress={() => mutation.mutate({ action: 'set_subscription_active', payload: { id: r.id, active: !r.active } })} />
           </HRow>
-        ) },
-      ]} />
+        </MoneyCard>
+      )} />
       <FormSheet visible={open} onClose={() => setOpen(false)} title="Add subscription"
         initial={{ currency: 'EGP', category: 'Other', starts_on: today(), renews_on: today(), interval_months: 1, reminder_days: 7 }}
         fields={[
@@ -239,7 +230,7 @@ export function SubscriptionsPage() {
         onSubmit={async (v) => { await mutation.mutateAsync({ action: 'update_subscription_schedule', payload: { ...v, id: schedule!.id, expected_due_on: schedule!.renews_on } }); setSchedule(null); }} />
       <Sheet visible={!!history} onClose={() => setHistory(null)} title={history?.name || t('Subscriptions')}>
         {history ? <>
-          <KV rows={[[t('Provider'), history.provider], [t('Starts on'), dateText(history.starts_on, i18n.language)], [t('Renews on'), dateText(history.renews_on, i18n.language)], [t('Notes'), history.note || '—']]} />
+          <KV rows={[[t('Provider'), history.provider], [t('Expense type'), t(history.category)], [t('pay.renewal'), every(history)], [t('Starts on'), dateText(history.starts_on, i18n.language)], [t('Renews on'), dateText(history.renews_on, i18n.language)], [t('Notes'), history.note || '—']]} />
           <DataCards totalKey="amount" rows={occurrences.filter((x) => x.subscription_id === history.id)} columns={[{ key: 'due_on', label: 'Due date', render: (r) => dateText(r.due_on, i18n.language) }, { key: 'amount', label: 'Amount', render: (r) => money(r.amount, r.currency, i18n.language) }]} />
         </> : null}
       </Sheet>

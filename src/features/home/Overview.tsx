@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { supabase, usePeopleNames, useRows } from '../../portal/lib/api';
+import { supabase, useRows } from '../../portal/lib/api';
 import { isAdminRole, today, type Row } from '../../portal/lib/domain';
 import { outcomeFor, scoreTone } from '../../portal/lib/ratings';
 import { workTime } from '../../portal/lib/work-activity';
@@ -13,10 +13,10 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { font } from '../../theme/tokens';
 import { openPath } from '../../ui/nav';
 import { rowsOf } from '../../ui/controls';
-import { Button, Card, Icon, IconBox, Row as HRow, Section, Txt } from '../../ui/primitives';
-import { BusinessForm } from '../business/BusinessForm';
+import { Button, Card, Icon, Row as HRow, Txt } from '../../ui/primitives';
 import { RatingOutcome, useHasPay, usePayoutMethods } from '../profile/parts';
 import { AnnouncementForm } from '../team/announcements';
+import { SocialLinks } from './SocialLinks';
 import type { useHome } from './data';
 
 /* The dashboard parts of the home page (the website merged its dashboard into Home). */
@@ -24,20 +24,15 @@ import type { useHome } from './data';
 const nf = new Intl.NumberFormat('en-GB');
 type Home = ReturnType<typeof useHome>;
 
-/** Administrators and the sales manager: attendance, announce, add merchant. */
+/** Administrators and the sales manager: the company's social accounts, and announce. */
 export function HomeActions({ onAnnounced }: { onAnnounced: () => void }) {
   const { t } = useTranslation();
   const system = useSession((s) => s.profile?.role === 'administrator');
-  const [adding, setAdding] = useState(false);
   const [announce, setAnnounce] = useState(false);
   return (
     <View style={{ gap: 8 }}>
-      <HRow gap={8}>
-        <Button icon="plus" title={t('Add merchant')} style={{ flex: 1, paddingHorizontal: 10 }} onPress={() => setAdding(true)} />
-        <Button kind="soft" icon="clipboard-check" title={t('Attendance')} style={{ flex: 1, paddingHorizontal: 10 }} onPress={() => openPath('/attendance')} />
-      </HRow>
+      <SocialLinks />
       {system ? <Button kind="soft" icon="megaphone" title={t('Announce to the team')} onPress={() => setAnnounce(true)} /> : null}
-      <BusinessForm kind="merchant" visible={adding} onClose={() => setAdding(false)} />
       <AnnouncementForm visible={announce} onClose={() => setAnnounce(false)} onSaved={onAnnounced} />
     </View>
   );
@@ -124,30 +119,6 @@ export function MyDay({ h }: { h: Home }) {
   );
 }
 
-/** Administrators: what waits for a decision, each with its count. */
-export function Attention({ h, attendanceLeft }: { h: Home; attendanceLeft: number }) {
-  const { t } = useTranslation();
-  const { c } = useTheme();
-  const rows: [string, 'brand' | 'warn' | 'blue', string, number, string][] = [
-    ['target', 'brand', 'Merchants waiting for target review', h.waitingReview, '/reward-run'],
-    ['shield-check', 'warn', 'Employee requests', h.pendingRequests, '/approvals'],
-    ['clipboard-check', 'blue', 'Attendance not recorded today', attendanceLeft, '/attendance'],
-  ];
-  return (
-    <Card>
-      <Txt v="h3">{t('Needs your attention')}</Txt>
-      {rows.map(([icon, tone, label, count, to]) => (
-        <Pressable key={to} accessibilityRole="button" onPress={() => openPath(to)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, opacity: count ? 1 : 0.6 }}>
-          <IconBox name={icon} tone={count ? tone : 'gray'} size={38} />
-          <Txt v="body" style={{ flex: 1 }}>{t(label)}</Txt>
-          <Txt v="h3" color={count ? c.brand : c.inkMuted}>{nf.format(count)}</Txt>
-          <Icon name="chevron-forward" size={16} color={c.inkFaint} />
-        </Pressable>
-      ))}
-    </Card>
-  );
-}
-
 /** Cycle end and the next salary and rewards paydays. */
 export function UpcomingDates({ h }: { h: Home }) {
   const { t, i18n } = useTranslation();
@@ -169,29 +140,6 @@ export function UpcomingDates({ h }: { h: Home }) {
         <HRow key={label} style={{ justifyContent: 'space-between' }}><Txt v="body" style={{ flex: 1 }}>{t(label)}</Txt><Txt v="small" color={c.inkMuted} style={{ fontFamily: font.bold }}>{short(d)} · {until(d)}</Txt></HRow>
       ))}
     </Card>
-  );
-}
-
-/** Administrators: the stores added today and who added each one. */
-export function AddedToday({ day }: { day: string }) {
-  const { t, i18n } = useTranslation();
-  const { c } = useTheme();
-  const rows = (useRows('business_records').data ?? []).filter((b) => b.kind === 'merchant' && !b.archived && b.created_at && cairoDate(b.created_at) === day)
-    .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
-  const names = usePeopleNames().data ?? [];
-  const by = (b: Row) => b.added_by_name || names.find((p) => p.id === (b.added_by || b.original_owner_id || b.owner_id))?.full_name || t('Unknown person');
-  return (
-    <>
-      <Section title={t('Added today')} action={t('View all')} onAction={() => openPath('/merchants')} />
-      <Card style={{ gap: 12 }}>
-        {rows.length ? rows.slice(0, 6).map((b) => (
-          <Pressable key={b.id} accessibilityRole="button" onPress={() => openPath(`/merchants/${b.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <IconBox name="store" size={38} />
-            <View style={{ flex: 1 }}><Txt v="bodyBold" lines={1}>{b.name}</Txt><Txt v="xs" color={c.inkMuted}>{t('by {{name}} · {{time}}', { name: by(b), time: workTime(b.created_at, i18n.language) })}</Txt></View>
-          </Pressable>
-        )) : <Txt v="small" color={c.inkMuted}>{t('Nothing added today yet')}</Txt>}
-      </Card>
-    </>
   );
 }
 

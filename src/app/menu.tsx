@@ -13,6 +13,9 @@ import { rowsOf, SearchField } from '../ui/controls';
 
 type Item = [string, string, string];
 
+/** Pages one person asked not to see in the menu (Maykel, 2026-12-23: no audit log). Everyone else keeps them. */
+const HIDDEN: Record<string, string[]> = { 'c72f2c25-770a-4bb8-93f6-47173e0bcb76': ['/audit'] };
+
 const TILE_PAD = 6;
 /** About how wide a word is in the bold font, for a font size of 1 (measured on Tajawal, a little generous). */
 const wordWidth = (word: string) => [...word].reduce((sum, ch) => sum + (/[iljtrfs']/.test(ch) ? 0.38 : /[mwMW]/.test(ch) ? 0.9 : /[A-Z\u0600-\u06FF]/.test(ch) ? 0.72 : 0.6), 0);
@@ -39,7 +42,7 @@ export default function Menu() {
     { title: 'Team', items: [['/meetings', 'Meetings', 'video'], ['/people', 'menu.colleagues', 'users'], ['/rules', 'Company rules', 'book-open']] },
     { title: 'Workspace', items: [
       ['/merchants', 'Merchants', 'store'], ['/shipping', 'Shipping', 'truck'], ['/packaging', 'Packaging', 'package'], ['/calendar', 'Calendar', 'calendar-days'],
-      ...(admin ? [['/workspace', 'Sales workspace', 'maximize-2'] as Item] : []),
+      ...(admin ? [['/workspace', 'Sales workspace', 'maximize-2'], ['/reward-run', 'Pay rewards', 'gift']] as Item[] : []),
     ] },
     { title: 'Staff', items: [
       ...(admin ? [['/employees', 'Employees', 'users'], ['/teams', 'Teams', 'users-round']] as Item[] : []),
@@ -50,12 +53,14 @@ export default function Menu() {
       ['/approvals', admin ? 'Employee requests' : 'My requests', 'shield-check'],
       ...(hasPay ? [['/my-earnings', 'My earnings', 'wallet'] as Item] : []),
     ] },
-    ...(admin ? [{ title: 'Finance', items: [['/pay-run', 'Pay salaries', 'banknote'], ['/reward-run', 'Pay rewards', 'gift'], ['/expenses', 'Expenses', 'credit-card'], ['/subscriptions', 'Subscriptions', 'calendar-days'], ['/finance', 'Finance', 'wallet']] as Item[] }] : []),
+    ...(admin ? [{ title: 'Finance', items: [['/pay-run', 'Pay salaries', 'banknote'], ['/expenses', 'Expenses', 'credit-card'], ['/subscriptions', 'Subscriptions', 'calendar-days'], ['/finance', 'Finance', 'wallet']] as Item[] }] : []),
     { title: 'General', items: [
       ...(admin ? [['/reports', 'Reports', 'file-chart-column'], ['/users', 'Users', 'user-round'], ['/settings', 'Settings', 'settings'], ['/audit', 'Audit log', 'activity']] as Item[] : []),
       ['/app-settings', 'menu.appSettings', 'smartphone'],
     ] },
   ];
+  const hidden = HIDDEN[profile?.id ?? ''] ?? [];
+  const shown = groups.map((g) => ({ ...g, items: g.items.filter(([to]) => !hidden.includes(to)) })).filter((g) => g.items.length);
   return (
     <Screen title={t('common.menu')}>
       <Card onPress={() => router.navigate('/(tabs)/account' as Href)}>
@@ -68,7 +73,7 @@ export default function Menu() {
       <Pressable onPress={() => router.push('/search' as Href)}>
         <View pointerEvents="none"><SearchField value="" onChange={() => undefined} placeholder={t('menu.search')} /></View>
       </Pressable>
-      {groups.filter((g) => g.items.length).map((g) => (
+      {shown.map((g) => (
         <View key={g.title} style={{ gap: 10 }}>
           <Section title={t(g.title)} />
           {rowsOf(g.items, 3).map((row) => <View key={row[0][0]} style={{ flexDirection: 'row', gap: 10 }}>

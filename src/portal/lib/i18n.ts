@@ -4,6 +4,7 @@ import { getLocales } from "expo-localization";
 import { appAr, appEn } from "../../i18n/app-strings";
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
+import { isLabel, titleCase } from "./title-case";
 const ar: Record<string, string> = {
   "{{label}}: {{days}}": "{{label}}: {{days}}",
   "Target reward paused during unpaid training": "المكافأة متوقفة أثناء التدريب",
@@ -2870,13 +2871,23 @@ export function savedLang(): "ar" | "en" | null {
     return lang === "ar" || lang === "en" ? lang : null;
   } catch { return null; }
 }
+/** English labels in Title Case (owner's team, 2026-12-23), in one place instead of in every text. */
+const titles = {
+  type: "postProcessor" as const, name: "titles",
+  process(value: string, key: string | string[], _options: unknown, translator: { language?: string }) {
+    if (translator.language !== "en" || typeof value !== "string") return value;
+    const k = Array.isArray(key) ? key[key.length - 1] : key;
+    return isLabel(english[k] ?? k) || (english[k] === undefined && isLabel(value)) ? titleCase(value) : value;
+  },
+};
 // eslint-disable-next-line import/no-named-as-default-member
-void i18n.use(initReactI18next).init({
+void i18n.use(titles).use(initReactI18next).init({
   resources: { en: { translation: english }, ar: { translation: ar } },
   lng: savedLang() ?? deviceLang(),
   fallbackLng: "en",
   keySeparator: false,
   interpolation: { escapeValue: false },
+  postProcess: ["titles"],
 });
 export const label = (status: string) =>
   ({

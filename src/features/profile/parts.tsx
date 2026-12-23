@@ -7,7 +7,7 @@ import { randomUUID } from 'expo-crypto';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { errorText, rpc, serverCommand, supabase, useCommand, useRows, usePrimaryAdmin } from '../../portal/lib/api';
-import { dateText, isAdminRole, money, normalizePhone, staffPhone, localPhone, today, type Row } from '../../portal/lib/domain';
+import { cycleName, dateText, isAdminRole, money, normalizePhone, staffPhone, localPhone, today, type Row } from '../../portal/lib/domain';
 import { label } from '../../portal/lib/i18n';
 import { uploadFile } from '../../portal/lib/media-store';
 import { detectProvider, payoutName, payoutProviders, validatePayout, walletPhone, type PayoutMethod } from '../../portal/lib/payout';
@@ -87,7 +87,7 @@ export function StaffGrowthDetails({ profileId, canManage }: { profileId: string
       {g.cycles ? <>
         <Card>
           <Txt v="h3">{t('Average stars by pay cycle')}</Txt>
-          {g.cycles.length ? g.cycles.map((cy) => <HRow key={cy.starts_on} style={{ justifyContent: 'space-between' }}><View style={{ flex: 1 }}><Txt v="small" style={{ fontFamily: font.bold }}>{range(cy.starts_on, cy.ends_on)}</Txt><Txt v="xs" color={c.inkMuted}>{t('Days with stars: {{number}}', { number: new Intl.NumberFormat(i18n.language).format(cy.rated_days) })}</Txt></View><Stars value={cy.average} /></HRow>)
+          {g.cycles.length ? g.cycles.map((cy) => <HRow key={cy.starts_on} style={{ justifyContent: 'space-between' }}><View style={{ flex: 1 }}><Txt v="small" style={{ fontFamily: font.bold }}>{cycleName(cy, i18n.language)}</Txt><Txt v="xs" color={c.inkMuted}>{t('Days with stars: {{number}}', { number: new Intl.NumberFormat(i18n.language).format(cy.rated_days) })}</Txt></View><Stars value={cy.average} /></HRow>)
             : <Txt v="small" color={c.inkMuted}>{t('No stars yet.')}</Txt>}
         </Card>
         <Card>
@@ -396,7 +396,7 @@ export function MyRatings() {
       <Card>
         <HRow style={{ justifyContent: 'space-between' }}>
           <Pressable hitSlop={8} onPress={() => shift(-1)}><Icon name="chevron-back" size={22} color={c.ink} /></Pressable>
-          <Txt v="bodyBold">{t('{{start}} to {{end}}', { start: dateText(cycle.starts_on, i18n.language), end: dateText(cycle.ends_on, i18n.language) })}</Txt>
+          <Txt v="bodyBold">{cycleName(cycle, i18n.language)}</Txt>
           <Pressable hitSlop={8} onPress={() => shift(1)}><Icon name="chevron-forward" size={22} color={c.ink} /></Pressable>
         </HRow>
         <Txt v="h3">{t('My rating this cycle')}</Txt>

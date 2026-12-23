@@ -42,7 +42,7 @@ function CallView({ a }: { a: ActiveCall }) {
     : a.phase === 'failed' ? a.failure || t('The connection stopped')
       : a.phase === 'reconnecting' || a.peerAway ? t('Reconnecting…')
         : a.phase === 'in' && a.connectedAt ? clockText(Math.floor((now - a.connectedAt) / 1000))
-          : a.outgoing && a.call?.status !== 'live' ? t('Calling…') : t('Connecting…');
+          : a.outgoing && a.call?.status !== 'live' ? t(a.rangFor && a.rangFor === a.call?.id ? 'calls.ringing' : 'Calling…') : t('Connecting…');
   const self = a.tiles.find((x) => x.self);
   const others = a.tiles.filter((x) => !x.self);
   const screens = a.tiles.filter((x) => x.screen);
@@ -119,14 +119,14 @@ function CallView({ a }: { a: ActiveCall }) {
         </View>
       ) : a.phase === 'ended' ? <View style={{ height: barH }} /> : (
         <View style={{ height: barH, justifyContent: 'center', gap: 14, paddingHorizontal: Math.max(10, width > 420 ? 30 : 10) }}>
-          <Row style={{ justifyContent: 'space-evenly', alignItems: 'flex-start' }}>
+          <Row gap={2} style={{ justifyContent: 'space-evenly', alignItems: 'flex-start' }}>
             {a.camera ? <Round small icon="switch-camera" disabled={!ready} label={t('Switch camera')} onPress={actions.flip} /> : null}
             <Round small icon={a.sharing ? 'screen-share-off' : 'monitor-up'} on={a.sharing} disabled={!ready} label={t(a.sharing ? 'Stop sharing' : 'Share the screen')} onPress={() => void share()} />
             <Round small icon="user-plus" disabled={!a.call || inCall.size + 1 >= MAX_PEOPLE} label={t('Add people')} onPress={() => setAdding(true)} />
             <Round small icon="circle-dot" on={a.recording} disabled={!a.room || a.recordBusy} label={t(a.recording ? 'Stop recording' : 'Record the call')} onPress={() => void actions.toggleRecord()} red={a.recording} />
             <Round small icon="gauge" on={a.saveData} disabled={!ready} label={t('Save data')} onPress={actions.toggleSaveData} />
           </Row>
-          <Row style={{ justifyContent: 'space-evenly', alignItems: 'flex-start' }}>
+          <Row gap={2} style={{ justifyContent: 'space-evenly', alignItems: 'flex-start' }}>
             <Round icon={a.mic ? 'mic' : 'mic-off'} off={!a.mic} label={t(a.mic ? 'calls.micOn' : 'calls.micOff')} hint={t(a.mic ? 'Mute' : 'Unmute')} onPress={() => void actions.toggleMic()} />
             <Round icon="volume-2" on={a.speaker} label={t(a.speaker ? 'calls.speakerOn' : 'calls.speakerOff')} hint={t(a.speaker ? 'Phone earpiece' : 'Speaker')} onPress={() => void actions.toggleSpeaker()} />
             <Round icon={a.camera ? 'video' : 'video-off'} on={a.camera} disabled={!ready} label={t(a.camera ? 'Camera off' : 'Camera on')} onPress={() => void actions.toggleCamera()} />
@@ -178,7 +178,7 @@ function Round({ icon, onPress, off, on, danger, red, label, hint, disabled, sma
   const size = small ? 46 : 66;
   const solid = danger || red;
   return (
-    <View style={{ alignItems: 'center', gap: 5, width: small ? 66 : 84 }}>
+    <View style={{ alignItems: 'center', gap: 5, flex: 1, minWidth: 0 }}>
       <Pressable accessibilityRole="button" accessibilityLabel={hint ?? label} accessibilityState={{ selected: !!on, disabled: !!disabled }} disabled={disabled} onPress={onPress} hitSlop={4}
         style={({ pressed }) => ({ width: size, height: size, borderRadius: size / 2, opacity: disabled ? 0.4 : pressed ? 0.75 : 1, alignItems: 'center', justifyContent: 'center', backgroundColor: solid ? '#E00505' : on || off ? '#fff' : 'rgba(255,255,255,0.18)' })}>
         <Icon name={icon} size={small ? 20 : 29} color={solid ? '#fff' : off ? '#E00505' : on ? '#1B1416' : '#fff'} />

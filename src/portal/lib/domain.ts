@@ -180,12 +180,19 @@ export const money = (
   amount: number | string,
   currency = "EGP",
   locale = "en",
-) =>
-  new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-EG", {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 2,
-  }).format(Number(amount || 0));
+  /** Unit prices (0.35 EGP a bag) keep their piasters. */
+  exact = false,
+) => {
+  // Owner rule 2026-12-23: the currency comes after the number, thousands separated, no decimals.
+  const value = Number(amount || 0);
+  const number = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB", { maximumFractionDigits: exact ? 2 : 0 }).format(exact ? value : Math.round(value) || 0);
+  return `${number}\u00A0${currency === "EGP" && locale === "ar" ? "ج.م" : currency}`;
+};
+/** A work cycle is called by the month it ends in: 26 Nov - 25 Dec 2026 is "Dec 2026". */
+export const cycleName = (cycle: { ends_on?: string } | null | undefined, locale = "en") =>
+  cycle?.ends_on
+    ? new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { timeZone: "UTC", month: locale === "ar" ? "long" : "short", year: "numeric" }).format(new Date(`${cycle.ends_on.slice(0, 10)}T12:00:00Z`))
+    : "—";
 export const dateText = (v: string | undefined, locale = "en", time = false) =>
   v
     ? new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {

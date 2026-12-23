@@ -1,0 +1,31 @@
+import { useQuery } from '@tanstack/react-query';
+import { serverCommand } from '../../portal/lib/api';
+
+type Counts = { merchants: number; products: number | null; followups?: number | null };
+export type TeamStats = {
+  as_of: string;
+  totals: { merchants: number; onboarded: number; products: number | null };
+  /** Oldest first, the current month included. */
+  months: { month: string; merchants: number; products: number | null }[];
+  /** The same days of the month before, for a fair comparison with a month that is still running. */
+  previous_same_days: { merchants: number; products: number | null };
+  stores: { store_id: string; name_ar: string; name_en: string; products: number }[];
+  stores_count: number;
+  staff: (Counts & { staff_key: string; previous: Counts })[];
+};
+
+/** Products and follow-ups per month. Hug may not have this action yet: the page then shows merchants only. */
+export function useTeamStats(enabled = true) {
+  return useQuery({ queryKey: ['team-stats'], queryFn: async () => {
+    const r = await serverCommand<Partial<TeamStats> | null>('team_stats', {});
+    // Anything but the expected answer counts as "not available": the home page must never break over it.
+    if (!r?.totals || !Array.isArray(r.months) || !Array.isArray(r.stores) || !Array.isArray(r.staff) || !r.previous_same_days) throw new Error('TEAM_STATS_UNAVAILABLE');
+    return r as TeamStats;
+  }, enabled, staleTime: 300_000, retry: false });
+}
+
+/** Change against an earlier number: null when there is nothing to compare, Infinity when it started from zero. */
+export const change = (now: number, before: number) => (before ? Math.round(((now - before) / before) * 100) : now ? Infinity : null);
+
+/** The month before "2026-12" is "2026-11". */
+export const monthBefore = (month: string) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 2, 1)).toISOString().slice(0, 7);

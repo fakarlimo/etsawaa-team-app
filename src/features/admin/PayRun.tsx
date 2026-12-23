@@ -16,13 +16,14 @@ import { useSession } from '../../state/session';
 import { useTheme } from '../../theme/ThemeProvider';
 import { font } from '../../theme/tokens';
 import { Button, Card, Empty, Icon, Progress, Row as HRow, Tag, Txt } from '../../ui/primitives';
-import { CheckCircle } from '../../ui/controls';
+import { CheckCircle, StatTile } from '../../ui/controls';
 import { CycleNav } from '../../ui/data';
 import { Picker } from '../../ui/Picker';
 import { Screen } from '../../ui/Screen';
 import { askText, confirmAction } from '../../ui/confirm';
 import { PaymentReceipt, TransferSheet } from '../payout/receipts';
 import { trainingPayLines } from '../payroll/Earnings';
+import { targetFor } from '../staff/target';
 import { TrainingBadge } from '../profile/parts';
 import { PersonAvatar } from '../team/parts';
 
@@ -49,6 +50,7 @@ export function PayRunPage({ kind = 'payroll' }: { kind?: Kind }) {
   const statements = useRows('statements').data ?? [];
   const obligations = useRows('financial_obligations').data ?? [];
   const payments = useRows('payments').data ?? [];
+  const adjustments = useRows('employee_adjustments').data ?? [];
   const payoutMethods = useRows('payout_methods').data ?? [];
   const [transfer, setTransfer] = useState<Line | null>(null);
   const primary = usePrimaryAdmin();
@@ -157,13 +159,10 @@ export function PayRunPage({ kind = 'payroll' }: { kind?: Kind }) {
         {reward ? <TargetReview cycle={cycle} /> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {([[t(ended ? (reward ? 'Total rewards' : 'Total salaries') : 'Estimated total'), egp(total)], [t('Paid'), egp(paidTotal)], [t('Remaining to pay'), egp(dueTotal)], [t('Employees'), t('{{paid}} of {{total}} received', { paid: paidCount, total: lines.length })]] as const).map(([k, v]) => (
-            <Card key={k} tight style={{ flexBasis: '47%', flexGrow: 1 }}><Txt v="xs" color={c.inkMuted}>{k}</Txt><Txt v="bodyBold">{v}</Txt></Card>
+            <StatTile key={k} label={k} value={v} />
           ))}
-          {!reward ? <Card tight style={{ flexBasis: '100%' }}>
-            <Txt v="xs" color={c.inkMuted}>{t('Advances deducted this cycle')}</Txt>
-            <Txt v="bodyBold">{egp(lines.reduce((n, l) => n + Number(l.data?.advances_total || 0), 0))}</Txt>
-            <Txt v="xs" color={c.inkMuted}>{t('Employees')}: {lines.filter((l) => Number(l.data?.advances_total) > 0).length} · {t('Advance carry total', { amount: egp(lines.reduce((n, l) => n + Number(l.data?.advances_carried || 0), 0)) })}</Txt>
-          </Card> : null}
+          {!reward ? <StatTile style={{ flexBasis: '100%' }} label={t('Advances deducted this cycle')} value={egp(lines.reduce((n, l) => n + Number(l.data?.advances_total || 0), 0))}
+            sub={`${t('Employees')}: ${lines.filter((l) => Number(l.data?.advances_total) > 0).length} · ${t('pay.carryTotal', { amount: egp(lines.reduce((n, l) => n + Number(l.data?.advances_carried || 0), 0)) })}`} /> : null}
         </View>
         <Progress value={total ? paidTotal / total : 0} tone="ok" />
         {review.length ? <Alert tone="warn" icon="triangle-alert">
@@ -181,7 +180,11 @@ export function PayRunPage({ kind = 'payroll' }: { kind?: Kind }) {
           const required = cycle.starts_on >= ratingSettings.enabled_from && !!summary && !(l.data?.fully_unpaid_training && l.data?.pay_mode !== 'commission');
           const m = payoutMethods.find((x) => x.profile_id === l.person.id && x.slot === 'primary');
           const commission = l.data?.pay_mode === 'commission';
-          const extra = Math.max(0, (Number(l.data?.approved_merchants) || 0) - (Number(l.data?.target) || 0));
+          const target = targetFor(l.person, l.data?.target);
+          const extra = target ? Math.max(0, (Number(l.data?.approved_merchants) || 0) - target) : 0;
+          // Bonuses are paid with the rewards, so the salary card shows them apart from the net salary.
+          const bonus = adjustments.filter((a) => a.kind === 'bonus' && a.employee_id === l.person.id && a.cycle_id === cycle.id).reduce((n, a) => n + Number(a.amount || 0), 0);
+          const expected = l.data?.expected_amount;
           const training = [
             ...trainingPayLines(l.data).map(([k, n]) => t('{{label}}: {{days}}', { label: t(k), days: new Intl.NumberFormat(i18n.language).format(n) })),
             ...(l.data?.fully_unpaid_training && !commission ? [t('No base salary: whole cycle in unpaid training')] : []),
@@ -207,16 +210,19 @@ export function PayRunPage({ kind = 'payroll' }: { kind?: Kind }) {
               </HRow>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                 {reward ? <>
-                  <PayFigure label="Merchants / target" value={commission ? '—' : `${Number(l.data?.approved_merchants) || 0} / ${Number(l.data?.target) || 0}`}
-                    notes={!commission && extra > 0 ? [t('{{count}} above target', { count: extra })] : []} />
+                  <PayFigure label={target || commission ? 'Merchants / target' : 'Approved merchants'} value={commission ? '—' : target ? `${Number(l.data?.approved_merchants) || 0} / ${target}` : String(Number(l.data?.approved_merchants) || 0)}
+                    notes={commission ? [] : !target ? [t('pay.noTarget')] : extra > 0 ? [t('{{count}} above target', { count: extra })] : []} />
                   <PayFigure label="Bonuses" value={egp(l.data?.bonuses)} notes={[...training, ...(l.data?.training_reward_blocked ? [t('Target reward paused during unpaid training')] : [])]} />
                 </> : <>
                   <PayFigure label={commission ? 'Merchants × commission' : 'Paid days'}
                     value={commission ? `${l.data?.approved_merchants ?? 0} × ${egp(l.data?.commission)}` : l.data?.paid_days !== undefined ? `${l.data.paid_days} / ${l.data.eligible_days}` : '—'} notes={training} />
+                  <PayFigure label="Bonus" value={bonus ? egp(bonus) : '—'} notes={bonus ? [t('pay.withRewards', { date: dateText(cycle.incentive_due_on, i18n.language) })] : []} tone={bonus ? 'green' : undefined} />
                   <PayFigure label="Penalties" value={Number(l.data?.penalties) ? egp(l.data?.penalties) : '—'} notes={penaltyNotes} tone={Number(l.data?.penalties) ? 'red' : undefined} />
                   <PayFigure label="Salary advances" value={Number(l.data?.advances_total) > 0 ? egp(l.data?.advances_total) : '—'} notes={advanceNotes} tone={Number(l.data?.advances_total) > 0 ? 'amber' : undefined} />
+                  {commission || l.data?.base_salary === undefined ? null : <PayFigure label="pay.fullCycle" value={egp(l.data.base_salary)}
+                    notes={!ended && expected !== undefined && Number(expected) !== Number(l.data.base_salary) ? [t('pay.expected', { amount: egp(expected) })] : []} />}
                 </>}
-                <View style={{ flexBasis: '47%', flexGrow: 1, backgroundColor: c.red, borderRadius: 14, padding: 10, gap: 2 }}>
+                <View style={{ flexBasis: '47%', flexGrow: 1, backgroundColor: c.red, borderRadius: 14, padding: 10, gap: 2, alignItems: 'center', justifyContent: 'center' }}>
                   <Txt v="xs" color="rgba(255,255,255,0.85)">{t(reward ? 'Incentive total' : 'Net salary')}</Txt>
                   <Txt v="h3" color="#fff">{egp(fixedAmount(l))}</Txt>
                   {l.change === null || l.change === undefined ? <Txt v="xs" color="rgba(255,255,255,0.8)">{t('First cycle')}</Txt>
@@ -262,17 +268,17 @@ function PayStatus({ tone, text, reasons, explain }: { tone: 'ok' | 'blue' | 'wa
 }
 
 /** One figure tile on a pay card; long notes show one line each and open with "+N more" (as the website). */
-function PayFigure({ label, value, notes = [], tone }: { label: string; value: string; notes?: string[]; tone?: 'red' | 'amber' }) {
+function PayFigure({ label, value, notes = [], tone }: { label: string; value: string; notes?: string[]; tone?: 'red' | 'amber' | 'green' }) {
   const { t } = useTranslation();
   const { c } = useTheme();
   const [open, setOpen] = useState(false);
   const shown = open ? notes : notes.slice(0, 1);
-  const fg = tone === 'red' ? c.brand : tone === 'amber' ? c.warn : c.ink;
+  const fg = tone === 'red' ? c.brand : tone === 'amber' ? c.warn : tone === 'green' ? c.ok : c.ink;
   return (
-    <View style={{ flexBasis: '47%', flexGrow: 1, backgroundColor: c.cardAlt, borderRadius: 14, padding: 10, gap: 2 }}>
-      <Txt v="xs" color={c.inkMuted}>{t(label)}</Txt>
+    <View style={{ flexBasis: '47%', flexGrow: 1, backgroundColor: c.cardAlt, borderRadius: 14, padding: 10, gap: 2, alignItems: 'center' }}>
+      <Txt v="xs" center color={c.inkMuted}>{t(label)}</Txt>
       <Txt v="bodyBold" color={fg}>{value}</Txt>
-      {shown.map((note, i) => <Txt key={i} v="xs" color={c.inkMuted} lines={open ? undefined : 1}>{note}</Txt>)}
+      {shown.map((note, i) => <Txt key={i} v="xs" color={c.inkMuted} center lines={open ? undefined : 2}>{note}</Txt>)}
       {notes.length > 1 ? <Txt v="xs" color={c.blue} style={{ fontFamily: font.bold }} onPress={() => setOpen((x) => !x)}>{open ? t('Show less') : t('+{{count}} more', { count: notes.length - 1 })}</Txt>
         : notes.length === 1 && notes[0].length > 40 && !open ? <Txt v="xs" color={c.blue} style={{ fontFamily: font.bold }} onPress={() => setOpen(true)}>{t('Show all')}</Txt> : null}
     </View>
@@ -326,11 +332,11 @@ function TargetReview({ cycle }: { cycle: Row }) {
               <Tag tone={x.excluded ? 'gray' : waiting ? 'warn' : 'ok'} text={x.excluded ? t('Excluded') : waiting ? t('Waiting for review') : t('Accepted')} />
             </HRow>
             {x.excluded && x.exclusion_reason ? <Txt v="xs" color={c.inkMuted}>{x.exclusion_reason}</Txt> : null}
-            <HRow gap={8} style={{ flexWrap: 'wrap' }}>
-              {b?.store_url ? <Button small kind="ghost" icon="external-link" title={t('View details')} onPress={() => void Linking.openURL(b.store_url)} /> : null}
-              {waiting ? <Button small kind="soft" title={t('Accept')} disabled={mutation.isPending} onPress={() => accept([x.business_id])} /> : null}
-              {!x.settled && !x.excluded ? <Button small kind="ghost" title={t('Exclude')} disabled={mutation.isPending} onPress={() => void exclude(x)} /> : null}
-              {!x.settled && x.excluded ? <Button small kind="ghost" title={t('Reinstate')} disabled={mutation.isPending} onPress={() => mutation.mutate({ action: 'exclude_credit', payload: { business_id: x.business_id, excluded: false, reason: t('Reinstated') } })} /> : null}
+            <HRow gap={6}>
+              {b?.store_url ? <Button small kind="ghost" style={{ flex: 1.3, paddingHorizontal: 4 }} title={t('View details')} onPress={() => void Linking.openURL(b.store_url)} /> : null}
+              {waiting ? <Button small kind="soft" style={{ flex: 1, paddingHorizontal: 4 }} title={t('Accept')} disabled={mutation.isPending} onPress={() => accept([x.business_id])} /> : null}
+              {!x.settled && !x.excluded ? <Button small kind="ghost" style={{ flex: 1, paddingHorizontal: 4 }} title={t('Exclude')} disabled={mutation.isPending} onPress={() => void exclude(x)} /> : null}
+              {!x.settled && x.excluded ? <Button small kind="ghost" style={{ flex: 1, paddingHorizontal: 4 }} title={t('Reinstate')} disabled={mutation.isPending} onPress={() => mutation.mutate({ action: 'exclude_credit', payload: { business_id: x.business_id, excluded: false, reason: t('Reinstated') } })} /> : null}
             </HRow>
           </View>
         );

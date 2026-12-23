@@ -15,20 +15,24 @@ import androidx.core.app.Person
 /** The incoming-call notification: our ringtone on repeat, full screen on a locked phone, Answer and Decline. */
 object CallNotifications {
   // A channel's sound cannot change after it is made, so a new ringtone needs a new channel id.
-  private const val CHANNEL = "etsawaa_calls_ring_v1"
+  // v1 was made without our ringtone (the release build had dropped the file), so those phones kept their own ring.
+  private const val CHANNEL = "etsawaa_calls_ring_v2"
+  private const val OLD_CHANNEL = "etsawaa_calls_ring_v1"
   private const val RING_MS = 45_000L
 
   fun idOf(callId: String) = 0x5ca11 xor callId.hashCode()
 
-  private fun ringtone(context: Context): Uri? {
-    val res = context.resources.getIdentifier("etsawaa_ringtone", "raw", context.packageName)
-    return if (res == 0) null else Uri.parse("android.resource://${context.packageName}/$res")
-  }
+  /** By name, not by number: the channel keeps this address, and resource numbers change with every build. */
+  fun sound(context: Context, res: Int): Uri =
+    Uri.parse("android.resource://${context.packageName}/raw/${context.resources.getResourceEntryName(res)}")
+
+  private fun ringtone(context: Context): Uri = sound(context, R.raw.etsawaa_ringtone)
 
   private fun ensureChannel(context: Context) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
     val nm = context.getSystemService(NotificationManager::class.java)
     if (nm.getNotificationChannel(CHANNEL) != null) return
+    nm.deleteNotificationChannel(OLD_CHANNEL)
     val ch = NotificationChannel(CHANNEL, context.getString(R.string.etsawaa_calls_channel), NotificationManager.IMPORTANCE_HIGH)
     ch.description = context.getString(R.string.etsawaa_calls_channel_info)
     ch.enableVibration(true)
@@ -36,7 +40,7 @@ object CallNotifications {
     ch.lockscreenVisibility = NotificationCompat.VISIBILITY_PUBLIC
     val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
       .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
-    ch.setSound(ringtone(context) ?: android.provider.Settings.System.DEFAULT_RINGTONE_URI, attrs)
+    ch.setSound(ringtone(context), attrs)
     nm.createNotificationChannel(ch)
   }
 
@@ -84,7 +88,7 @@ object CallNotifications {
       .setContentIntent(full)
       .setFullScreenIntent(full, true)
       .setColor(0xFFE00505.toInt())
-    ringtone(context)?.let { builder.setSound(it, android.media.AudioManager.STREAM_RING) }
+    builder.setSound(ringtone(context), android.media.AudioManager.STREAM_RING)
     val styled = runCatching {
       val person = Person.Builder().setName(title).setImportant(true).build()
       builder.setStyle(NotificationCompat.CallStyle.forIncomingCall(person, decline, answer).setIsVideo(kind == "video"))

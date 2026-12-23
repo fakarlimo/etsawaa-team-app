@@ -6,7 +6,6 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
-import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -22,7 +21,7 @@ object Notices {
   const val CHANNEL = "etsawaa_notices_v1"
   private const val TAG = "etsawaa_notice"
 
-  private fun tone(context: Context) = Uri.parse("android.resource://${context.packageName}/${R.raw.etsawaa_notice}")
+  private fun tone(context: Context) = CallNotifications.sound(context, R.raw.etsawaa_notice)
 
   fun ensureChannel(context: Context) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return

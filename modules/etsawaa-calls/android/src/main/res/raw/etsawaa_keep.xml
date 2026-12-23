@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The release build drops files it thinks are unused: keep our sounds and the call icon. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+  tools:keep="@raw/etsawaa_ringtone,@raw/etsawaa_notice,@drawable/etsawaa_call_icon" />

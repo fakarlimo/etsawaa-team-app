@@ -21,8 +21,11 @@ const runtime = process.env.OTA_RUNTIME || config.version;
 config.version = runtime; // older installs keep showing their own version in Settings
 if (!/^\d+\.\d+\.\d+$/.test(runtime)) throw new Error(`Unexpected runtime version ${runtime}`);
 
-rmSync(dist, { recursive: true, force: true });
-execSync(`npx expo export --platform ios --platform android --output-dir dist-ota`, { stdio: 'inherit' });
+// OTA_REUSE=1 uses the bundles of the run just before (same code, next runtime) instead of building again.
+if (!process.env.OTA_REUSE) {
+  rmSync(dist, { recursive: true, force: true });
+  execSync(`npx expo export --platform ios --platform android --output-dir dist-ota`, { stdio: 'inherit' });
+}
 const metadata = JSON.parse(readFileSync(join(dist, 'metadata.json'), 'utf8'));
 
 const types = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', ttf: 'font/ttf', otf: 'font/otf', json: 'application/json', mp3: 'audio/mpeg', wav: 'audio/wav', mp4: 'video/mp4' };

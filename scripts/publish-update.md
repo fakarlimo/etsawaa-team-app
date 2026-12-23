@@ -88,3 +88,14 @@ The calls code checks whether the native ring module exists, so the same bundle 
 icon until the owner asks for a new IPA. Publish every over-the-air update for 3.6.0 (default),
 `OTA_RUNTIME=3.5.0` (Android phones that have not installed 3.6.0 yet) and `OTA_RUNTIME=3.4.0`
 (iPhones). Upload `files/` first, then the manifests.
+
+## Four runtimes since 3.7.0 (2026-12-23)
+
+3.7.0 (build 26) is a full build for Android and iPhone: calls ring outside the app, the call service,
+our own notification tone. `latest.json` offers both files again. Publish every over-the-air update for
+3.7.0 (default), 3.6.0, 3.5.0 and 3.4.0. The bundles are the same, so build them once:
+
+1. `node scripts/ota-publish.mjs`
+2. `OTA_REUSE=1 OTA_RUNTIME=3.6.0 node scripts/ota-publish.mjs`, then 3.5.0 and 3.4.0 the same way.
+
+New native functions must stay optional in JavaScript (`callsNative?.fn?.()`), because older installs lack them.

@@ -6,21 +6,29 @@ const RINGTONE = require('../../../assets/sounds/ringtone.mp3');
 const RINGBACK = require('../../../assets/sounds/ringback.mp3');
 
 let player: AudioPlayer | null = null;
+/** iPhone: removing the ringback player switches the whole audio session off, so it waits until the call is over. */
+let held: AudioPlayer | null = null;
+let holds = false;
 let buzz: ReturnType<typeof setInterval> | undefined;
 
-function play(source: number, loudly: boolean) {
-  stop();
-  void setAudioModeAsync({ playsInSilentMode: loudly, interruptionMode: 'duckOthers', shouldPlayInBackground: false }).catch(() => undefined);
+function drop(p: AudioPlayer) { try { p.pause(); p.remove(); } catch { /* already gone */ } }
+
+function play(source: number, volume: number, hold: boolean) {
   try {
-    player = createAudioPlayer(source);
+    player = createAudioPlayer(source, { keepAudioSessionActive: hold });
+    holds = hold;
     player.loop = true;
-    player.volume = loudly ? 1 : 0.6;
+    player.volume = volume;
     player.play();
   } catch { player = null; }
 }
 
 function stop() {
-  if (player) { try { player.pause(); player.remove(); } catch { /* already gone */ } player = null; }
+  if (player) {
+    if (holds) { try { player.pause(); } catch { /* already gone */ } if (held) drop(held); held = player; }
+    else drop(player);
+    player = null;
+  }
   if (buzz) { clearInterval(buzz); buzz = undefined; }
   Vibration.cancel();
 }
@@ -28,11 +36,21 @@ function stop() {
 export const ringer = {
   /** Incoming: ringtone on repeat plus vibration, until answered, declined or stopped. */
   ring() {
-    play(RINGTONE, true);
+    stop();
+    void setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'duckOthers', shouldPlayInBackground: false }).catch(() => undefined);
+    play(RINGTONE, 1, false);
     if (Platform.OS === 'android') Vibration.vibrate([0, 800, 600], true);
     else { Vibration.vibrate(); buzz = setInterval(() => Vibration.vibrate(), 1400); }
   },
-  /** Outgoing: the ringback tone while the other side rings. */
-  ringback() { play(RINGBACK, false); },
+  /**
+   * Outgoing: the ringback tone while the other side rings. The call's microphone is already on, so on
+   * iPhone this must never change the audio session: another category silences the microphone.
+   */
+  ringback() {
+    stop();
+    play(RINGBACK, 0.6, Platform.OS === 'ios');
+  },
   stop,
+  /** After the call has ended. */
+  release() { if (held) { drop(held); held = null; } },
 };

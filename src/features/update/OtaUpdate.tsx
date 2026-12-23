@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Popup } from '../../ui/Overlays';
 import { Button, Icon, Txt } from '../../ui/primitives';
+import { useCalls } from '../calls/callStore';
 import { useMeetingCall } from '../meetings/meetingCall';
 
 /**
@@ -19,8 +20,9 @@ export function OtaUpdate() {
   const { c } = useTheme();
   const { isUpdatePending } = Updates.useUpdates();
   const [later, setLater] = useState(false);
-  // Never restart in the middle of a meeting; the offer waits until the call is over.
-  const inCall = useMeetingCall((s) => !!s.call?.room);
+  // Never restart in the middle of a meeting or a call; the offer waits until the call is over.
+  const inMeeting = useMeetingCall((s) => !!s.call?.room);
+  const inCall = useCalls((s) => !!s.active) || inMeeting;
 
   useEffect(() => {
     if (!Updates.isEnabled) return;

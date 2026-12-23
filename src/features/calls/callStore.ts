@@ -1,6 +1,6 @@
 import { PermissionsAndroid, Platform } from 'react-native';
 import { router, type Href } from 'expo-router';
-import { AudioSession, AndroidAudioTypePresets } from '@livekit/react-native';
+import { AudioSession, AndroidAudioTypePresets, setupIOSAudioManagement } from '@livekit/react-native';
 import {
   ConnectionQuality, DisconnectReason, Room, RoomEvent, Track, TrackEvent, VideoPresets, VideoQuality,
   type LocalTrack, type Participant, type RemoteTrackPublication, type TrackPublication,
@@ -40,7 +40,7 @@ type Target = { chat_id?: string; people?: string[]; label: string };
 type Store = {
   active: ActiveCall | null;
   start: (target: Target, kind: CallKind, record?: boolean) => Promise<void>;
-  answer: (call: Call | { id: string; kind?: CallKind; label?: string }, record?: boolean, voiceOnly?: boolean) => Promise<void>;
+  answer: (call: Call | { id: string; kind?: CallKind; label?: string }, record?: boolean, voiceOnly?: boolean) => Promise<boolean>;
   hangup: () => void;
   sync: (calls: Call[]) => void;
   toggleMic: () => Promise<void>;
@@ -51,7 +51,7 @@ type Store = {
   toggleScreen: (showPicker: () => Promise<void>) => Promise<void>;
   toggleRecord: () => Promise<void>;
   add: (people: string[]) => Promise<void>;
-  rejoin: () => Promise<void>;
+  rejoin: (auto?: boolean) => Promise<void>;
   close: () => void;
 };
 
@@ -106,7 +106,33 @@ let awayTimer: ReturnType<typeof setTimeout> | undefined;
 let weakTimer: ReturnType<typeof setTimeout> | undefined;
 let closeTimer: ReturnType<typeof setTimeout> | undefined;
 let missing = 0;
+let missingSince = 0;
 let busy = false;
+/** Each start, answer, retry or hang up takes a new number, so a late server answer cannot touch a newer call. */
+let turn = 0;
+let autoRetries = 0;
+
+/**
+ * Where the other people are heard. iPhone: LiveKit's own session setup always prefers the loudspeaker,
+ * so its setup is replaced on every change. Android: a connected headset or Bluetooth always comes first.
+ */
+async function routeAudio(speaker: boolean, running: boolean) {
+  if (Platform.OS === 'ios') {
+    setupIOSAudioManagement(speaker);
+    if (!running) return;
+    await AudioSession.setAppleAudioConfiguration({
+      audioCategory: 'playAndRecord',
+      audioCategoryOptions: ['mixWithOthers', 'allowBluetooth', 'allowBluetoothA2DP', 'allowAirPlay', ...(speaker ? ['defaultToSpeaker' as const] : [])],
+      audioMode: speaker ? 'videoChat' : 'voiceChat',
+    }).catch(() => undefined);
+    await AudioSession.selectAudioOutput(speaker ? 'force_speaker' : 'default').catch(() => undefined);
+    return;
+  }
+  if (!running) return;
+  const outputs = await AudioSession.getAudioOutputs().catch(() => [] as string[]);
+  const quiet = ['bluetooth', 'headset', 'earpiece'].find((x) => outputs.includes(x)) ?? 'earpiece';
+  await AudioSession.selectAudioOutput(speaker ? 'speaker' : quiet).catch(() => undefined);
+}
 
 function clearTimers() {
   [ringOutTimer, awayTimer, weakTimer, closeTimer].forEach((x) => x && clearTimeout(x));
@@ -120,6 +146,7 @@ export const useCalls = create<Store>((set, get) => {
   /** Stop media and show the end state for a moment, then close the call screen. */
   const finish = (endText = '', leaveRoom = true) => {
     const a = get().active;
+    turn++;
     clearTimers();
     ringer.stop();
     dispose?.(leaveRoom);
@@ -129,11 +156,14 @@ export const useCalls = create<Store>((set, get) => {
     closeTimer = setTimeout(() => get().close(), 1600);
   };
 
-  const join = (call: Call, access: CallAccess, outgoing: boolean, startMic = true, voiceOnly = false) => {
+  const join = (call: Call, access: CallAccess, outgoing: boolean) => {
     const before = get().active;
     const kind = call.kind;
     const saveData = before?.saveData ?? false;
-    const camOn = before?.room ? before.camera : kind === 'video' && !saveData && !voiceOnly;
+    // start, answer and retry all put the wanted microphone, camera and speaker in the store first.
+    const camOn = !!before?.camera && !saveData;
+    clearTimers();
+    ringer.stop();
     dispose?.(true);
     const room = new Room({
       adaptiveStream: true,
@@ -163,7 +193,7 @@ export const useCalls = create<Store>((set, get) => {
       const a = get().active;
       if (a?.room !== room) return;
       const tiles = [tileOf(local, speaking, true, a.call), ...others().map((p) => tileOf(p, speaking, false, a.call))];
-      update({ tiles, ...(ready ? { mic: local.isMicrophoneEnabled, camera: local.isCameraEnabled } : {}) });
+      update({ tiles, ...(ready ? { camera: local.isCameraEnabled } : {}) });
     };
     const lowLayers = (on: boolean) => {
       for (const p of room.remoteParticipants.values()) {
@@ -178,7 +208,13 @@ export const useCalls = create<Store>((set, get) => {
       if (ringOutTimer) { clearTimeout(ringOutTimer); ringOutTimer = undefined; }
       ringer.stop();
       const a = get().active;
-      update({ peerAway: false, ...(a && (a.phase === 'ringing' || a.phase === 'connecting') && ready ? { phase: 'in', connectedAt: a.connectedAt ?? Date.now() } : {}) });
+      if (!ready || !a) return;
+      update({ peerAway: false, connectedAt: a.connectedAt ?? Date.now(), ...(a.phase === 'ringing' || a.phase === 'connecting' ? { phase: 'in' as const } : {}) });
+    };
+    /** One to one: the other person is not in the room. Give them 25 seconds, then end the call. */
+    const waitForPeer = () => {
+      if (awayTimer) return;
+      awayTimer = setTimeout(() => { awayTimer = undefined; if (current() && !others().length) get().hangup(); }, 25_000);
     };
     const screenEnded = () => { if (current()) update({ sharing: false }); };
     const watchScreen = () => {
@@ -197,9 +233,11 @@ export const useCalls = create<Store>((set, get) => {
       .on(RoomEvent.Disconnected, (reason) => {
         if (!current()) return;
         // Answered on another device of mine: this one closes quietly.
-        if (reason === DisconnectReason.DUPLICATE_IDENTITY) { clearTimers(); ringer.stop(); dispose?.(false); dispose = undefined; set({ active: null }); return; }
+        if (reason === DisconnectReason.DUPLICATE_IDENTITY) { turn++; clearTimers(); ringer.stop(); dispose?.(false); dispose = undefined; set({ active: null }); return; }
         if (reason === DisconnectReason.ROOM_DELETED || reason === DisconnectReason.CLIENT_INITIATED) { finish(i18n.t('Call ended'), false); return; }
         clearTimers(); ringer.stop(); dispose?.(false); dispose = undefined;
+        // Weak internet: go back into the same call by itself before asking the person to retry.
+        if (autoRetries < 3) { autoRetries++; void get().rejoin(true); return; }
         update({ phase: 'failed', room: null, tiles: [], failure: i18n.t('The connection stopped') });
       })
       .on(RoomEvent.ParticipantConnected, (p) => { if (!hidden(p)) someoneHere(); refresh(); })
@@ -208,7 +246,7 @@ export const useCalls = create<Store>((set, get) => {
         const a = get().active;
         if (hidden(p) || !a?.call || a.call.is_group || others().length) return;
         update({ peerAway: true });
-        if (!awayTimer) awayTimer = setTimeout(() => { awayTimer = undefined; if (current() && !others().length) get().hangup(); }, 25_000);
+        waitForPeer();
       })
       .on(RoomEvent.TrackSubscribed, (_track, pub) => {
         const a = get().active;
@@ -237,30 +275,33 @@ export const useCalls = create<Store>((set, get) => {
       screenTrack?.off(TrackEvent.Ended, screenEnded);
       room.removeAllListeners();
       const leaving = leaveRoom ? room.disconnect() : Promise.resolve();
-      audioWork = Promise.allSettled([audioWork, leaving]).then(() => AudioSession.stopAudioSession()).catch(() => undefined);
+      audioWork = Promise.allSettled([audioWork, leaving]).then(() => { ringer.release(); return AudioSession.stopAudioSession(); }).catch(() => undefined);
     };
 
-    const speaker = before?.room ? before.speaker : kind === 'video';
+    const speaker = before?.speaker ?? kind === 'video';
     const startingAudio = audioWork.then(async () => {
       if (!current()) return;
-      await AudioSession.configureAudio({ android: { audioTypeOptions: AndroidAudioTypePresets.communication }, ios: { defaultOutput: speaker ? 'speaker' : 'earpiece' } });
+      await routeAudio(speaker, false);
+      await AudioSession.configureAudio({ android: { audioTypeOptions: AndroidAudioTypePresets.communication, preferredOutputList: speaker ? ['bluetooth', 'headset', 'speaker', 'earpiece'] : ['bluetooth', 'headset', 'earpiece', 'speaker'] }, ios: { defaultOutput: speaker ? 'speaker' : 'earpiece' } });
       if (current()) await AudioSession.startAudioSession();
     });
     audioWork = startingAudio.catch(() => undefined);
 
     set({ active: {
-      call, label: before?.label ?? '', kind, outgoing, access, room, phase: 'connecting', connectedAt: null, failure: '', endText: '',
-      tiles: [], mic: startMic, camera: camOn, front: true, sharing: false, speaker, saveData, recording: before?.recording ?? false,
+      call, label: before?.label ?? '', kind, outgoing, access, room, phase: 'connecting', connectedAt: before?.connectedAt ?? null, failure: '', endText: '',
+      tiles: [], mic: before?.mic ?? true, camera: camOn, front: true, sharing: false, speaker, saveData, recording: before?.recording ?? false,
       recordBusy: false, weak: false, peerAway: false,
     } });
-    missing = 0;
+    missing = 0; missingSince = 0;
 
     if (outgoing && call.status === 'ringing') {
       ringer.ringback();
       ringOutTimer = setTimeout(() => {
         ringOutTimer = undefined;
         const a = get().active;
-        if (!current() || metPeer || a?.call?.status !== 'ringing') return;
+        if (!current() || metPeer) return;
+        // Answered, but their phone is still connecting.
+        if (a?.call?.status !== 'ringing') { if (!a?.call?.is_group) waitForPeer(); return; }
         void callTimeout(call.id).catch(() => undefined);
         finish(i18n.t('No answer'));
       }, Math.max(5_000, RING_MS - (Date.now() - Date.parse(call.created_at || new Date().toISOString()))));
@@ -279,14 +320,20 @@ export const useCalls = create<Store>((set, get) => {
       }
       if (!current()) return;
       const report = (e: unknown) => { if (current()) toast(errorText(e)); };
-      await local.setMicrophoneEnabled(startMic).catch(report);
+      await local.setMicrophoneEnabled(get().active?.mic ?? true).catch(report);
       if (current() && camOn) await local.setCameraEnabled(true).catch(report);
-      if (current()) await AudioSession.selectAudioOutput(Platform.OS === 'ios' ? (speaker ? 'force_speaker' : 'default') : speaker ? 'speaker' : 'earpiece').catch(() => undefined);
+      // iPhone needs the route again once the microphone runs; Android already follows the preferred order.
+      if (current() && Platform.OS === 'ios') await routeAudio(get().active?.speaker ?? speaker, true);
       if (!current()) return;
       ready = true;
+      // Pressed while the call was still connecting.
+      const wanted = get().active;
+      if (wanted && wanted.mic !== local.isMicrophoneEnabled) void local.setMicrophoneEnabled(wanted.mic).catch(report);
+      if (wanted && Platform.OS === 'android' && wanted.speaker !== speaker) void routeAudio(wanted.speaker, true);
       const here = others().length > 0;
       if (here) someoneHere();
-      update({ phase: here || !outgoing ? 'in' : 'ringing', connectedAt: here || !outgoing ? Date.now() : null });
+      update({ phase: here || !outgoing ? 'in' : 'ringing', ...(call.is_group && !outgoing ? { connectedAt: wanted?.connectedAt ?? Date.now() } : {}) });
+      if (!here && !outgoing && !call.is_group) waitForPeer();
       refresh();
     })();
   };
@@ -300,8 +347,13 @@ export const useCalls = create<Store>((set, get) => {
       useMeetingCall.getState().leave(meeting.access);
     }
     const a = get().active;
-    if (a && a.phase !== 'ended' && a.phase !== 'failed') get().hangup();
-    else if (a) get().close();
+    if (a?.call?.id && a.phase !== 'ended') void callLeave(a.call.id).catch(() => undefined);
+    // The caller of freeLine replaces `active` at once; a leftover close timer would end the new call.
+    clearTimers();
+    ringer.stop();
+    dispose?.(true);
+    dispose = undefined;
+    autoRetries = 0;
     return true;
   };
 
@@ -311,6 +363,7 @@ export const useCalls = create<Store>((set, get) => {
     start: async (target, kind, record = false) => {
       if (busy) return;
       busy = true;
+      let mine = 0;
       try {
         const a = get().active;
         if (a && a.phase !== 'ended' && a.phase !== 'failed') { router.navigate(CALL_ROUTE); return; }
@@ -321,45 +374,52 @@ export const useCalls = create<Store>((set, get) => {
           tiles: [], mic: true, camera: kind === 'video', front: true, sharing: false, speaker: kind === 'video', saveData: false, recording: record,
           recordBusy: false, weak: false, peerAway: false,
         } });
+        mine = ++turn;
+        busy = false;
         router.navigate(CALL_ROUTE);
         try {
           const { call, access } = await callStart({ chat_id: target.chat_id, people: target.people, kind, record });
-          if (get().active?.phase !== 'starting') { void callLeave(call.id).catch(() => undefined); return; }
+          if (turn !== mine) { void callLeave(call.id).catch(() => undefined); return; }
           join(call, access, call.started_by === useSession.getState().profile?.id && call.status === 'ringing');
         } catch (e) {
-          update({ phase: 'failed', failure: errorText(e) });
+          if (turn === mine) update({ phase: 'failed', failure: errorText(e) });
         }
-      } finally { busy = false; }
+      } finally { if (!mine) busy = false; }
     },
 
     answer: async (incoming, record = false, voiceOnly = false) => {
-      if (busy) return;
+      if (busy) return false;
       busy = true;
+      let mine = 0;
       ringer.stop();
       callsNative?.cancelCall(incoming.id);
       try {
         const kind = ('kind' in incoming && incoming.kind) || 'audio';
-        if (!(await askCallDevices(kind === 'video' && !voiceOnly))) { toast(i18n.t('Allow the microphone to join the meeting.')); return; }
+        if (!(await askCallDevices(kind === 'video' && !voiceOnly))) { toast(i18n.t('Allow the microphone to answer the call.')); return false; }
         const a = get().active;
-        if (a?.call?.id === incoming.id && a.room) { router.navigate(CALL_ROUTE); return; }
-        if (!(await freeLine())) return;
+        if (a?.call?.id === incoming.id && a.room) { router.navigate(CALL_ROUTE); return true; }
+        if (!(await freeLine())) return false;
         const label = 'members' in incoming ? '' : incoming.label ?? '';
         set({ active: {
           call: 'members' in incoming ? incoming : null, label, kind, outgoing: false, access: null, room: null, phase: 'starting', connectedAt: null, failure: '', endText: '',
-          tiles: [], mic: true, camera: kind === 'video', front: true, sharing: false, speaker: kind === 'video', saveData: false, recording: record,
+          tiles: [], mic: true, camera: kind === 'video' && !voiceOnly, front: true, sharing: false, speaker: kind === 'video' && !voiceOnly, saveData: false, recording: record,
           recordBusy: false, weak: false, peerAway: false,
         } });
+        mine = ++turn;
+        busy = false;
         router.navigate(CALL_ROUTE);
         try {
           const { call, access } = await callJoin(incoming.id, record);
-          if (get().active?.phase !== 'starting') { void callLeave(call.id).catch(() => undefined); return; }
-          join(call, access, false, true, voiceOnly);
+          if (turn !== mine) { void callLeave(call.id).catch(() => undefined); return true; }
+          join(call, access, false);
         } catch (e) {
+          if (turn !== mine) return true;
           const code = (e as Error)?.message;
           if (code === 'CALL_ENDED') finish(i18n.t('Call ended'));
           else update({ phase: 'failed', failure: errorText(e) });
         }
-      } finally { busy = false; }
+        return true;
+      } finally { if (!mine) busy = false; }
     },
 
     hangup: () => {
@@ -371,14 +431,15 @@ export const useCalls = create<Store>((set, get) => {
 
     sync: (calls) => {
       const a = get().active;
-      if (!a?.call || a.phase === 'ended' || a.phase === 'starting') return;
+      if (!a?.call || a.phase === 'ended' || a.phase === 'starting' || !a.room) return;
       const fresh = calls.find((x) => x.id === a.call!.id);
       if (!fresh) {
-        // Gone from the active list twice in a row: the call is over.
-        if (++missing >= 2 && a.phase !== 'failed') finish(i18n.t('Call ended'));
+        // Gone from the active list twice, some seconds apart: the call is over.
+        if (!missing++) missingSince = Date.now();
+        if (missing >= 2 && Date.now() - missingSince >= 4_000 && a.phase !== 'failed') finish(i18n.t('Call ended'));
         return;
       }
-      missing = 0;
+      missing = 0; missingSince = 0;
       if (fresh.status === 'ended') { finish(fresh.end_reason === 'declined' ? i18n.t('Call declined') : i18n.t('Call ended')); return; }
       // One-to-one: the other person declined.
       if (!fresh.is_group && a.outgoing && fresh.members.some((m) => m.user_id !== fresh.started_by && m.state === 'declined')) {
@@ -386,13 +447,21 @@ export const useCalls = create<Store>((set, get) => {
         finish(i18n.t('Call declined'));
         return;
       }
+      // Answered: no more ringback while their phone connects.
+      if (fresh.status === 'live' && a.call.status === 'ringing') ringer.stop();
       update({ call: fresh });
     },
 
     toggleMic: async () => {
+      const a = get().active; if (!a || a.phase === 'ended' || a.phase === 'failed') return;
+      const mic = !a.mic;
+      // The button answers at once; while the call is still connecting, join() applies it.
+      update({ mic });
       const l = live(); if (!l) return;
-      await l.room.localParticipant.setMicrophoneEnabled(!l.room.localParticipant.isMicrophoneEnabled).catch((e) => toast(errorText(e)));
-      update({ mic: l.room.localParticipant.isMicrophoneEnabled });
+      const local = l.room.localParticipant;
+      await local.setMicrophoneEnabled(mic).catch((e) => toast(errorText(e)));
+      const now = get().active;
+      if (now?.room === l.room && now.mic === mic && local.isMicrophoneEnabled !== mic) update({ mic: local.isMicrophoneEnabled });
     },
     toggleCamera: async () => {
       const l = live(); if (!l) return;
@@ -409,10 +478,10 @@ export const useCalls = create<Store>((set, get) => {
       update({ front: !l.a.front });
     },
     toggleSpeaker: async () => {
-      const a = get().active; if (!a?.room) return;
+      const a = get().active; if (!a || a.phase === 'ended' || a.phase === 'failed') return;
       const speaker = !a.speaker;
       update({ speaker });
-      await AudioSession.selectAudioOutput(Platform.OS === 'ios' ? (speaker ? 'force_speaker' : 'default') : speaker ? 'speaker' : 'earpiece').catch(() => undefined);
+      if (live()) await routeAudio(speaker, true);
     },
     toggleSaveData: () => {
       const l = live(); if (!l) return;
@@ -446,19 +515,23 @@ export const useCalls = create<Store>((set, get) => {
       const a = get().active; if (!a?.call || !people.length) return;
       try { const r = await callAdd(a.call.id, people); update({ call: r.call }); } catch (e) { toast(errorText(e)); }
     },
-    rejoin: async () => {
-      const a = get().active; if (!a?.call || busy) return;
-      busy = true;
+    rejoin: async (auto = false) => {
+      const a = get().active; if (!a?.call) return;
+      if (!auto) autoRetries = 0;
+      const mine = ++turn;
       try {
-        update({ phase: 'starting', failure: '' });
+        update({ phase: auto ? 'reconnecting' : 'starting', failure: '', room: null, tiles: [], sharing: false });
         const { call, access } = await callJoin(a.call.id, a.recording);
-        join(call, access, false, a.mic);
+        if (turn !== mine) return;
+        join(call, access, call.started_by === useSession.getState().profile?.id && call.status === 'ringing');
       } catch (e) {
+        if (turn !== mine) return;
         if ((e as Error)?.message === 'CALL_ENDED') finish(i18n.t('Call ended'));
         else update({ phase: 'failed', failure: errorText(e) });
-      } finally { busy = false; }
+      }
     },
     close: () => {
+      turn++;
       clearTimers();
       ringer.stop();
       dispose?.(true);

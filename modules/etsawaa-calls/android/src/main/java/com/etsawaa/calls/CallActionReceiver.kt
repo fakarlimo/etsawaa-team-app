@@ -7,13 +7,21 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.concurrent.thread
 
-/** Decline on the notification: stop ringing and tell the server, without opening the app. */
+/** Buttons on the notifications: Decline tells the server without opening the app; Hang up goes to the running call. */
 class CallActionReceiver : BroadcastReceiver() {
-  companion object { const val DECLINE = "com.etsawaa.calls.DECLINE" }
+  companion object {
+    const val DECLINE = "com.etsawaa.calls.DECLINE"
+    const val HANG_UP = "com.etsawaa.calls.HANG_UP"
+  }
 
   override fun onReceive(context: Context, intent: Intent) {
-    if (intent.action != DECLINE) return
     val callId = intent.getStringExtra(CallStore.EXTRA_CALL) ?: return
+    if (intent.action == HANG_UP) {
+      CallStore.deliverAction("hangup", callId, null)
+      CallService.stop(context)
+      return
+    }
+    if (intent.action != DECLINE) return
     CallNotifications.cancel(context, callId)
     val app = context.applicationContext
     val auth = CallStore.auth(app)

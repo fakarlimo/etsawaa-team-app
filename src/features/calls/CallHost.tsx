@@ -10,14 +10,20 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { bottomBarTopInset } from '../../ui/BottomBar';
 import { Icon, Row, Txt } from '../../ui/primitives';
 import { clockText } from '../../portal/lib/meetings';
-import { callsNative } from '../../../modules/etsawaa-calls';
+import { requireOptionalNativeModule } from 'expo';
+import type { Row as DbRow } from '../../portal/lib/domain';
+import { useOpenNotification } from '../notifications/data';
+import { callsNative, staysAwake, type CallAction, type CallPush } from '../../../modules/etsawaa-calls';
 import { callDecline, callName, callsActive, ringsMe, type Call } from './api';
 
-const ringKey = (c: Call, me: string) => `${c.id}:${c.members.find((m) => m.user_id === me)?.rang_at ?? ''}`;
 import { useCalls } from './callStore';
 import { IncomingCall } from './IncomingCall';
-import { registerPush, sendPendingDeclines, shareAuthWithNative } from './push';
+import { NoticeHost } from './NoticeHost';
+import { pushReady, registerPush, sendPendingDeclines, shareAuthWithNative, shareWords } from './push';
 import { ringer } from './ringer';
+
+const ringKey = (c: Call, me: string) => `${c.id}:${c.members.find((m) => m.user_id === me)?.rang_at ?? ''}`;
+const wake = requireOptionalNativeModule<{ activate(tag: string): Promise<void>; deactivate(tag: string): Promise<void> }>('ExpoKeepAwake');
 
 export const ACTIVE_KEY = ['calls-active'];
 
@@ -27,8 +33,17 @@ export function CallHost() {
   const qc = useQueryClient();
   const inCall = useCalls((s) => !!s.active);
   const [declined, setDeclined] = useState<string[]>([]);
+  const { t, i18n } = useTranslation();
   const [now, setNow] = useState(Date.now);
-  const active = useQuery({ queryKey: [...ACTIVE_KEY, me], queryFn: callsActive, enabled: !!me, refetchInterval: inCall ? 8_000 : 30_000, retry: 1 });
+  const [front, setFront] = useState(AppState.currentState !== 'background');
+  const openNote = useOpenNotification();
+  const open = useRef(openNote);
+  useEffect(() => { open.current = openNote; });
+  const active = useQuery({
+    queryKey: [...ACTIVE_KEY, me], queryFn: callsActive, enabled: !!me, retry: 1, refetchIntervalInBackground: true,
+    // While somebody rings, look often: the caller may have given up.
+    refetchInterval: (q) => (inCall ? 8_000 : q.state.data?.some((c) => ringsMe(c, me)) ? 3_000 : 30_000),
+  });
   const refetch = useRef(active.refetch);
   useEffect(() => { refetch.current = active.refetch; });
 
@@ -40,7 +55,7 @@ export function CallHost() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'calls' }, again)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'call_members' }, again)
       .subscribe();
-    const app = AppState.addEventListener('change', (s) => { if (s === 'active') { again(); sendPendingDeclines(); } });
+    const app = AppState.addEventListener('change', (s) => { setFront(s !== 'background'); if (s === 'active') { again(); sendPendingDeclines(); void registerPush(); } });
     return () => { void supabase.removeChannel(channel); app.remove(); };
   }, [me, qc]);
 
@@ -50,20 +65,27 @@ export function CallHost() {
     void registerPush();
     sendPendingDeclines();
     const stopAuth = shareAuthWithNative();
-    const onAction = (a: { action: string; call_id: string; kind?: string | null }) => {
-      if (a.action === 'answer') void useCalls.getState().answer({ id: a.call_id, kind: a.kind === 'video' ? 'video' : 'audio' });
+    callsNative?.setKeepAlive?.(true);
+    const onAction = (a: CallAction) => {
+      if (a.action === 'return') { if (useCalls.getState().active) router.navigate('/call' as Href); }
+      else if (a.action === 'hangup') { if (useCalls.getState().active?.call?.id === a.call_id) useCalls.getState().hangup(); }
+      else if (a.action === 'decline') void callDecline(a.call_id).catch(() => undefined).finally(() => void refetch.current());
+      else if (a.action === 'open') void supabase.from('notifications').select('id,title,body,href,read_at').eq('id', a.call_id).maybeSingle().then(({ data }) => { if (data) void open.current(data as DbRow); });
+      else if (a.action === 'answer') void useCalls.getState().answer({ id: a.call_id, kind: a.kind === 'video' ? 'video' : 'audio' });
       else void refetch.current();
     };
     const first = callsNative?.takeLaunchAction();
     if (first) onAction(first);
     const subs = callsNative ? [
-      callsNative.addListener('onCallAction', onAction),
-      callsNative.addListener('onCallPush', () => { void refetch.current(); }),
+      // Taken as well, so a reload of the app does not repeat an old tap.
+      callsNative.addListener('onCallAction', (a) => { callsNative?.takeLaunchAction(); onAction(a); }),
+      callsNative.addListener('onCallPush', (p: CallPush) => { if (p.type === 'token') void registerPush(true); else void refetch.current(); }),
     ] : [];
     return () => { stopAuth(); subs.forEach((s) => s.remove()); };
   }, [me]);
 
-  useEffect(() => { if (active.data) useCalls.getState().sync(active.data); }, [active.data]);
+  useEffect(() => { shareWords(); }, [i18n.language]);
+  useEffect(() => { if (active.data) useCalls.getState().sync(active.data); }, [active.data, active.dataUpdatedAt]);
   // The 45 second ring window runs out on its own; tick so the screen closes on time.
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 3_000); return () => clearInterval(id); }, []);
 
@@ -73,11 +95,43 @@ export function CallHost() {
 
   useEffect(() => {
     if (!incoming) return;
-    // Already in a call: a short buzz only, the screen still shows Answer and Decline.
+    const { id } = incoming;
+    // iPhone in the background: this app rings through a phone notification of its own.
+    if (!front && staysAwake) {
+      const text = incoming.is_group ? t('Group call') : t(incoming.kind === 'video' ? 'Incoming video call' : 'Incoming voice call');
+      callsNative?.ringCall?.(id, callName(incoming, me), text, t('Answer'), t('Decline'));
+      return () => callsNative?.cancelCall(id);
+    }
+    // Android in the background: the notification rings, never both.
+    if (!front && pushReady()) return;
+    callsNative?.cancelCall(id);
+    // Already in a call: no ringtone over it, the screen still shows Answer and Decline.
     if (current) return;
     ringer.ring();
     return () => ringer.stop();
-  }, [incoming ? ringKey(incoming, me) : '', current]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [incoming ? ringKey(incoming, me) : '', current, front]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A running call: keep it alive with the screen off, and put the screen out against the ear.
+  const running = useCalls((s) => !!s.active?.room);
+  const video = useCalls((s) => !!s.active?.camera);
+  const near = useCalls((s) => !!s.active?.room && !s.active.speaker && !s.active.camera && !s.active.sharing);
+  const title = useCalls((s) => (s.active?.call ? callName(s.active.call, me) : s.active?.label ?? ''));
+  const runningId = useCalls((s) => (s.active?.room ? s.active.call?.id ?? '' : ''));
+  // Only after a call or a ring of this run: at the start the app may be open over the lock screen for a call it has not read yet.
+  const wasBusy = useRef(false);
+  useEffect(() => {
+    if (inCall || incoming) wasBusy.current = true;
+    if (running) callsNative?.startCall?.(runningId, title, video);
+    else if (!inCall && !incoming && wasBusy.current) { wasBusy.current = false; callsNative?.endCall?.(); }
+  }, [running, runningId, title, video, inCall, !!incoming]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { callsNative?.setProximity?.(near); }, [near]);
+  // Installed versions without the call service must not fall asleep in a call.
+  const stayOn = running && (video || !callsNative?.startCall);
+  useEffect(() => {
+    if (!stayOn) return;
+    void wake?.activate('call').catch(() => undefined);
+    return () => { void wake?.deactivate('call').catch(() => undefined); };
+  }, [stayOn]);
 
   const decline = (c: Call) => {
     setDeclined((d) => [...d, ringKey(c, me)]);
@@ -89,8 +143,14 @@ export function CallHost() {
   return (
     <>
       {incoming ? <IncomingCall call={incoming} me={me} name={callName(incoming, me)} onDecline={() => decline(incoming)}
-        onAnswer={(record, voiceOnly) => { setDeclined((d) => [...d, ringKey(incoming, me)]); void useCalls.getState().answer(incoming, record, voiceOnly); }} /> : null}
+        onAnswer={(record, voiceOnly) => {
+          const key = ringKey(incoming, me);
+          setDeclined((d) => [...d, key]);
+          // Not answered after all (no microphone permission): ring again so it can still be declined.
+          void useCalls.getState().answer(incoming, record, voiceOnly).then((ok) => { if (!ok) setDeclined((d) => d.filter((x) => x !== key)); });
+        }} /> : null}
       <CallBar />
+      <NoticeHost me={me} />
     </>
   );
 }

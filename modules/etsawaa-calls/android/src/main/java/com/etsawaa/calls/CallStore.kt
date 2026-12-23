@@ -18,7 +18,8 @@ object CallStore {
 
   fun deliverAction(action: String, callId: String, kind: String?) {
     val b = bundleOf("action" to action, "call_id" to callId, "kind" to kind)
-    launch = b
+    // Hang up belongs to the call that runs now; it must not wait for the next start.
+    if (action != "hangup") launch = b
     actionObservers.toList().forEach { it(b) }
   }
 
@@ -36,6 +37,21 @@ object CallStore {
     if (url.isNullOrBlank() || token.isNullOrBlank()) e.remove("url").remove("key").remove("token").remove("exp")
     else e.putString("url", url).putString("key", key).putString("token", token).putLong("exp", ((expiresAt ?: 0.0) * 1000).toLong())
     e.apply()
+  }
+
+  /** Arabic for the fixed titles the portal stores in English. Empty when the app is in English. */
+  fun setWords(context: Context, arabic: Boolean, json: String) {
+    prefs(context).edit().putBoolean("arabic", arabic).putString("words", json).apply()
+  }
+
+  /** The text in the app's language, or null when it has none (Arabic app, English sentence). */
+  fun words(context: Context, text: String): String? {
+    if (text.isBlank()) return null
+    val p = prefs(context)
+    if (!p.getBoolean("arabic", false)) return text
+    val known = runCatching { org.json.JSONObject(p.getString("words", "{}") ?: "{}").optString(text) }.getOrNull()
+    if (!known.isNullOrBlank()) return known
+    return text.takeIf { t -> t.any { it in '\u0600'..'\u06FF' } }
   }
 
   data class Auth(val url: String, val key: String, val token: String)

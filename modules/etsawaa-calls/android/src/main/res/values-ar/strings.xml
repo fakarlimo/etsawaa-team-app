@@ -7,4 +7,8 @@
   <string name="etsawaa_calls_group">مكالمة جماعية</string>
   <string name="etsawaa_calls_answer">رد</string>
   <string name="etsawaa_calls_decline">رفض</string>
+  <string name="etsawaa_calls_running">مكالمة جارية</string>
+  <string name="etsawaa_calls_hang_up">إنهاء</string>
+  <string name="etsawaa_notices_channel">الإشعارات</string>
+  <string name="etsawaa_notices_new">إشعار جديد</string>
 </resources>

@@ -15,5 +15,13 @@ export default {
   'ago.hour': ['{{count}} h ago', 'قبل {{count}} ساعة'],
   'ago.day': ['{{count}} d ago', 'قبل {{count}} يوم'],
   'Copied': ['Copied', 'تم النسخ'],
+  'Allow the microphone to answer the call.': ['Allow the microphone to answer the call.', 'اسمح باستخدام الميكروفون للرد على المكالمة.'],
+  'calls.allowNotifications': ['Notifications are off for this app, so calls do not ring while it is closed.', 'إشعارات التطبيق متوقفة، لذلك لا ترن المكالمات عندما يكون التطبيق مغلقًا.'],
+  'calls.allowFullScreen': ['Allow full-screen notifications so calls show on the locked screen.', 'اسمح بالإشعارات بملء الشاشة لتظهر المكالمات والهاتف مقفل.'],
+  'calls.openPhoneSettings': ['Open phone settings', 'فتح إعدادات الهاتف'],
+  'calls.micOn': ['Mic on', 'الميكروفون يعمل'],
+  'calls.micOff': ['Mic off', 'الميكروفون مغلق'],
+  'calls.speakerOn': ['Speaker on', 'مكبر الصوت يعمل'],
+  'calls.speakerOff': ['Speaker', 'مكبر الصوت'],
   'Done': ['Done', 'تم'],
 } as Record<string, [string, string]>;

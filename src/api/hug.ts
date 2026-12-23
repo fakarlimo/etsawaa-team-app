@@ -1,6 +1,7 @@
 import 'react-native-url-polyfill/auto';
 import { createClient } from '@supabase/supabase-js';
 import { AppState } from 'react-native';
+import { staysAwake } from '../../modules/etsawaa-calls';
 import { secure } from '../state/storage';
 
 /**
@@ -51,10 +52,11 @@ export const hug = createClient(URL, KEY, {
   auth:{ storage: chunkedSecure, storageKey: 'hug.session', autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
 });
 
-// Refresh tokens only while the app is open (saves battery and data).
+// Refresh tokens only while the app is open (saves battery and data). An iPhone version that stays awake
+// for calls needs a valid session in the background too.
 AppState.addEventListener('change', (s) => {
   if (s === 'active') hug.auth.startAutoRefresh();
-  else hug.auth.stopAutoRefresh();
+  else if (!staysAwake) hug.auth.stopAutoRefresh();
 });
 
 export const hugConfigured = !!KEY;

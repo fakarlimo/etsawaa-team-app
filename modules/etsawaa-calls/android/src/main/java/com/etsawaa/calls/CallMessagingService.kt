@@ -8,13 +8,15 @@ import com.google.firebase.messaging.RemoteMessage
 class CallMessagingService : FirebaseMessagingService() {
   override fun onMessageReceived(message: RemoteMessage) {
     val data = message.data
-    val callId = data["call_id"] ?: return
+    val callId = data["call_id"].orEmpty()
     when (data["type"]) {
-      "call" -> {
+      "call" -> if (callId.isNotEmpty()) {
         // With the app on screen, the app shows its own incoming-call screen and rings itself.
         if (inFront() && CallStore.pushObservers.isNotEmpty()) CallStore.deliverPush(data)
         else CallNotifications.show(applicationContext, data)
       }
+      // With the app on screen, JavaScript hears about it itself and plays the tone.
+      "staff_notification" -> if (!inFront()) data["id"]?.let { Notices.show(applicationContext, it) }
       "call_end" -> {
         CallNotifications.cancel(applicationContext, callId)
         CallStore.deliverPush(data)

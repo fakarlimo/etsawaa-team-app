@@ -42,7 +42,7 @@ function CallView({ a }: { a: ActiveCall }) {
     : a.phase === 'failed' ? a.failure || t('The connection stopped')
       : a.phase === 'reconnecting' || a.peerAway ? t('Reconnecting…')
         : a.phase === 'in' && a.connectedAt ? clockText(Math.floor((now - a.connectedAt) / 1000))
-          : a.outgoing ? t('Calling…') : t('Connecting…');
+          : a.outgoing && a.call?.status !== 'live' ? t('Calling…') : t('Connecting…');
   const self = a.tiles.find((x) => x.self);
   const others = a.tiles.filter((x) => !x.self);
   const screens = a.tiles.filter((x) => x.screen);
@@ -54,7 +54,7 @@ function CallView({ a }: { a: ActiveCall }) {
     if (tag != null) await NativeModules.LKRNScreenCapturePickerViewManager.show(tag);
   });
 
-  const headH = 70, barH = 190;
+  const headH = 70, barH = 232;
   const stageH = height - insets.top - insets.bottom - headH - barH - (a.call?.recorded ? 36 : 0) - (a.weak ? 36 : 0);
   const members = a.call?.members.filter((m) => m.user_id !== me) ?? [];
   const waiting = !others.length;
@@ -120,16 +120,16 @@ function CallView({ a }: { a: ActiveCall }) {
       ) : a.phase === 'ended' ? <View style={{ height: barH }} /> : (
         <View style={{ height: barH, justifyContent: 'center', gap: 14, paddingHorizontal: Math.max(10, width > 420 ? 30 : 10) }}>
           <Row style={{ justifyContent: 'space-evenly' }}>
-            <Round icon={a.mic ? 'mic' : 'mic-off'} off={!a.mic} disabled={!ready} label={t(a.mic ? 'Mute' : 'Unmute')} onPress={() => void actions.toggleMic()} />
-            <Round icon={a.speaker ? 'volume-2' : 'ear'} on={a.speaker} disabled={!a.room} label={t(a.speaker ? 'Speaker' : 'Phone earpiece')} onPress={() => void actions.toggleSpeaker()} />
-            <Round icon={a.camera ? 'video' : 'video-off'} off={!a.camera} disabled={!ready} label={t(a.camera ? 'Camera off' : 'Camera on')} onPress={() => void actions.toggleCamera()} />
-            {a.camera ? <Round icon="switch-camera" disabled={!ready} label={t('Switch camera')} onPress={actions.flip} /> : null}
-            <Round icon={a.sharing ? 'screen-share-off' : 'monitor-up'} on={a.sharing} disabled={!ready} label={t(a.sharing ? 'Stop sharing' : 'Share the screen')} onPress={() => void share()} />
+            {a.camera ? <Round small icon="switch-camera" disabled={!ready} label={t('Switch camera')} onPress={actions.flip} /> : null}
+            <Round small icon={a.sharing ? 'screen-share-off' : 'monitor-up'} on={a.sharing} disabled={!ready} label={t(a.sharing ? 'Stop sharing' : 'Share the screen')} onPress={() => void share()} />
+            <Round small icon="user-plus" disabled={!a.call || inCall.size + 1 >= MAX_PEOPLE} label={t('Add people')} onPress={() => setAdding(true)} />
+            <Round small icon="circle-dot" on={a.recording} disabled={!a.room || a.recordBusy} label={t(a.recording ? 'Stop recording' : 'Record the call')} onPress={() => void actions.toggleRecord()} red={a.recording} />
+            <Round small icon="wifi-low" on={a.saveData} disabled={!ready} label={t('Save data')} onPress={actions.toggleSaveData} />
           </Row>
           <Row style={{ justifyContent: 'space-evenly' }}>
-            <Round icon="user-plus" disabled={!a.call || inCall.size + 1 >= MAX_PEOPLE} label={t('Add people')} onPress={() => setAdding(true)} />
-            <Round icon="circle-dot" on={a.recording} disabled={!a.room || a.recordBusy} label={t(a.recording ? 'Stop recording' : 'Record the call')} onPress={() => void actions.toggleRecord()} red={a.recording} />
-            <Round icon="wifi-low" on={a.saveData} disabled={!ready} label={t('Save data')} onPress={actions.toggleSaveData} />
+            <Round icon={a.mic ? 'mic' : 'mic-off'} off={!a.mic} label={t(a.mic ? 'calls.micOn' : 'calls.micOff')} hint={t(a.mic ? 'Mute' : 'Unmute')} onPress={() => void actions.toggleMic()} />
+            <Round icon="volume-2" on={a.speaker} label={t(a.speaker ? 'calls.speakerOn' : 'calls.speakerOff')} hint={t(a.speaker ? 'Phone earpiece' : 'Speaker')} onPress={() => void actions.toggleSpeaker()} />
+            <Round icon={a.camera ? 'video' : 'video-off'} on={a.camera} disabled={!ready} label={t(a.camera ? 'Camera off' : 'Camera on')} onPress={() => void actions.toggleCamera()} />
             <Round icon="phone-off" danger label={t('End call')} onPress={actions.hangup} />
           </Row>
         </View>
@@ -173,14 +173,17 @@ function TileView({ tile, height, big, screen, front }: { tile: CallTile; height
   );
 }
 
-function Round({ icon, onPress, off, on, danger, red, label, disabled }: { icon: string; onPress: () => void; off?: boolean; on?: boolean; danger?: boolean; red?: boolean; label: string; disabled?: boolean }) {
+/** White means on; a white button with a red icon means the microphone is closed. */
+function Round({ icon, onPress, off, on, danger, red, label, hint, disabled, small }: { icon: string; onPress: () => void; off?: boolean; on?: boolean; danger?: boolean; red?: boolean; label: string; hint?: string; disabled?: boolean; small?: boolean }) {
+  const size = small ? 46 : 66;
+  const solid = danger || red;
   return (
-    <View style={{ alignItems: 'center', gap: 4, width: 66 }}>
-      <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: !!on, disabled: !!disabled }} disabled={disabled} onPress={onPress}
-        style={{ width: 54, height: 54, borderRadius: 27, opacity: disabled ? 0.45 : 1, alignItems: 'center', justifyContent: 'center', backgroundColor: danger ? '#E00505' : off ? '#fff' : red ? '#E00505' : on ? '#2563EB' : 'rgba(255,255,255,0.16)' }}>
-        <Icon name={icon} size={22} color={off ? '#1B1416' : '#fff'} />
+    <View style={{ alignItems: 'center', gap: 5, width: small ? 66 : 84 }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={hint ?? label} accessibilityState={{ selected: !!on, disabled: !!disabled }} disabled={disabled} onPress={onPress} hitSlop={4}
+        style={({ pressed }) => ({ width: size, height: size, borderRadius: size / 2, opacity: disabled ? 0.4 : pressed ? 0.75 : 1, alignItems: 'center', justifyContent: 'center', backgroundColor: solid ? '#E00505' : on || off ? '#fff' : 'rgba(255,255,255,0.18)' })}>
+        <Icon name={icon} size={small ? 20 : 29} color={solid ? '#fff' : off ? '#E00505' : on ? '#1B1416' : '#fff'} />
       </Pressable>
-      <Txt v="xs" color="rgba(255,255,255,0.8)" lines={1} center>{label}</Txt>
+      <Txt v="xs" color={small ? 'rgba(255,255,255,0.75)' : '#fff'} lines={2} center>{label}</Txt>
     </View>
   );
 }

@@ -3,6 +3,7 @@ import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-aud
 
 /* Our own ringtone (same on the website) for an incoming call, and the ringback the caller hears. */
 const RINGTONE = require('../../../assets/sounds/ringtone.mp3');
+const NOTICE = require('../../../assets/sounds/notice.mp3');
 const RINGBACK = require('../../../assets/sounds/ringback.mp3');
 
 let player: AudioPlayer | null = null;
@@ -51,6 +52,16 @@ export const ringer = {
     play(RINGBACK, 0.6, Platform.OS === 'ios');
   },
   stop,
+  /** A new notification while the app is open. */
+  notice() {
+    if (player) return;
+    try {
+      const p = createAudioPlayer(NOTICE);
+      p.volume = 0.8;
+      p.play();
+      setTimeout(() => drop(p), 2500);
+    } catch { /* no tone */ }
+  },
   /** After the call has ended. */
   release() { if (held) { drop(held); held = null; } },
 };

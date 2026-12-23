@@ -26,11 +26,17 @@ class CallActivityListener : ReactActivityLifecycleListener {
   }
 
   private fun handle(activity: Activity?, intent: Intent?) {
+    // A chat notice that Firebase showed by itself opens the app with the push's own data.
+    if (intent?.getStringExtra("type") == "staff_notification") {
+      intent.getStringExtra("id")?.let { CallStore.deliverAction("open", it, null) }
+      intent.removeExtra("type")
+      return
+    }
     val action = intent?.getStringExtra(CallStore.EXTRA_ACTION) ?: return
     val callId = intent.getStringExtra(CallStore.EXTRA_CALL) ?: return
     val kind = intent.getStringExtra(CallStore.EXTRA_KIND)
     intent.removeExtra(CallStore.EXTRA_ACTION)
-    if (activity != null) {
+    if (activity != null && (action == "answer" || action == "show")) {
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
         activity.setShowWhenLocked(true)
         activity.setTurnScreenOn(true)

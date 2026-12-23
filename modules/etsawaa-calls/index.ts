@@ -1,20 +1,38 @@
-import { Platform } from 'react-native';
 import { requireOptionalNativeModule, type EventSubscription } from 'expo';
 
-export type CallAction = { action: 'answer' | 'show'; call_id: string; kind?: string | null };
+/** `open` carries a notification id in call_id; `return` only brings the running call back. */
+export type CallAction = { action: 'answer' | 'show' | 'decline' | 'hangup' | 'open' | 'return'; call_id: string; kind?: string | null };
 export type CallPush = { type: 'call' | 'call_end' | 'token'; call_id?: string; kind?: string; caller?: string; caller_id?: string; title?: string; group?: string; sent_at?: string };
 
+/**
+ * Android from 3.5.0, iPhone from 3.7.0. Parts that came later or exist on one system only are optional,
+ * because the same JavaScript also runs in older installed versions.
+ */
 type Native = {
-  getPushToken(): Promise<string | null>;
   takeLaunchAction(): CallAction | null;
-  takePendingDeclines(): string[];
-  setAuth(url: string | null, key: string | null, token: string | null, expiresAt: number | null): void;
   cancelCall(callId: string): void;
-  canFullScreen(): boolean;
-  openFullScreenSettings(): void;
   addListener(event: 'onCallAction', fn: (a: CallAction) => void): EventSubscription;
   addListener(event: 'onCallPush', fn: (p: CallPush) => void): EventSubscription;
+  // Android
+  getPushToken?(): Promise<string | null>;
+  takePendingDeclines?(): string[];
+  setAuth?(url: string | null, key: string | null, token: string | null, expiresAt: number | null): void;
+  canFullScreen?(): boolean;
+  openFullScreenSettings?(): void;
+  setWords?(arabic: boolean, json: string): void;
+  // Both, from 3.7.0
+  startCall?(callId: string, title: string, video: boolean): void;
+  endCall?(): void;
+  setProximity?(on: boolean): void;
+  clearNotices?(): void;
+  notificationsAllowed?(): Promise<boolean>;
+  // iPhone
+  askNotifications?(): Promise<boolean>;
+  setKeepAlive?(on: boolean): void;
+  ringCall?(id: string, title: string, text: string, answer: string, decline: string): void;
+  showNotice?(id: string, title: string, body: string): void;
 };
 
-/** Android only, and only in builds from 3.5.0 on; null elsewhere (iPhone rings while the app is open). */
-export const callsNative: Native | null = Platform.OS === 'android' ? requireOptionalNativeModule<Native>('EtsawaaCalls') : null;
+export const callsNative: Native | null = requireOptionalNativeModule<Native>('EtsawaaCalls');
+/** iPhone only: this version stays awake in the background and rings by itself. */
+export const staysAwake = !!callsNative?.setKeepAlive;

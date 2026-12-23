@@ -14,6 +14,7 @@ import { Screen } from '../../ui/Screen';
 import { SwipeTabs } from '../../ui/SwipeTabs';
 import { PersonAvatar } from '../team/parts';
 import { callName, callOutcome, callRecordingDelete, callRecordingsMine, callsActive, callSeconds, callsHistory, othersOf, recordingLink, type Call, type CallRecording } from './api';
+import { CallReady } from './CallReady';
 import { useCalls } from './callStore';
 
 const when = (iso: string, lang: string) => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hourCycle: 'h12', timeZone: 'Africa/Cairo' }).format(new Date(iso));
@@ -33,6 +34,7 @@ export function CallsPage() {
   const calls = history.data?.pages.flat() ?? [];
   return (
     <Screen title={t('Calls')} loading={history.isPending} onRefresh={() => { void history.refetch(); void ongoing.refetch(); void recordings.refetch(); }}>
+      <CallReady />
       <SwipeTabs segmented items={[
         { key: 'history', label: t('Calls'), render: () => (
           <View style={{ gap: 8 }}>

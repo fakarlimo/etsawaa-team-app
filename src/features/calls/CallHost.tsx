@@ -45,7 +45,8 @@ export function CallHost() {
     refetchInterval: (q) => (inCall ? 8_000 : q.state.data?.some((c) => ringsMe(c, me)) ? 3_000 : 30_000),
   });
   const refetch = useRef(active.refetch);
-  useEffect(() => { refetch.current = active.refetch; });
+  const known = useRef(active.data);
+  useEffect(() => { refetch.current = active.refetch; known.current = active.data; });
 
   // Realtime on calls and call_members, and again whenever the app comes to the front.
   useEffect(() => {
@@ -71,7 +72,7 @@ export function CallHost() {
       else if (a.action === 'hangup') { if (useCalls.getState().active?.call?.id === a.call_id) useCalls.getState().hangup(); }
       else if (a.action === 'decline') void callDecline(a.call_id).catch(() => undefined).finally(() => void refetch.current());
       else if (a.action === 'open') void supabase.from('notifications').select('id,title,body,href,read_at').eq('id', a.call_id).maybeSingle().then(({ data }) => { if (data) void open.current(data as DbRow); });
-      else if (a.action === 'answer') void useCalls.getState().answer({ id: a.call_id, kind: a.kind === 'video' ? 'video' : 'audio' });
+      else if (a.action === 'answer') void useCalls.getState().answer(known.current?.find((c) => c.id === a.call_id) ?? { id: a.call_id, kind: a.kind === 'video' ? 'video' : 'audio' });
       else void refetch.current();
     };
     const first = callsNative?.takeLaunchAction();

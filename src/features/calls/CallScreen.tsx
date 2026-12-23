@@ -97,7 +97,7 @@ function CallView({ a }: { a: ActiveCall }) {
         <Pressable accessibilityRole="button" accessibilityLabel={t('Minimise')} onPress={minimise} hitSlop={8} style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' }}>
           <Icon name="chevron-down" size={22} color="#fff" />
         </Pressable>
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, alignItems: 'flex-start' }}>
           <Txt v="h3" color="#fff" lines={1}>{name}</Txt>
           <Txt v="small" color="rgba(255,255,255,0.8)" lines={1} style={{ fontVariant: ['tabular-nums'] }}>{status}</Txt>
         </View>
@@ -119,14 +119,14 @@ function CallView({ a }: { a: ActiveCall }) {
         </View>
       ) : a.phase === 'ended' ? <View style={{ height: barH }} /> : (
         <View style={{ height: barH, justifyContent: 'center', gap: 14, paddingHorizontal: Math.max(10, width > 420 ? 30 : 10) }}>
-          <Row style={{ justifyContent: 'space-evenly' }}>
+          <Row style={{ justifyContent: 'space-evenly', alignItems: 'flex-start' }}>
             {a.camera ? <Round small icon="switch-camera" disabled={!ready} label={t('Switch camera')} onPress={actions.flip} /> : null}
             <Round small icon={a.sharing ? 'screen-share-off' : 'monitor-up'} on={a.sharing} disabled={!ready} label={t(a.sharing ? 'Stop sharing' : 'Share the screen')} onPress={() => void share()} />
             <Round small icon="user-plus" disabled={!a.call || inCall.size + 1 >= MAX_PEOPLE} label={t('Add people')} onPress={() => setAdding(true)} />
             <Round small icon="circle-dot" on={a.recording} disabled={!a.room || a.recordBusy} label={t(a.recording ? 'Stop recording' : 'Record the call')} onPress={() => void actions.toggleRecord()} red={a.recording} />
-            <Round small icon="wifi-low" on={a.saveData} disabled={!ready} label={t('Save data')} onPress={actions.toggleSaveData} />
+            <Round small icon="gauge" on={a.saveData} disabled={!ready} label={t('Save data')} onPress={actions.toggleSaveData} />
           </Row>
-          <Row style={{ justifyContent: 'space-evenly' }}>
+          <Row style={{ justifyContent: 'space-evenly', alignItems: 'flex-start' }}>
             <Round icon={a.mic ? 'mic' : 'mic-off'} off={!a.mic} label={t(a.mic ? 'calls.micOn' : 'calls.micOff')} hint={t(a.mic ? 'Mute' : 'Unmute')} onPress={() => void actions.toggleMic()} />
             <Round icon="volume-2" on={a.speaker} label={t(a.speaker ? 'calls.speakerOn' : 'calls.speakerOff')} hint={t(a.speaker ? 'Phone earpiece' : 'Speaker')} onPress={() => void actions.toggleSpeaker()} />
             <Round icon={a.camera ? 'video' : 'video-off'} on={a.camera} disabled={!ready} label={t(a.camera ? 'Camera off' : 'Camera on')} onPress={() => void actions.toggleCamera()} />

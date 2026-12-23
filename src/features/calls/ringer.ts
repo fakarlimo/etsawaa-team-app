@@ -8,7 +8,7 @@ const RINGBACK = require('../../../assets/sounds/ringback.mp3');
 
 let player: AudioPlayer | null = null;
 /** iPhone: removing the ringback player switches the whole audio session off, so it waits until the call is over. */
-let held: AudioPlayer | null = null;
+let held: AudioPlayer[] = [];
 let holds = false;
 let buzz: ReturnType<typeof setInterval> | undefined;
 
@@ -26,7 +26,7 @@ function play(source: number, volume: number, hold: boolean) {
 
 function stop() {
   if (player) {
-    if (holds) { try { player.pause(); } catch { /* already gone */ } if (held) drop(held); held = player; }
+    if (holds) { try { player.pause(); } catch { /* already gone */ } held.push(player); }
     else drop(player);
     player = null;
   }
@@ -63,5 +63,5 @@ export const ringer = {
     } catch { /* no tone */ }
   },
   /** After the call has ended. */
-  release() { if (held) { drop(held); held = null; } },
+  release() { held.forEach(drop); held = []; },
 };

@@ -276,9 +276,9 @@ export const useCalls = create<Store>((set, get) => {
       room.removeAllListeners();
       const leaving = leaveRoom ? room.disconnect() : Promise.resolve();
       audioWork = Promise.allSettled([audioWork, leaving]).then(async () => {
-        ringer.release();
         await AudioSession.stopAudioSession();
         if (get().active?.room) return;
+        ringer.release();
         // Meetings use the loudspeaker; do not leave them the earpiece of this call.
         setupIOSAudioManagement(true);
         await AudioSession.configureAudio({ android: { audioTypeOptions: AndroidAudioTypePresets.communication, preferredOutputList: ['bluetooth', 'headset', 'speaker', 'earpiece'] } });

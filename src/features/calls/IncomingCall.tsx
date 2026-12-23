@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
-import { Modal, Pressable, Switch, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Modal, Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { FullWindowOverlay } from 'react-native-screens';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
@@ -19,7 +20,7 @@ export function IncomingCall({ call, me, name, onAnswer, onDecline }: { call: Ca
   const ring = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
   const kindText = call.is_group ? t('Group call') : t(call.kind === 'video' ? 'Incoming video call' : 'Incoming voice call');
   return (
-    <Modal visible transparent={false} animationType="fade" onRequestClose={onDecline} statusBarTranslucent navigationBarTranslucent>
+    <Cover onBack={onDecline}>
       <StatusBar style="light" />
       <View style={{ flex: 1, backgroundColor: '#140F10', paddingTop: insets.top + 40, paddingBottom: insets.bottom + 30, paddingHorizontal: 24, alignItems: 'center' }}>
         <Row gap={6}><Icon name={call.kind === 'video' ? 'video' : 'phone'} size={16} color="rgba(255,255,255,0.8)" /><Txt v="small" color="rgba(255,255,255,0.8)">{kindText}</Txt></Row>
@@ -46,8 +47,14 @@ export function IncomingCall({ call, me, name, onAnswer, onDecline }: { call: Ca
           <Big icon={call.kind === 'video' ? 'video' : 'phone'} color="#16A34A" label={t('Answer')} onPress={() => onAnswer(record)} />
         </Row>
       </View>
-    </Modal>
+    </Cover>
   );
+}
+
+/** iPhone cannot open a second window over an open sheet, so there the call is drawn over everything instead. */
+function Cover({ children, onBack }: { children: ReactNode; onBack: () => void }) {
+  if (Platform.OS === 'ios') return <FullWindowOverlay><View style={StyleSheet.absoluteFill}>{children}</View></FullWindowOverlay>;
+  return <Modal visible transparent={false} animationType="fade" onRequestClose={onBack} statusBarTranslucent navigationBarTranslucent>{children}</Modal>;
 }
 
 function Big({ icon, color, label, onPress }: { icon: string; color: string; label: string; onPress: () => void }) {

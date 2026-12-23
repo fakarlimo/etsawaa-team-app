@@ -11,11 +11,11 @@ Owner's words, in short: calls do not arrive unless the app is open; must behave
 
 ## Steps
 - [x] 1 JS (commit 6183026) audio/mic/speaker fixes
-- [ ] 2 Android native: foreground service, proximity, lock screen reset, notifications with own tone
-- [ ] 3 iPhone native: stay alive in background + CallKit ring
-- [ ] 4 own tone for notifications (both)
-- [ ] 5 clearer call icons
-- [ ] 6 other bugs
+- [x] 2 Android native: foreground service, proximity, lock screen reset, notifications with own tone
+- [x] 3 iPhone native: stay alive in background + CallKit ring
+- [x] 4 own tone for notifications (both)
+- [x] 5 clearer call icons
+- [x] 6 other bugs
 - [ ] 7 tsc, eslint, check-strings, screenshots, commit
 - [ ] 8 version 3.7.0 build 26, push fak expo, CI, sign APK, publish APK + IPA + latest.json, OTA for 3.6.0/3.5.0/3.4.0
 
@@ -30,3 +30,5 @@ All native calls from JS must be optional (`?.`) because the same JS goes OTA to
 notifications columns: id, recipient_id, kind, title, body, href, read_at, event_key, created_at (realtime is on).
 Server report for the Hug session (do not change the server): call_webhook 'left' of the starter while ringing cancels the call at once, so a network reconnect kills the call; needs ~20 s grace.
 Disk: C ~240 MB, H ~870 MB free. Release: 3.7.0 build 26 for BOTH Android and iPhone.
+
+Status 23 Dec: code for steps 1-6 written, tsc/eslint/strings clean, version bumped 3.7.0/26, pushed to fak expo to compile. Next: CI green, screenshots of call screen, publish.

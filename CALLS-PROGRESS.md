@@ -17,7 +17,7 @@ Owner's words, in short: calls do not arrive unless the app is open; must behave
 - [x] 5 clearer call icons
 - [x] 6 other bugs
 - [x] 7 tsc, eslint, check-strings, screenshots, commit
-- [ ] 8 version 3.7.0 build 26, push fak expo, CI, sign APK, publish APK + IPA + latest.json, OTA for 3.6.0/3.5.0/3.4.0
+- [x] 8 version 3.7.0 build 26, push fak expo, CI, sign APK, publish APK + IPA + latest.json, OTA for 3.6.0/3.5.0/3.4.0
 
 ## Design decided for the remaining steps
 CallHost.tsx (JS): sync effect depends on active.dataUpdatedAt; after handling a live onCallAction call takeLaunchAction() so it is not replayed; `answer` now returns boolean: on false un-hide the incoming screen; onCallPush type 'token' -> registerPush; retry registerPush on foreground until registered; poll every 3 s while incoming; when native push is registered ring in JS only while AppState is active, and cancelCall(id) when JS starts ringing (no double ring); status text: ringing + call.status live = Connecting; keep the screen awake during a call with requireOptionalNativeModule('ExpoKeepAwake').
@@ -38,3 +38,4 @@ OTA for 3.6.0/3.5.0/3.4.0 LIVE (run 51300700500; old manifests /root/team-app-ma
 iOS run 51298690353 failed only because GitHub had no free Mac; re-run started, repeat 'gh run rerun' if it happens again.
 FOUND: 3.7.0 APK of d3e6c7b has no etsawaa_ringtone (resource shrinker; same fault in 3.5.0/3.6.0). Fixed (R.raw, etsawaa_keep.xml, channel v2). The APK already uploaded to the server is the faulty one and is NOT linked: overwrite it with the new build. iOS keeps run 51298690353.
 ANDROID 3.7.0 PUBLISHED (8b0f242, latest.json without ios). Left: IPA from run 51298690353, then add ios to latest.json; memory; cron delete.
+ALL DONE 23 Dec 2026: iPhone 3.7.0 published too, latest.json has ios.

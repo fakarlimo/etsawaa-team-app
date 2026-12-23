@@ -1,0 +1,45 @@
+name: Over-the-air update (Expo)
+
+# Builds the JavaScript update for every installed version when the owner's computer is short of memory.
+# Push the commit to the `ota` branch, download the artifact, then upload it as scripts/publish-update.md says.
+on:
+  push:
+    branches: [ota]
+
+permissions:
+  contents: read
+
+jobs:
+  bundles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install packages
+        run: npm ci --legacy-peer-deps
+      - name: Write build settings
+        env:
+          ETSAWAA_STAFF_URL: ${{ secrets.ETSAWAA_STAFF_URL }}
+          ETSAWAA_STAFF_KEY: ${{ secrets.ETSAWAA_STAFF_KEY }}
+        run: |
+          test -n "$ETSAWAA_STAFF_KEY" || { echo "ETSAWAA_STAFF_KEY is required"; exit 1; }
+          printf 'EXPO_PUBLIC_HUG_URL=%s\nEXPO_PUBLIC_HUG_KEY=%s\n' "${ETSAWAA_STAFF_URL:-https://hug-api.etsawaa.com}" "$ETSAWAA_STAFF_KEY" > .env.local
+      - name: Build the update
+        env:
+          NODE_ENV: production
+        run: |
+          OTA_RUNTIME=3.6.0 node scripts/ota-publish.mjs
+          OTA_REUSE=1 OTA_RUNTIME=3.5.0 node scripts/ota-publish.mjs
+          OTA_REUSE=1 OTA_RUNTIME=3.4.0 node scripts/ota-publish.mjs
+          tar -czf ota-out.tgz -C ota-out .
+          ls -lh ota-out.tgz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ota-out
+          path: ota-out.tgz
+          if-no-files-found: error
+          retention-days: 3

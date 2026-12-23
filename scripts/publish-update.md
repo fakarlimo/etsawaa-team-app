@@ -99,3 +99,6 @@ our own notification tone. `latest.json` offers both files again. Publish every 
 2. `OTA_REUSE=1 OTA_RUNTIME=3.6.0 node scripts/ota-publish.mjs`, then 3.5.0 and 3.4.0 the same way.
 
 New native functions must stay optional in JavaScript (`callsNative?.fn?.()`), because older installs lack them.
+
+If this computer is short of memory (hermesc exits with 3765269347), build on GitHub instead: push the commit to the
+`ota` branch of `fak` and download the `ota-out` artifact (.github/workflows/ota.yml).

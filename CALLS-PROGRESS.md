@@ -33,3 +33,4 @@ Disk: C ~240 MB, H ~870 MB free. Release: 3.7.0 build 26 for BOTH Android and iP
 
 Status 23 Dec: code for steps 1-6 written, tsc/eslint/strings clean, version bumped 3.7.0/26, pushed to fak expo to compile. Next: CI green, screenshots of call screen, publish.
 Final code: commit d3e6c7b, CI runs 51298690235 (Android) and 51298690353 (iOS). ota-publish.mjs has OTA_REUSE=1. publish370.mjs in the scratchpad publishes the IPA.
+Local OTA build fails (no memory, C full): build by pushing HEAD to fak ota branch (ota.yml), artifact ota-out. Leftover H:/tmp-ota could not be deleted (blocked): tell the owner.

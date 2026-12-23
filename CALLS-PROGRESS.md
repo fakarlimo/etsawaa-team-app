@@ -37,3 +37,4 @@ Local OTA build fails (no memory, C full): build by pushing HEAD to fak ota bran
 OTA for 3.6.0/3.5.0/3.4.0 LIVE (run 51300700500; old manifests /root/team-app-manifests-before-d3e6c7b).
 iOS run 51298690353 failed only because GitHub had no free Mac; re-run started, repeat 'gh run rerun' if it happens again.
 FOUND: 3.7.0 APK of d3e6c7b has no etsawaa_ringtone (resource shrinker; same fault in 3.5.0/3.6.0). Fixed (R.raw, etsawaa_keep.xml, channel v2). The APK already uploaded to the server is the faulty one and is NOT linked: overwrite it with the new build. iOS keeps run 51298690353.
+ANDROID 3.7.0 PUBLISHED (8b0f242, latest.json without ios). Left: IPA from run 51298690353, then add ios to latest.json; memory; cron delete.

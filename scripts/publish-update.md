@@ -106,5 +106,4 @@ If this computer is short of memory (hermesc exits with 3765269347), build on Gi
 ## Five runtimes since 3.8.0 (2026-12-23)
 
 3.8.0 (build 27) is a full build for Android and iPhone: a closed Android phone tells the caller that it rings.
-Over-the-air updates now go to 3.8.0, 3.7.0, 3.6.0, 3.5.0 and 3.4.0. `.github/workflows/ota.yml` builds only the older
-four; add 3.8.0 there for the first update after this release.
+Over-the-air updates now go to 3.8.0, 3.7.0, 3.6.0, 3.5.0 and 3.4.0. `.github/workflows/ota.yml` builds all five.

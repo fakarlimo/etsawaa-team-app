@@ -19,7 +19,7 @@ import { font, radius } from '../../theme/tokens';
 import { usePrefs } from '../../state/prefs';
 import { HomeActions, MyDay, PayoutNotice, UpcomingDates } from '../../features/home/Overview';
 import { MonthToPay } from '../../features/home/MonthToPay';
-import { EmployeesMonth, MonthlyChart, ProductsPerMerchant, Totals } from '../../features/home/TeamNumbers';
+import { EmployeesMonth, ProductsByMonth, ProductsPerMerchant, Totals } from '../../features/home/TeamNumbers';
 import { useHome } from '../../features/home/data';
 import { setLanguage } from '../../features/settings/LanguageSwitch';
 import { StoriesStrip } from '../../features/chats/StoriesStrip';
@@ -125,7 +125,7 @@ export default function Home() {
         </Card>
       ) : null}
       {h.profile?.role === 'administrator' ? <MonthToPay h={h} /> : <UpcomingDates h={h} />}
-      {h.admin ? <><ProductsPerMerchant /><MonthlyChart day={h.day} /><EmployeesMonth day={h.day} /></> : null}
+      {h.admin ? <><ProductsPerMerchant /><ProductsByMonth day={h.day} /><EmployeesMonth day={h.day} /></> : null}
       <LatestPosts />
       <SwipeTabs items={[
         { key: 'work', label: t('home.work'), render: () => <WorkTab h={h} /> },

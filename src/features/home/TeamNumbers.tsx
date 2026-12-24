@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useRows } from '../../portal/lib/api';
@@ -6,7 +5,7 @@ import { type Row } from '../../portal/lib/domain';
 import { sortStaff } from '../../portal/lib/staff-order';
 import { useTheme } from '../../theme/ThemeProvider';
 import { font } from '../../theme/tokens';
-import { Chips, StatTile } from '../../ui/controls';
+import { StatTile } from '../../ui/controls';
 import { Card, Row as HRow, Txt } from '../../ui/primitives';
 import { useAwayToday } from '../staff/SuspendedToggle';
 import { PersonAvatar } from '../team/parts';
@@ -77,38 +76,28 @@ export function ProductsPerMerchant() {
 }
 
 const monthName = (month: string, lang: string, long = false) => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { timeZone: 'UTC', month: long || lang === 'ar' ? 'long' : 'short', year: long ? undefined : 'numeric' }).format(new Date(`${month}-01T12:00:00Z`));
-/** The same day number in the month before (31 becomes the last day it has). */
-const sameDayBefore = (day: string) => { const m = monthBefore(day.slice(0, 7)); const last = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate(); return `${m}-${String(Math.min(Number(day.slice(8, 10)), last)).padStart(2, '0')}`; };
-
-/** Merchants or products added in each month, with the change from the month before. */
-export function MonthlyChart({ day }: { day: string }) {
+/** Products added in each month, with the change from the month before. Merchants are not compared (owner, 2026-12-24). */
+export function ProductsByMonth({ day }: { day: string }) {
   const { t, i18n } = useTranslation();
   const { c } = useTheme();
-  const merchants = useMerchants();
   const stats = useTeamStats().data;
-  const [kind, setKind] = useState<'merchants' | 'products'>('merchants');
   const now = day.slice(0, 7);
-  const byMonth = new Map<string, number>();
-  for (const b of merchants) { const m = String(b.added_on || '').slice(0, 7); if (m && m <= now) byMonth.set(m, (byMonth.get(m) ?? 0) + 1); }
-  const hasProducts = !!stats?.months.some((m) => m.products != null);
-  const shown = hasProducts ? kind : 'merchants';
-  const values = shown === 'products' ? new Map(stats!.months.map((m) => [m.month, m.products ?? 0])) : byMonth;
-  const until = sameDayBefore(day);
-  const sameDays = shown === 'products' ? stats!.previous_same_days.products ?? 0 : merchants.filter((b) => String(b.added_on || '').startsWith(until.slice(0, 7)) && String(b.added_on).slice(0, 10) <= until).length;
+  const values = new Map((stats?.months ?? []).filter((m) => m.products != null && m.month <= now).map((m) => [m.month, m.products!]));
   const months = [now]; while (months.length < 6) months.push(monthBefore(months[months.length - 1]));
   const first = [...values.keys()].sort()[0] ?? now;
   const rows = months.filter((m) => m >= first);
   const max = Math.max(...rows.map((m) => values.get(m) ?? 0));
   return (
     <Card>
-      <Txt v="h3">{t('home.monthly')}</Txt>
-      {hasProducts ? <Chips bleed={false} value={kind} onChange={setKind} items={[{ key: 'merchants', label: t('home.merchants') }, { key: 'products', label: t('home.products') }]} /> : <Txt v="xs" color={c.inkMuted}>{t('home.merchants')}</Txt>}
-      {rows.map((m) => (
-        <Bar key={m} label={monthName(m, i18n.language)} value={values.get(m) ?? 0} max={max} color={shown === 'products' ? c.blue : c.brand}>
-          {m === first ? <Txt v="xs" color={c.inkMuted}>—</Txt> : <Change now={values.get(m) ?? 0} before={m === now ? sameDays : values.get(monthBefore(m)) ?? 0} />}
-        </Bar>
-      ))}
-      <Txt v="xs" color={c.inkMuted}>{t('home.sameDays')}</Txt>
+      <Txt v="h3">{t('home.productsByMonth')}</Txt>
+      {values.size ? <>
+        {rows.map((m) => (
+          <Bar key={m} label={monthName(m, i18n.language)} value={values.get(m) ?? 0} max={max} color={c.blue}>
+            {m === first ? <Txt v="xs" color={c.inkMuted}>—</Txt> : <Change now={values.get(m) ?? 0} before={m === now ? stats!.previous_same_days.products ?? 0 : values.get(monthBefore(m)) ?? 0} />}
+          </Bar>
+        ))}
+        <Txt v="xs" color={c.inkMuted}>{t('home.sameDays')}</Txt>
+      </> : <Txt v="small" color={c.inkMuted}>{t('home.notYet')}</Txt>}
     </Card>
   );
 }
@@ -123,15 +112,16 @@ export function EmployeesMonth({ day }: { day: string }) {
   const employees = useRows('employees').data ?? [];
   const away = useAwayToday();
   const stats = useTeamStats().data;
-  const month = day.slice(0, 7), until = sameDayBefore(day);
+  const month = day.slice(0, 7);
   const people = sortStaff(profiles.filter((p) => p.role !== 'administrator' && !away(p) && employees.some((e) => e.id === p.id && (!e.ended_on || e.ended_on >= day))));
   if (!people.length) return null;
-  const added = (id: string, from: string, to: string) => merchants.filter((b) => { const d = String(b.added_on || '').slice(0, 10); return d >= from && d <= to && addedBy(b) === id; }).length;
-  const figure = (label: string, now?: number | null, before?: number | null) => (
+  const added = (id: string) => merchants.filter((b) => { const d = String(b.added_on || '').slice(0, 10); return d >= `${month}-01` && d <= day && addedBy(b) === id; }).length;
+  /** Without `before` the number stands alone; the empty line keeps the three boxes even. */
+  const figure = (label: string, now: number | null, before: number | null) => (
     <View style={{ flex: 1, backgroundColor: c.cardAlt, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 4, alignItems: 'center', gap: 1 }}>
       <Txt v="xs" center color={c.inkMuted} lines={1}>{t(label)}</Txt>
       <Txt v="h3" center>{now == null ? '—' : num(now)}</Txt>
-      {now == null ? <Txt v="xs"> </Txt> : <Change now={now} before={before ?? 0} />}
+      {now == null || before == null ? <Txt v="xs"> </Txt> : <Change now={now} before={before} />}
     </View>
   );
   return (
@@ -147,7 +137,7 @@ export function EmployeesMonth({ day }: { day: string }) {
           <View key={p.id} style={{ gap: 8, paddingTop: i ? 10 : 0, borderTopWidth: i ? 1 : 0, borderTopColor: c.line }}>
             <HRow gap={10}><PersonAvatar person={p} size={34} story={p.id} /><View style={{ flex: 1, alignItems: 'flex-start' }}><Txt v="bodyBold" lines={1}>{p.full_name}</Txt></View></HRow>
             <HRow gap={6} style={{ alignItems: 'stretch' }}>
-              {figure('home.merchants', added(p.id, `${month}-01`, day), added(p.id, `${until.slice(0, 7)}-01`, until))}
+              {figure('home.merchants', added(p.id), null)}
               {figure('home.products', products, productsBefore)}
               {figure('home.followUps', follow, followBefore)}
             </HRow>

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AppState, Linking, Platform, View } from 'react-native';
 import Constants from 'expo-constants';
-import * as Device from 'expo-device';
 import Storage from 'expo-sqlite/kv-store';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -17,22 +16,13 @@ const LATEST_URL = 'https://apps.etsawaa.com/team-app/latest.json';
 const CHECK_EVERY = 6 * 60 * 60 * 1000;
 const SNOOZE = 24 * 60 * 60 * 1000;
 
-/** `android` runs on every phone; `android64` and `android32` are the smaller files for one kind of phone. */
-type Latest = { version: string; build: number; android?: string; android64?: string; android32?: string; ios?: string; notes_ar?: string; notes_en?: string; required?: boolean };
+type Latest = { version: string; build: number; android?: string; ios?: string; notes_ar?: string; notes_en?: string; required?: boolean };
 
 /** This install's build number (iOS buildNumber / Android versionCode from app.json). */
 function installedBuild() {
   // The native build number: an over-the-air update replaces the app config but not the installed build.
   const cfg = Constants.expoConfig;
   return Number(Constants.nativeBuildVersion) || Number(Platform.OS === 'ios' ? cfg?.ios?.buildNumber : cfg?.android?.versionCode) || 0;
-}
-
-/** The smallest file this phone can install. */
-function downloadLink(latest: Latest) {
-  if (Platform.OS === 'ios') return latest.ios;
-  const cpus = Device.supportedCpuArchitectures ?? [];
-  if (cpus.includes('arm64-v8a')) return latest.android64 || latest.android;
-  return (cpus.includes('armeabi-v7a') && latest.android32) || latest.android;
 }
 
 async function fetchLatest(): Promise<Latest | null> {
@@ -56,7 +46,8 @@ export function UpdateCheck() {
       last = Date.now();
       const next = await fetchLatest();
       if (!next || next.build <= installedBuild()) return;
-      if (!downloadLink(next)) return;
+      const link = Platform.OS === 'ios' ? next.ios : next.android;
+      if (!link) return;
       const snoozed = Number(await Storage.getItem(`update-snooze:${next.build}`)) || 0;
       if (!next.required && Date.now() - snoozed < SNOOZE) return;
       setLatest(next);
@@ -67,7 +58,7 @@ export function UpdateCheck() {
   }, []);
 
   if (!latest) return null;
-  const link = downloadLink(latest);
+  const link = Platform.OS === 'ios' ? latest.ios : latest.android;
   const notes = i18n.language === 'en' ? latest.notes_en || latest.notes_ar : latest.notes_ar || latest.notes_en;
   const later = () => { void Storage.setItem(`update-snooze:${latest.build}`, String(Date.now())); setLatest(null); };
   return (

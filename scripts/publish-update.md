@@ -108,17 +108,11 @@ If this computer is short of memory (hermesc exits with 3765269347), build on Gi
 3.8.0 (build 27) is a full build for Android and iPhone: a closed Android phone tells the caller that it rings.
 Over-the-air updates now go to 3.8.0, 3.7.0, 3.6.0, 3.5.0 and 3.4.0. `.github/workflows/ota.yml` builds all five.
 
-## Three Android files since 3.9.0 (2026-12-25)
+## Smaller Android file since 3.9.0 (2026-12-25)
 
-The Android build makes three APKs (plugins/withReleaseSigning.js), with compressed native libraries:
-
-- `app-arm64-v8a-release.apk` -> `etsawaa-team-X.Y.Z-64.apk`: current phones, the smallest useful file.
-- `app-armeabi-v7a-release.apk` -> `etsawaa-team-X.Y.Z-32.apk`: old 32-bit phones only.
-- `app-universal-release.apk` -> `etsawaa-team-X.Y.Z.apk`: every phone.
-
-Sign and upload all three. Links that never change: `etsawaa-team.apk` (every phone), `etsawaa-team-64.apk`,
-`etsawaa-team-32.apk`. `latest.json` has `android` (every phone, also read by apps without the choice),
-`android64` and `android32`; the app picks one by the phone's CPU (UpdateCheck.tsx).
+3.9.0 (build 28) is an Android build only: `latest.json` lists no iPhone file. The owner wants one APK for every phone,
+as small as possible, with no feature removed. Native libraries and the JavaScript bundle are therefore compressed inside
+the APK (plugins/withReleaseSigning.js): about 45 MB instead of 97 MB. Do not split it by CPU.
 
 Over-the-air updates now go to 3.9.0, 3.8.0, 3.7.0, 3.6.0, 3.5.0 and 3.4.0. `.github/workflows/ota.yml` builds only
 the older five; add 3.9.0 there for the first update after this release.

@@ -1,5 +1,5 @@
 // Adds the release signing config (values come from env at build time, never stored in the repo)
-// and limits native builds to real phone CPUs (smaller APK).
+// and keeps the APK small: real phone CPUs only, one APK per CPU, compressed native libraries.
 const { withAppBuildGradle, withGradleProperties, withProjectBuildGradle } = require('expo/config-plugins');
 
 // The build machine has the complete NDK r27.0 (r27.1 download was cut off and the disk is nearly full).
@@ -33,6 +33,20 @@ module.exports = function withReleaseSigning(config) {
         '$1signingConfig System.getenv(\'ETSAWAA_STORE_FILE\') ? signingConfigs.release : signingConfigs.debug',
       );
     }
+    // One APK for 64-bit phones, one for 32-bit phones, and one for both (used when the phone's type is unknown).
+    if (!g.includes('universalApk')) {
+      const at = '\n    packagingOptions {\n';
+      if (!g.includes(at)) throw new Error('withReleaseSigning: no place for the APK splits in app/build.gradle');
+      g = g.replace(at, `
+    splits {
+        abi {
+            enable true
+            reset()
+            include 'armeabi-v7a', 'arm64-v8a'
+            universalApk true
+        }
+    }${at}`);
+    }
     c.modResults.contents = g;
     return c;
   });
@@ -43,6 +57,8 @@ module.exports = function withReleaseSigning(config) {
       else c.modResults.push({ type: 'property', key, value });
     };
     set('reactNativeArchitectures', 'armeabi-v7a,arm64-v8a');
+    // Native libraries are compressed inside the APK: about half the download, unpacked once on install.
+    set('expo.useLegacyPackaging', 'true');
     set('android.enableMinifyInReleaseBuilds', 'true');
     set('android.enableShrinkResourcesInReleaseBuilds', 'true');
     // Low-RAM build machine: one modest JVM, two workers, Kotlin compiles inside Gradle.

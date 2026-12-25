@@ -8,7 +8,12 @@ import type { Row } from "./domain";
 let numbers: Record<string, number> = {};
 /** From the server's profile_addresses: { profile id: staff number }. Most rows carry only the id. */
 export function setStaffNumbers(map: Record<string, string | number>) {
-  numbers = Object.fromEntries(Object.entries(map ?? {}).map(([id, n]) => [id, Number(n)]));
+  // Added to what is known: profile_addresses leaves out people whose account is suspended.
+  numbers = { ...numbers, ...Object.fromEntries(Object.entries(map ?? {}).map(([id, n]) => [id, Number(n)])) };
+}
+/** Profile rows carry the number of everyone, former staff too. */
+export function learnStaffNumbers(rows: Row[]) {
+  setStaffNumbers(Object.fromEntries(rows.filter((p) => p.id && Number(p.staff_number)).map((p) => [String(p.id), Number(p.staff_number)])));
 }
 const numberOf = (p: Row) => numbers[String(p.id ?? p.user_id ?? "")] || Number(p.staff_number) || Infinity;
 const rank = (p: Row) => {

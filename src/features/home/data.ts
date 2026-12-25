@@ -61,7 +61,7 @@ export function useHome() {
   // The full activity list is for administrators; everyone else reads their own records.
   const activity = useWorkActivity(day, admin);
   const events = useMyEvents(me, day, !admin);
-  const profiles = useRows('profiles', { enabled: admin, columns: 'id,role,active,full_name' });
+  const profiles = useRows('profiles', { enabled: admin, columns: 'id,role,active,full_name,staff_number' });
   const statements = useRows('statements', { enabled: admin && !!prev, columns: 'id,employee_id,cycle_id,kind,status', filter: { column: 'cycle_id', values: [prev?.id] } });
   const credits = useQuery({
     queryKey: ['rows', 'target_credits', 'count', me], enabled: admin,

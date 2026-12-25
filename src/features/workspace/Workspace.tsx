@@ -3,7 +3,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { useCommand, usePeopleNames } from '../../portal/lib/api';
+import { errorText, useCommand, usePeopleNames } from '../../portal/lib/api';
 import type { Row } from '../../portal/lib/domain';
 import { label } from '../../portal/lib/i18n';
 import { statusLabel } from '../../portal/lib/status-labels';

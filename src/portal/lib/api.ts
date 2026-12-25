@@ -6,7 +6,7 @@ import { toast } from "../../ui/Overlays";
 import type { RatingSummary } from "./ratings";
 import { hug as supabase } from "../../api/hug";
 import type { Row } from "./domain";
-import { setStaffNumbers, sortStaff } from "./staff-order";
+import { learnStaffNumbers, setStaffNumbers, sortStaff } from "./staff-order";
 import type { DatabaseRows } from "../types/database.generated";
 export { supabase };
 export const configured = true;
@@ -165,6 +165,7 @@ async function inStaffOrder(client: QueryClient, people: Promise<Row[]>) {
   const [rows] = await Promise.all([people, client.fetchQuery({
     queryKey: ["profile-addresses"], queryFn: () => rpc<Record<string, string>>("profile_addresses", {}), staleTime: 60000, retry: false,
   }).then(setStaffNumbers, () => undefined)]);
+  learnStaffNumbers(rows);
   return sortStaff(rows);
 }
 const peopleTables = ["profiles", "employees"];

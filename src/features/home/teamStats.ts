@@ -3,6 +3,11 @@ import { serverCommand } from '../../portal/lib/api';
 
 /** `products` are approved products in merchants' stores; `joined` are merchants, by the day they first joined. */
 type Counts = { merchants: number; products: number | null; followups?: number | null; joined?: number | null };
+/** Products by state; drafts are not counted. */
+export type ProductCounts = { published: number; waiting: number; rejected: number };
+type Split = { month: ProductCounts; all: ProductCounts };
+/** `own` is null when the person has no account on the store site. */
+export type ProductDetails = { merchants: Split; own: Split | null };
 export type TeamStats = {
   as_of: string;
   totals: { merchants: number; onboarded: number; products: number | null; products_waiting?: number | null };
@@ -12,7 +17,7 @@ export type TeamStats = {
   previous_same_days: { merchants: number; products: number | null };
   stores: { store_id: string; name_ar: string; name_en: string; products: number }[];
   stores_count: number;
-  staff: (Counts & { staff_key: string; products_waiting?: number | null; previous: Counts })[];
+  staff: (Counts & { staff_key: string; product_details?: ProductDetails | null; previous: Counts })[];
 };
 
 /** Products and follow-ups per month. Hug may not have this action yet: the page then shows merchants only. */

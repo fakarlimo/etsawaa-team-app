@@ -1,0 +1,50 @@
+import { View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { useTheme } from '../../theme/ThemeProvider';
+import { font } from '../../theme/tokens';
+import { Sheet } from '../../ui/Overlays';
+import { Card, Icon, Row as HRow, Txt } from '../../ui/primitives';
+import type { ProductCounts, ProductDetails } from './teamStats';
+
+const COLUMN = 84;
+
+/** One employee's products in two separate parts: their merchants' stores, and their own store (owner, 2026-12-25). */
+export function ProductDetailsSheet({ name, details, onClose }: { name: string; details: ProductDetails | null; onClose: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <Sheet visible={!!details} onClose={onClose} title={t('home.productsOf', { name })}>
+      {details ? <>
+        <Part icon="store" title="home.merchantsProducts" note="home.merchantsProductsNote" counts={details.merchants} />
+        <Part icon="user-round" title="home.ownProducts" note={details.own ? 'home.ownProductsNote' : 'home.noStoreAccount'} counts={details.own} />
+      </> : null}
+    </Sheet>
+  );
+}
+
+function Part({ icon, title, note, counts }: { icon: string; title: string; note: string; counts: { month: ProductCounts; all: ProductCounts } | null }) {
+  const { t, i18n } = useTranslation();
+  const { c } = useTheme();
+  const format = new Intl.NumberFormat(i18n.language === 'ar' ? 'ar-EG' : 'en-GB');
+  const rows: [string, keyof ProductCounts, string][] = [['home.published', 'published', c.ok], ['home.underReview', 'waiting', c.warn], ['home.rejected', 'rejected', c.brand]];
+  return (
+    <Card>
+      <HRow gap={10}><Icon name={icon} size={20} color={c.inkMuted} /><Txt v="h3" style={{ flex: 1 }}>{t(title)}</Txt></HRow>
+      <Txt v="xs" color={c.inkMuted}>{t(note)}</Txt>
+      {counts ? <View>
+        <HRow gap={8} style={{ paddingVertical: 6 }}>
+          <View style={{ flex: 1 }} />
+          <Txt v="xs" center color={c.inkMuted} style={{ width: COLUMN }}>{t('home.thisMonth')}</Txt>
+          <Txt v="xs" center color={c.inkMuted} style={{ width: COLUMN }}>{t('home.sinceStart')}</Txt>
+        </HRow>
+        {rows.map(([label, key, color]) => (
+          <HRow key={key} gap={8} style={{ paddingVertical: 10, borderTopWidth: 1, borderTopColor: c.line }}>
+            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} />
+            <Txt v="body" style={{ flex: 1 }}>{t(label)}</Txt>
+            <Txt v="bodyBold" center style={{ width: COLUMN }}>{format.format(counts.month[key])}</Txt>
+            <Txt v="body" center color={c.inkMuted} style={{ width: COLUMN, fontFamily: font.medium }}>{format.format(counts.all[key])}</Txt>
+          </HRow>
+        ))}
+      </View> : null}
+    </Card>
+  );
+}

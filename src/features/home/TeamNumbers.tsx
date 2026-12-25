@@ -1,4 +1,5 @@
-import { View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useRows } from '../../portal/lib/api';
 import { type Row } from '../../portal/lib/domain';
@@ -6,9 +7,10 @@ import { sortStaff } from '../../portal/lib/staff-order';
 import { useTheme } from '../../theme/ThemeProvider';
 import { font } from '../../theme/tokens';
 import { StatTile } from '../../ui/controls';
-import { Card, Row as HRow, Txt } from '../../ui/primitives';
+import { Card, Icon, Row as HRow, Txt } from '../../ui/primitives';
 import { useAwayToday } from '../staff/SuspendedToggle';
 import { PersonAvatar } from '../team/parts';
+import { ProductDetailsSheet } from './ProductDetails';
 import { change, monthBefore, useTeamStats } from './teamStats';
 
 /** Digits of the app's language, the same as the rest of the home page. */
@@ -113,17 +115,18 @@ export function EmployeesMonth({ day }: { day: string }) {
   const employees = useRows('employees').data ?? [];
   const away = useAwayToday();
   const stats = useTeamStats().data;
+  const [shown, setShown] = useState<string | null>(null);
   const month = day.slice(0, 7);
   const people = sortStaff(profiles.filter((p) => p.role !== 'administrator' && !away(p) && employees.some((e) => e.id === p.id && (!e.ended_on || e.ended_on >= day))));
   if (!people.length) return null;
   const added = (id: string) => merchants.filter((b) => { const d = String(b.added_on || '').slice(0, 10); return d >= `${month}-01` && d <= day && addedBy(b) === id; }).length;
   /** Without `before` the number stands alone; the empty line keeps the boxes of a row even. */
-  const figure = (label: string, now: number | null, before: number | null, note?: string) => (
-    <View style={{ flex: 1, backgroundColor: c.cardAlt, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 4, alignItems: 'center', gap: 1 }}>
-      <Txt v="xs" center color={c.inkMuted} lines={1}>{t(label)}</Txt>
+  const figure = (label: string, now: number | null, before: number | null, onPress?: () => void) => (
+    <Pressable disabled={!onPress} onPress={onPress} accessibilityRole={onPress ? 'button' : undefined} style={{ flex: 1, backgroundColor: c.cardAlt, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 4, alignItems: 'center', gap: 1 }}>
+      <HRow gap={4} style={{ justifyContent: 'center' }}><Txt v="xs" center color={c.inkMuted} lines={1}>{t(label)}</Txt>{onPress ? <Icon name="info" size={13} color={c.inkMuted} /> : null}</HRow>
       <Txt v="h3" center>{now == null ? '—' : num(now)}</Txt>
-      {note ? <Txt v="xs" center color={c.warn} lines={1}>{note}</Txt> : now == null || before == null || (!now && !before) ? <Txt v="xs"> </Txt> : <Change now={now} before={before} />}
-    </View>
+      {now == null || before == null || (!now && !before) ? <Txt v="xs"> </Txt> : <Change now={now} before={before} />}
+    </Pressable>
   );
   return (
     <Card>
@@ -140,7 +143,7 @@ export function EmployeesMonth({ day }: { day: string }) {
             <HRow gap={10}><PersonAvatar person={p} size={34} story={p.id} /><View style={{ flex: 1, alignItems: 'flex-start' }}><Txt v="bodyBold" lines={1}>{p.full_name}</Txt></View></HRow>
             <HRow gap={6} style={{ alignItems: 'stretch' }}>
               {figure('home.joined', joined, null)}
-              {figure('home.products', products, productsBefore, s?.products_waiting ? t('home.waiting', { count: num(s.products_waiting) }) : undefined)}
+              {figure('home.products', products, productsBefore, s?.product_details ? () => setShown(String(p.id)) : undefined)}
             </HRow>
             <HRow gap={6} style={{ alignItems: 'stretch' }}>
               {figure('home.merchantsAdded', added(p.id), null)}
@@ -149,6 +152,7 @@ export function EmployeesMonth({ day }: { day: string }) {
           </View>
         );
       })}
+      <ProductDetailsSheet name={people.find((p) => p.id === shown)?.full_name ?? ''} details={stats?.staff.find((x) => x.staff_key === shown)?.product_details ?? null} onClose={() => setShown(null)} />
     </Card>
   );
 }

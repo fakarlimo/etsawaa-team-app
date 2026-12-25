@@ -188,7 +188,7 @@ function PerformanceBoard({ cycle, onSelect, selected }: { cycle: Row; onSelect:
     const added = business.filter((b) => b.kind === 'merchant' && b.owner_id === e.id && !b.archived && inCycle(b.added_on));
     const converted = added.filter((b) => b.status === 'onboarded').length;
     return { id: e.id, name: p?.full_name || '—', active: p?.active !== false, approved, target, achievement: target ? Math.round((approved / target) * 100) : 0, added: added.length, conversion: added.length ? Math.round((converted / added.length) * 100) : 0 };
-  }).sort((a, b) => b.approved - a.approved || b.achievement - a.achievement || a.name.localeCompare(b.name));
+  }).sort((a, b) => b.approved - a.approved || b.achievement - a.achievement || compareStaff(a, b));
   // Suspended people with no merchants in this cycle are hidden unless asked for.
   const awayList = hideAway(rows, { show: showAway, away: (r) => !r.active || accountPauseOverlaps(pauses, r.id, cycle.starts_on, cycle.ends_on),
     hasRecords: (r) => r.approved > 0 || r.added > 0, keep: (r) => r.id === selected });

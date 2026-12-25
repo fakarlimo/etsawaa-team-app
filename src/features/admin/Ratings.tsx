@@ -6,6 +6,7 @@ import { useRatingMutation } from '../../portal/lib/api';
 import { dateText, isAdminRole, money, today, type Row } from '../../portal/lib/domain';
 import { accountPauseOverlaps, accountPausedOn } from '../../portal/lib/account-pauses';
 import { hideAway } from '../../portal/lib/staff-visibility';
+import { compareStaff } from '../../portal/lib/staff-order';
 import { SuspendedToggle } from '../staff/SuspendedToggle';
 import { ratingDays, scoreTone, type RatingSummary } from '../../portal/lib/ratings';
 import { useRatings } from '../../portal/features/ratings/useRatings';
@@ -53,7 +54,7 @@ export function RatingsPage({ initialCycle }: { initialCycle?: string }) {
     const p = data.profiles.data?.find((x) => x.id === s.employee_id);
     return { ...data.employees.data?.find((e) => e.id === s.employee_id), ...p, id: s.employee_id, full_name: p?.full_name || '—', summary: s,
       suspended: p?.active === false || accountPauseOverlaps(data.pauses.data ?? [], s.employee_id, cycle.starts_on, cycle.ends_on) };
-  }).filter((e: Person) => e.full_name.toLowerCase().includes(search.trim().toLowerCase()));
+  }).filter((e: Person) => e.full_name.toLowerCase().includes(search.trim().toLowerCase())).sort(compareStaff);
   // Suspended people with no ratings and no approved review in this cycle stay hidden unless asked for.
   const awayList = hideAway(everyone, { show: showAway, away: (e) => e.suspended,
     hasRecords: (e) => !!e.summary.review || (data.ratings.data ?? []).some((r) => r.employee_id === e.id && r.day >= cycle.starts_on && r.day <= cycle.ends_on) });

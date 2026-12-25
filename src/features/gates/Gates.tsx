@@ -86,7 +86,7 @@ function OutcomeGate() {
         <Field label={t('Notes')} multiline value={v.notes ?? ''} onChangeText={(x) => setV((o) => ({ ...o, notes: x }))} />
         {contacted ? <Picker label={t('Change status')} value={v.status ?? ''} onChange={(x) => setV((o) => ({ ...o, status: x }))} options={statuses.map((s) => ({ value: s, label: t(statusLabel('merchant', s, statusRules)) }))} placeholder={t('Select')} /> : null}
         {contacted && v.status && v.status !== merchant.status ? <Field label={t('Comment')} required multiline value={v.comment ?? ''} onChangeText={(x) => setV((o) => ({ ...o, comment: x }))} /> : null}
-        {contacted && v.status === 'onboarded' ? <StorePicker record={merchant} value={store} onChange={setStore} editable={!hasLinkedStore(merchant)} /> : null}
+        {contacted && v.status === 'onboarded' ? <StorePicker record={merchant} value={store} onChange={setStore} editable={!hasLinkedStore(merchant)} joining={merchant.status !== 'onboarded'} /> : null}
         {contacted && v.status === 'rejected' ? <Field label={t('Rejection reason')} required multiline value={v.rejection_reason ?? ''} onChangeText={(x) => setV((o) => ({ ...o, rejection_reason: x }))} /> : null}
         {error ? <Note icon="circle-alert" tone="red">{error}</Note> : null}
         <Button title={t('Save outcome & continue')} disabled={mutation.isPending} onPress={() => void submit()} />

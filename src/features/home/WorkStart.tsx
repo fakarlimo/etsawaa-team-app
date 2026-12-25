@@ -13,6 +13,7 @@ import { awayInPeriod, hideAway } from '../../portal/lib/staff-visibility';
 import { SuspendedToggle } from '../staff/SuspendedToggle';
 import { useDayActivity } from './TodayActivity';
 import { DayListSheet, EmployeeDaySheet, joinedOn, type DayList, type DayShared, type DayTab } from './WorkDayLists';
+import { sortStaff } from '../../portal/lib/staff-order';
 import { employeeStarts, notStarted, shiftWorkDay, staffActivity, workDate, workTime } from '../../portal/lib/work-activity';
 import { useCairoDay } from '../../portal/lib/use-cairo-day';
 import { useWorkActivity } from '../../portal/lib/use-work-activity';
@@ -134,6 +135,33 @@ export function WorkStart() {
   const stat = (icon: string, label: string, value: string, sub: string, bg: string, fg: string, onPress?: () => void) => (
     <StatTile key={label} icon={icon} label={label} value={value} sub={sub} bg={bg} fg={fg} subColor={onPress ? c.blue : c.inkMuted} onPress={onPress} />
   );
+  // Everyone in staff number order, whether they started or not (owner, 2026-12-25).
+  const startedCard = (s: (typeof started)[number]) => {
+    const p = person(s.author_id);
+    if (!matches(p?.full_name)) return null;
+    return (
+      <View key={s.author_id} style={{ borderRadius: 14, borderWidth: 1, borderColor: c.line, borderStartWidth: 4, borderStartColor: c.brand, padding: 10, gap: 8 }}>
+        <HRow gap={10}>
+          <PersonAvatar person={p ?? { full_name: '' }} size={36} story={s.author_id} />
+          <Pressable accessibilityRole="button" accessibilityHint={t("Show this employee's day")} hitSlop={8} onPress={() => setFocus({ id: s.author_id })} style={{ flex: 1 }}><Txt v="bodyBold" lines={1}>{nameOf(s.author_id)}</Txt></Pressable>
+          <Txt v="bodyBold">{workTime(s.first.created_at, i18n.language)}</Txt>
+        </HRow>
+        {cycleStats(s.author_id, s.merchantIds.size)}
+      </View>
+    );
+  };
+  const idleCard = (p: Row) => (matches(p.full_name) ? (
+    <View key={p.id} style={{ borderRadius: 14, borderWidth: 1, borderColor: c.line, padding: 10, gap: 8, opacity: 0.85 }}>
+      <HRow gap={10}>
+        <PersonAvatar person={p} size={36} story={p?.id} />
+        <Pressable accessibilityRole="button" accessibilityHint={t("Show this employee's day")} hitSlop={8} onPress={() => setFocus({ id: p.id })} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}><Txt v="bodyBold" lines={1} style={{ flexShrink: 1 }}>{nameOf(p.id)}</Txt>{p.active === false || p.suspended ? <SuspendedMark /> : null}</Pressable>
+        <Txt v="small" color={c.inkMuted}>{t('Not started')}</Txt>
+      </HRow>
+      <Txt v="xs" color={c.inkMuted}>{t(attendanceLabels[p.attendance] || 'Work attendance not recorded')}</Txt>
+      {cycleStats(p.id)}
+    </View>
+  ) : null);
+  const cards: { id: string; start?: (typeof started)[number]; idle?: Row }[] = sortStaff([...started.map((s) => ({ id: s.author_id, start: s })), ...idle.map((p) => ({ id: String(p.id), idle: p }))], profiles.data);
   return (
     <Card style={{ gap: 12 }}>
       <Txt v="h3">{day === today ? t('Work starts today') : t('Work starts on {{date}}', { date: workDate(day, i18n.language) })}</Txt>
@@ -158,31 +186,7 @@ export function WorkStart() {
           </View>
           {!started.length && !idle.length ? <Txt v="small" color={c.inkMuted}>{t('No work activity')}</Txt> : null}
           {people.length > 6 ? <SearchField value={search} onChange={setSearch} placeholder={t('Search by name')} /> : null}
-          {started.map((s) => {
-            const p = person(s.author_id);
-            if (!matches(p?.full_name)) return null;
-            return (
-              <View key={s.author_id} style={{ borderRadius: 14, borderWidth: 1, borderColor: c.line, borderStartWidth: 4, borderStartColor: c.brand, padding: 10, gap: 8 }}>
-                <HRow gap={10}>
-                  <PersonAvatar person={p ?? { full_name: '' }} size={36} story={s.author_id} />
-                  <Pressable accessibilityRole="button" accessibilityHint={t("Show this employee's day")} hitSlop={8} onPress={() => setFocus({ id: s.author_id })} style={{ flex: 1 }}><Txt v="bodyBold" lines={1}>{nameOf(s.author_id)}</Txt></Pressable>
-                  <Txt v="bodyBold">{workTime(s.first.created_at, i18n.language)}</Txt>
-                </HRow>
-                {cycleStats(s.author_id, s.merchantIds.size)}
-              </View>
-            );
-          })}
-          {idle.filter((p) => matches(p.full_name)).map((p) => (
-            <View key={p.id} style={{ borderRadius: 14, borderWidth: 1, borderColor: c.line, padding: 10, gap: 8, opacity: 0.85 }}>
-              <HRow gap={10}>
-                <PersonAvatar person={p} size={36} story={p?.id} />
-                <Pressable accessibilityRole="button" accessibilityHint={t("Show this employee's day")} hitSlop={8} onPress={() => setFocus({ id: p.id })} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}><Txt v="bodyBold" lines={1} style={{ flexShrink: 1 }}>{nameOf(p.id)}</Txt>{p.active === false || p.suspended ? <SuspendedMark /> : null}</Pressable>
-                <Txt v="small" color={c.inkMuted}>{t('Not started')}</Txt>
-              </HRow>
-              <Txt v="xs" color={c.inkMuted}>{t(attendanceLabels[p.attendance] || 'Work attendance not recorded')}</Txt>
-              {cycleStats(p.id)}
-            </View>
-          ))}
+          {cards.map((x) => (x.start ? startedCard(x.start) : idleCard(x.idle!)))}
           <SuspendedToggle count={awayList.count} show={showAway} onToggle={() => setShowAway(!showAway)} />
         </>}
       {list ? <DayListSheet list={list} onClose={() => setList(null)} shared={shared} /> : null}

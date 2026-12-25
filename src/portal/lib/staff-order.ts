@@ -1,18 +1,25 @@
 import type { Row } from "./domain";
 
 /**
- * One order for people everywhere: the CEO, then administrators, then the sales manager,
- * then everyone else; inside a group by staff number when both have one, then by name.
+ * One order for people everywhere (owner, 2026-12-25): the staff number, which is the order they
+ * joined the company. People without a number (they left) come last: the CEO, then administrators,
+ * then the sales manager, then everyone else by name.
  */
+let numbers: Record<string, number> = {};
+/** From the server's profile_addresses: { profile id: staff number }. Most rows carry only the id. */
+export function setStaffNumbers(map: Record<string, string | number>) {
+  numbers = Object.fromEntries(Object.entries(map ?? {}).map(([id, n]) => [id, Number(n)]));
+}
+const numberOf = (p: Row) => numbers[String(p.id ?? p.user_id ?? "")] || Number(p.staff_number) || Infinity;
 const rank = (p: Row) => {
   if (String(p.job_title || p.title || "").trim().toLowerCase() === "ceo") return 0;
   return p.role === "administrator" ? 1 : p.role === "team_leader" ? 2 : 3;
 };
 export function compareStaff(a: Row, b: Row) {
+  const na = numberOf(a), nb = numberOf(b);
+  if (na !== nb) return na - nb;
   const by = rank(a) - rank(b);
   if (by) return by;
-  const na = Number(a.staff_number), nb = Number(b.staff_number);
-  if (na && nb && na !== nb) return na - nb;
   return String(a.full_name ?? a.name ?? "").localeCompare(String(b.full_name ?? b.name ?? ""));
 }
 /** `known`: rows with role and job title, for lists that carry only an id and a name. */

@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useEmployeeAccountPauses, useRows } from '../../portal/lib/api';
 import { isAdminRole } from '../../portal/lib/domain';
 import { hideAway, staffSuspended } from '../../portal/lib/staff-visibility';
+import { compareStaff } from '../../portal/lib/staff-order';
 import { useCairoDay } from '../../portal/lib/use-cairo-day';
 import { employeeStarts, workDate, workTime, type WorkActivity } from '../../portal/lib/work-activity';
 import { useStaffGrowthBadges } from '../../portal/features/staff/StaffGrowthApi';
@@ -41,7 +42,7 @@ export function ActivitySummary({ day, author, activity, prior, onboarded, onAut
   const suspended = (id: string) => { const p = byId.get(id); return !!p && staffSuspended(p, pauses, today, { starts_on: day, ends_on: day }); };
   // Website 5c83e30: products the store says each person's merchants added that day.
   const store = useDayActivity(day, today, admin);
-  const starts = employeeStarts(activity);
+  const starts = employeeStarts(activity).sort((a, b) => compareStaff(byId.get(a.author_id) ?? { id: a.author_id }, byId.get(b.author_id) ?? { id: b.author_id }));
   const { shown, count } = hideAway(starts, { show, away: (s) => suspended(s.author_id), keep: (s) => s.author_id === author, hasRecords: () => day < today });
   const growth = useStaffGrowthBadges(shown.map((s) => s.author_id), admin).data;
   const visibleIds = new Set(shown.map((s) => s.author_id));

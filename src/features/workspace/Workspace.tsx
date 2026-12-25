@@ -277,12 +277,12 @@ export function WorkspacePage() {
         footer={<Button title={t('Save')} style={{ flex: 1 }} disabled={statusBusy || !statusValue || !statusComment.trim()} onPress={async () => {
           setStatusBusy(true); setStatusError('');
           try { const v: Row = { status: statusValue, comment: statusComment }; for (const [id, s] of Object.entries(stores)) v[`site_store_${id}`] = s; await changeStatusAll(v); setStatusSheet(false); }
-          catch (e) { setStatusError(String((e as Error).message)); } finally { setStatusBusy(false); }
+          catch (e) { setStatusError(errorText(e)); } finally { setStatusBusy(false); }
         }} />}>
         <Picker label={t('New status')} required value={statusValue} onChange={setStatusValue} options={statuses.map((s) => ({ value: s, label: t(statusLabel(kind, s, visibility)) }))} />
         <Field label={t('Comment (required)')} multiline value={statusComment} onChangeText={setStatusComment} />
         {statusValue === 'onboarded' ? base.filter((r) => selection.includes(r.id) && !hasLinkedStore(r)).map((r) => (
-          <View key={r.id} style={{ gap: 4 }}><Txt v="bodyBold">{t('Store for {{merchant}}', { merchant: r.name })}</Txt><StorePicker record={r} value={stores[r.id]} editable onChange={(s) => setStores((o) => ({ ...o, [r.id]: s }))} /></View>
+          <View key={r.id} style={{ gap: 4 }}><Txt v="bodyBold">{t('Store for {{merchant}}', { merchant: r.name })}</Txt><StorePicker record={r} value={stores[r.id]} editable joining={r.status !== 'onboarded'} onChange={(s) => setStores((o) => ({ ...o, [r.id]: s }))} /></View>
         )) : null}
         {statusError ? <Txt v="small" color={c.brand}>{t(statusError)}</Txt> : null}
       </Sheet>
@@ -316,7 +316,7 @@ function PastDay({ day, data, progress }: { day: string; data: SalesData; progre
   const people = usePeopleNames().data ?? [];
   const [tab, setTab] = useState<'' | 'worked' | 'pending'>('');
   const [employee, setEmployee] = useState('');
-  const staff = workspaceStaff(data.directory);
+  const staff = sortStaff(workspaceStaff(data.directory));
   const nameOf = (id: string) => people.find((p) => p.id === id)?.full_name || '—';
   const rows = data.workItems.filter((i) => i.starts_on <= day && i.ends_on >= day && (!i.ended_at || cairoDate(String(i.ended_at)) >= day)).map<Row>((item) => {
     const r = progress.find((x) => x.item_id === item.id);

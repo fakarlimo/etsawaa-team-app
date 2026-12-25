@@ -1,17 +1,18 @@
 import { useQuery } from '@tanstack/react-query';
 import { serverCommand } from '../../portal/lib/api';
 
-type Counts = { merchants: number; products: number | null; followups?: number | null };
+/** `products` are approved products in merchants' stores; `joined` are merchants, by the day they first joined. */
+type Counts = { merchants: number; products: number | null; followups?: number | null; joined?: number | null };
 export type TeamStats = {
   as_of: string;
-  totals: { merchants: number; onboarded: number; products: number | null };
+  totals: { merchants: number; onboarded: number; products: number | null; products_waiting?: number | null };
   /** Oldest first, the current month included. */
   months: { month: string; merchants: number; products: number | null }[];
   /** The same days of the month before, for a fair comparison with a month that is still running. */
   previous_same_days: { merchants: number; products: number | null };
   stores: { store_id: string; name_ar: string; name_en: string; products: number }[];
   stores_count: number;
-  staff: (Counts & { staff_key: string; previous: Counts })[];
+  staff: (Counts & { staff_key: string; products_waiting?: number | null; previous: Counts })[];
 };
 
 /** Products and follow-ups per month. Hug may not have this action yet: the page then shows merchants only. */

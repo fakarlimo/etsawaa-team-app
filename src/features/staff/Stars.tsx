@@ -4,6 +4,7 @@ import { randomUUID } from 'expo-crypto';
 import { useTranslation } from 'react-i18next';
 import { command, errorText, useEmployeeAccountPauses, useRows } from '../../portal/lib/api';
 import { hideAway, staffSuspended } from '../../portal/lib/staff-visibility';
+import { sortStaff } from '../../portal/lib/staff-order';
 import { SuspendedToggle, useStaffDirectory } from './SuspendedToggle';
 import { cycleFor, dateText, today, type Row } from '../../portal/lib/domain';
 import { ratingDays } from '../../portal/lib/ratings';
@@ -39,7 +40,7 @@ export function StarsPage() {
   const [showAway, setShowAway] = useState(false);
   // Like the website: suspended in this cycle (status today for the current cycle, pauses for others) is hidden
   // unless they already have stars in it.
-  const visible = hideAway(query.data ?? [], { show: showAway, hasRecords: (p) => p.rated_days > 0,
+  const visible = hideAway(sortStaff(query.data ?? []), { show: showAway, hasRecords: (p) => p.rated_days > 0,
     away: (p) => staffSuspended({ ...staff.get(p.id), ...p, active: staff.get(p.id)?.active }, pauses, now, cycle) });
   const people = visible.shown.filter((p) => p.full_name.toLowerCase().includes(search.trim().toLowerCase()));
   const selected = cell && query.data?.find((p) => p.id === cell.id);

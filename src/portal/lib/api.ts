@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient, type UseQueryOptions } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient, type UseQueryOptions } from "@tanstack/react-query";
 import { useProfile } from "../../state/session";
 import { randomUUID } from "expo-crypto";
 import i18n from "./i18n";
@@ -6,6 +6,7 @@ import { toast } from "../../ui/Overlays";
 import type { RatingSummary } from "./ratings";
 import { hug as supabase } from "../../api/hug";
 import type { Row } from "./domain";
+import { setStaffNumbers, sortStaff } from "./staff-order";
 import type { DatabaseRows } from "../types/database.generated";
 export { supabase };
 export const configured = true;
@@ -72,6 +73,8 @@ const messages: Record<string, string> = {
   INVALID_TRAINING_DAYS: "Enter a whole number of training days from 1 to 366.",
   PERIOD_LOCKED:
     "This period is locked. Use an administrative correction or settlement.",
+  // The server says "SITE_STORE_NOT_ACCEPTED (STATUS_DISABLED)": this line must stay before STATUS_DISABLED.
+  SITE_STORE_NOT_ACCEPTED: "You can choose Joined only after the store registration and ID card are accepted on etsawaa.com.",
   STATUS_DISABLED: "Employees cannot choose this status.",
   STATUS_HIDDEN_FOR_EMPLOYEE: "This merchant's status is hidden from that employee. Show the status to them first.",
   FILTER_DISABLED: "This filter is unavailable when saving records.",
@@ -154,13 +157,27 @@ export async function readRows(
   }
   return rows;
 }
+/**
+ * People come back in staff number order, so every list built from them starts in that order.
+ * The numbers are read with the people; without an answer the last known order stays.
+ */
+async function inStaffOrder(client: QueryClient, people: Promise<Row[]>) {
+  const [rows] = await Promise.all([people, client.fetchQuery({
+    queryKey: ["profile-addresses"], queryFn: () => rpc<Record<string, string>>("profile_addresses", {}), staleTime: 60000, retry: false,
+  }).then(setStaffNumbers, () => undefined)]);
+  return sortStaff(rows);
+}
+const peopleTables = ["profiles", "employees"];
 export function useRows(
   table: keyof DatabaseRows,
   options: { enabled?: boolean; columns?: string; activeOn?: string; filter?: { column: string; values: string[] }; refetchInterval?: UseQueryOptions<Row[]>["refetchInterval"] } = {},
 ) {
   return useQuery({
     queryKey: ["rows", table, isDemo() ? "sample" : "live", useProfile()?.id, options.columns, options.activeOn, ...(options.filter ? [options.filter] : [])],
-    queryFn: ({ signal }) => readRows(table, signal, options.filter, options.columns, options.activeOn),
+    queryFn: ({ signal, client }) => {
+      const rows = readRows(table, signal, options.filter, options.columns, options.activeOn);
+      return peopleTables.includes(table) ? inStaffOrder(client, rows) : rows;
+    },
     refetchInterval: options.refetchInterval,
     enabled: options.enabled,
     staleTime: 30000,
@@ -173,7 +190,7 @@ export function useRows(
 export function useTeamDirectory() {
   return useQuery<Row[]>({
     queryKey: ["team-directory", isDemo()],
-    queryFn: () => rpc<Row[]>("team_directory", {}),
+    queryFn: ({ client }) => inStaffOrder(client, rpc<Row[]>("team_directory", {})),
     staleTime: 60000,
   });
 }
@@ -181,11 +198,7 @@ export function useTeamDirectory() {
 export function usePeopleNames() {
   return useQuery<Row[]>({
     queryKey: ["people-names", isDemo()],
-    queryFn: async () => {
-      const { data, error } = await supabase.rpc("people_names");
-      if (error) throw error;
-      return data as Row[];
-    },
+    queryFn: ({ client }) => inStaffOrder(client, rpc<Row[]>("people_names", {})),
     staleTime: 300000,
   });
 }
@@ -209,11 +222,7 @@ export function useBusinessHistory(businessId: string) {
 export function useDirectory() {
   return useQuery<Row[]>({
     queryKey: ["directory", isDemo()],
-    queryFn: async () => {
-      const { data, error } = await supabase.rpc("directory");
-      if (error) throw error;
-      return data as Row[];
-    },
+    queryFn: ({ client }) => inStaffOrder(client, rpc<Row[]>("directory", {})),
     staleTime: 60000,
   });
 }
@@ -295,7 +304,7 @@ function invalidateCommand(cache: ReturnType<typeof useQueryClient>, action: str
   if (/expense|subscription|payment|transfer/.test(action)) add("expenses subscriptions subscription_occurrences payments financial_obligations settlements transfer_items transfer_requests");
   if (/profile|user|employee|employment|job_title|team|request|level/.test(action)) {
     add("profiles employees teams team_memberships job_titles manager_permissions identity_documents");
-    for (const key of ["team", "directory", "team-directory", "people-names", "employee-account-pauses", "job-titles", "team-profile", "staff-identity"]) keys.add(key);
+    for (const key of ["team", "directory", "team-directory", "people-names", "employee-account-pauses", "job-titles", "team-profile", "staff-identity", "profile-addresses"]) keys.add(key);
   }
   if (/setting|lookup/.test(action)) add("system_settings lookup_values");
   if (/job/.test(action)) add("job_queue");

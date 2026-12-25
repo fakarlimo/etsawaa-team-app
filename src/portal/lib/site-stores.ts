@@ -8,6 +8,8 @@ export type SiteStore = {
   logo_url: string | null;
   phone: string | null;
   status: string;
+  /** registration and ID card accepted on the site; needed before "joined". Missing means unknown. */
+  accepted?: boolean;
   proof?: string;
   linked_to?: { merchant: string; employee: string };
 };
@@ -39,5 +41,9 @@ export function storeChoicePayload(choice: StoreChoice) {
 export function requireLinkedStore(status: string | null | undefined, choice: StoreChoice, record?: Row) {
   if (status === "onboarded" && !(choice === undefined ? hasLinkedStore(record) : choice)) {
     throw new Error("SITE_STORE_REQUIRED");
+  }
+  // The server has the last word; this only answers sooner when the picked store is known to be waiting.
+  if (status === "onboarded" && record?.status !== "onboarded" && choice?.accepted === false) {
+    throw new Error("SITE_STORE_NOT_ACCEPTED");
   }
 }

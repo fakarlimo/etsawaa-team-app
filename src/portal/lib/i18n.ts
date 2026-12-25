@@ -724,6 +724,7 @@ const ar: Record<string, string> = {
   "Suspended": "موقوف",
   "Suspended from work": "موقوف عن العمل",
   "Unknown status": "حالة غير معروفة",
+  "You can choose Joined only after the store registration and ID card are accepted on etsawaa.com.": "لا يمكن اختيار «تم الانضمام» إلا بعد قبول تسجيل المتجر وصورة البطاقة على إتسوء.",
   "Select a store before marking the merchant as joined.": "اختر متجرًا قبل تسجيل انضمام التاجر.",
   "This store is already linked to another merchant.": "هذا المتجر مرتبط بالفعل بتاجر آخر.",
   "Search for the store again and select it from the results.": "ابحث عن المتجر مرة أخرى واختره من النتائج.",

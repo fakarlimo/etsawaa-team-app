@@ -115,7 +115,7 @@ export function BusinessForm({ kind, visible, onClose, record, onSaved }: { kind
         options={[...(keepCurrent ? [{ value: '', label: t('Keep current status') }] : []), ...allowed.map((s) => ({ value: s, label: t(statusLabel(kind, s, statusRules)) }))]} />
       {assignOptions.length ? <Picker label={t('Add to filter')} value={v.admin_filter_id} onChange={f('admin_filter_id')} options={[{ value: '', label: t('None') }, ...assignOptions.map((x) => ({ value: x.id, label: x.name }))]} /> : null}
       <DateField label={t('Added on')} required value={v.added_on ?? ''} onChange={f('added_on')} />
-      {needStore ? <StorePicker record={record} value={store} onChange={setStore} editable={admin || !hasLinkedStore(record)} /> : null}
+      {needStore ? <StorePicker record={record} value={store} onChange={setStore} editable={admin || !hasLinkedStore(record)} joining={status === 'onboarded' && record?.status !== 'onboarded'} /> : null}
       {kind === 'merchant' && v.status === 'onboarded' && !record?.first_onboarded_on ? <DateField label={t('Onboarded on')} value={v.onboarded_on ?? ''} onChange={f('onboarded_on')} /> : null}
       {v.status === 'rejected' ? <Field label={t('Rejection reason')} required multiline value={v.rejection_reason ?? ''} onChangeText={f('rejection_reason')} /> : null}
       <Field label={t(record ? 'Comment' : 'First comment')} multiline value={v.comment ?? ''} onChangeText={f('comment')} />
@@ -180,7 +180,8 @@ export function BusinessForm({ kind, visible, onClose, record, onSaved }: { kind
 const storeStatus: Record<string, string> = { draft: 'Store draft', pending: 'Pending review', active: 'Active', rejected: 'Rejected', declined: 'Declined', suspended: 'Suspended' };
 
 /** Link the merchant to its store on etsawaa.com: search by name, phone or @username. */
-export function StorePicker({ record, value, onChange, editable }: { record?: Row; value: StoreChoice; onChange: (s: StoreChoice) => void; editable: boolean }) {
+/** `joining`: the merchant is being marked as joined now, so say when its store is not accepted yet. */
+export function StorePicker({ record, value, onChange, editable, joining = false }: { record?: Row; value: StoreChoice; onChange: (s: StoreChoice) => void; editable: boolean; joining?: boolean }) {
   const { t, i18n } = useTranslation();
   const { c } = useTheme();
   const [q, setQ] = useState('');
@@ -190,6 +191,12 @@ export function StorePicker({ record, value, onChange, editable }: { record?: Ro
     queryKey: ['site-store-search', record?.id ?? null, debounced], enabled: editable && debounced.length >= 2,
     queryFn: async () => (await serverCommand<{ stores: SiteStore[] }>('site_store_search', { query: debounced, business_id: record?.id })).stores,
   });
+  const saved = value === undefined && record?.site_vendor_id ? String(record.site_vendor_id) : '';
+  const current = useQuery({
+    queryKey: ['site-store', saved], enabled: joining && !!saved, staleTime: 60_000, retry: false,
+    queryFn: async () => (await serverCommand<{ stores: SiteStore[] }>('site_store_search', { vendor_id: saved })).stores[0] ?? null,
+  });
+  const waiting = joining && (value ?? current.data)?.accepted === false;
   const linked = value ?? (record?.site_store_id ? { id: record.site_store_id, slug: record.site_store_slug, name_ar: record.site_store_name_ar ?? record.site_store_name, name_en: record.site_store_name_en, logo_url: record.site_store_logo_url, phone: null, status: record.site_store_status } as SiteStore : null);
   const name = (s: Partial<SiteStore>) => (i18n.language === 'ar' ? s.name_ar || s.name_en : s.name_en || s.name_ar) || t('Linked store');
   const card = (s: Partial<SiteStore>, onPress?: () => void, sel?: boolean) => (
@@ -206,6 +213,7 @@ export function StorePicker({ record, value, onChange, editable }: { record?: Ro
     <View style={{ gap: 8 }}>
       <Txt v="small" color={c.inkMuted} style={{ fontFamily: font.bold }}>{t('Store on Etsawaa')} *</Txt>
       {linked ? card(linked, undefined, true) : null}
+      {waiting ? <Note icon="id-card" tone="warn">{t('You can choose Joined only after the store registration and ID card are accepted on etsawaa.com.')}</Note> : null}
       {linked && editable ? <Button small kind="ghost" icon="x" title={t('Remove')} onPress={() => onChange(null)} /> : null}
       {editable ? <>
         <SearchField value={q} onChange={setQ} placeholder={t('merchants.storeSearch')} />

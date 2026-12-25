@@ -32,7 +32,8 @@ jobs:
         env:
           NODE_ENV: production
         run: |
-          OTA_RUNTIME=3.8.0 node scripts/ota-publish.mjs
+          OTA_RUNTIME=3.9.0 node scripts/ota-publish.mjs
+          OTA_REUSE=1 OTA_RUNTIME=3.8.0 node scripts/ota-publish.mjs
           OTA_REUSE=1 OTA_RUNTIME=3.7.0 node scripts/ota-publish.mjs
           OTA_REUSE=1 OTA_RUNTIME=3.6.0 node scripts/ota-publish.mjs
           OTA_REUSE=1 OTA_RUNTIME=3.5.0 node scripts/ota-publish.mjs

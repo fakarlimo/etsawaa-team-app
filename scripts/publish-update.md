@@ -114,5 +114,5 @@ Over-the-air updates now go to 3.8.0, 3.7.0, 3.6.0, 3.5.0 and 3.4.0. `.github/wo
 as small as possible, with no feature removed. Native libraries and the JavaScript bundle are therefore compressed inside
 the APK (plugins/withReleaseSigning.js): about 45 MB instead of 97 MB. Do not split it by CPU.
 
-Over-the-air updates now go to 3.9.0, 3.8.0, 3.7.0, 3.6.0, 3.5.0 and 3.4.0. `.github/workflows/ota.yml` builds only
-the older five; add 3.9.0 there for the first update after this release.
+Over-the-air updates now go to 3.9.0, 3.8.0, 3.7.0, 3.6.0, 3.5.0 and 3.4.0. `.github/workflows/ota.yml` builds
+all six (since 2026-12-25).

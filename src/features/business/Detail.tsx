@@ -130,6 +130,7 @@ export function BusinessDetail({ kind }: { kind: Kind }) {
     if (!statusDraft) return setStatusError(t('{{field}} is required.', { field: t('New status') }));
     if (!commentDraft.trim()) return setStatusError(errorText(new Error('COMMENT_REQUIRED')));
     if (statusDraft === 'onboarded' && !statusStore && !hasLinkedStore(r)) return setStatusError(errorText(new Error('SITE_STORE_REQUIRED')));
+    if (statusDraft === 'onboarded' && r.status !== 'onboarded' && statusStore?.accepted === false) return setStatusError(errorText(new Error('SITE_STORE_NOT_ACCEPTED')));
     setStatusError('');
     try {
       await mutation.mutateAsync({ action: 'save_business', payload: { id: r.id, kind: r.kind, name: r.name, status: statusDraft, comment: commentDraft.trim(), version: r.version, ...(statusDraft === 'onboarded' ? storeChoicePayload(statusStore) : {}), rejection_reason: r.rejection_reason || '', added_on: r.added_on } });
@@ -163,7 +164,7 @@ export function BusinessDetail({ kind }: { kind: Kind }) {
         <Card>
           <HRow style={{ justifyContent: 'space-between' }}><Txt v="h3">{t('Change status')}</Txt>{threadBtn('status')}</HRow>
           <Picker label={t('New status')} value={statusDraft} onChange={(v) => { setStatusDraft(v); setStatusStore(undefined); setStatusError(''); }} options={statuses.map((s) => ({ value: s, label: sLabel(s) }))} placeholder={t('Select')} />
-          {kind === 'merchant' && statusDraft === 'onboarded' ? <StorePicker record={r} value={statusStore} onChange={(s) => { setStatusStore(s); setStatusError(''); }} editable={!hasLinkedStore(r)} /> : null}
+          {kind === 'merchant' && statusDraft === 'onboarded' ? <StorePicker record={r} value={statusStore} onChange={(s) => { setStatusStore(s); setStatusError(''); }} editable={!hasLinkedStore(r)} joining={r.status !== 'onboarded'} /> : null}
           <Field label={t('Comment (required)')} required multiline value={commentDraft} onChangeText={(v) => { setCommentDraft(v); setStatusError(''); }} placeholder={t('Write a short comment about what happened in the call.')} />
           {statusError ? <Note icon="circle-alert" tone="red">{statusError}</Note> : null}
           <Button title={t('Save')} disabled={mutation.isPending} onPress={() => void saveStatus()} />

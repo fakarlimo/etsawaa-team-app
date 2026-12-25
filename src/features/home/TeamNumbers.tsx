@@ -29,18 +29,19 @@ function Change({ now, before }: { now: number; before: number }) {
   return <Txt v="xs" center color={pct === null || pct === 0 ? c.inkMuted : pct > 0 ? c.ok : c.brand} style={{ fontFamily: font.bold }}>{pct === null ? '—' : pct === Infinity ? t('home.new') : `${pct > 0 ? '+' : pct < 0 ? '-' : ''}${num(Math.abs(pct))}%`}</Txt>;
 }
 
-/** All merchants and all products since the start. */
+/** The merchants that joined, and the approved products in their stores, since the start (owner, 2026-12-25). */
 export function Totals() {
   const { t } = useTranslation();
   const num = useNum();
   const { c } = useTheme();
   const merchants = useMerchants();
   const stats = useTeamStats().data;
-  const products = stats?.totals.products;
+  const products = stats?.totals.products, waiting = stats?.totals.products_waiting;
+  const joined = merchants.filter((b) => b.status === 'onboarded').length;
   return (
     <HRow gap={8} style={{ alignItems: 'stretch' }}>
-      <StatTile style={{ flexBasis: 0 }} icon="store" label={t('home.totalMerchants')} value={num(merchants.length)} sub={t('home.onboardedCount', { count: num(merchants.filter((b) => b.status === 'onboarded').length) })} />
-      <StatTile style={{ flexBasis: 0 }} icon="package" fg={c.blue} label={t('home.totalProducts')} value={products == null ? '—' : num(products)} sub={t(products == null ? 'home.notYet' : 'home.sinceStart')} />
+      <StatTile style={{ flexBasis: 0 }} icon="store" label={t('home.totalMerchants')} value={num(joined)} sub={t('home.sinceStart')} />
+      <StatTile style={{ flexBasis: 0 }} icon="package" fg={c.blue} label={t('home.totalProducts')} value={products == null ? '—' : num(products)} sub={products == null ? t('home.notYet') : waiting ? t('home.waiting', { count: num(waiting) }) : t('home.sinceStart')} />
     </HRow>
   );
 }
@@ -102,7 +103,7 @@ export function ProductsByMonth({ day }: { day: string }) {
   );
 }
 
-/** Each employee this calendar month: merchants, products and follow-ups. A new month starts from zero by itself. */
+/** Each employee this calendar month: merchants who joined, products, merchants added and follow-ups. A new month starts from zero by itself. */
 export function EmployeesMonth({ day }: { day: string }) {
   const { t, i18n } = useTranslation();
   const num = useNum();
@@ -116,12 +117,12 @@ export function EmployeesMonth({ day }: { day: string }) {
   const people = sortStaff(profiles.filter((p) => p.role !== 'administrator' && !away(p) && employees.some((e) => e.id === p.id && (!e.ended_on || e.ended_on >= day))));
   if (!people.length) return null;
   const added = (id: string) => merchants.filter((b) => { const d = String(b.added_on || '').slice(0, 10); return d >= `${month}-01` && d <= day && addedBy(b) === id; }).length;
-  /** Without `before` the number stands alone; the empty line keeps the three boxes even. */
-  const figure = (label: string, now: number | null, before: number | null) => (
+  /** Without `before` the number stands alone; the empty line keeps the boxes of a row even. */
+  const figure = (label: string, now: number | null, before: number | null, note?: string) => (
     <View style={{ flex: 1, backgroundColor: c.cardAlt, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 4, alignItems: 'center', gap: 1 }}>
       <Txt v="xs" center color={c.inkMuted} lines={1}>{t(label)}</Txt>
       <Txt v="h3" center>{now == null ? '—' : num(now)}</Txt>
-      {now == null || before == null ? <Txt v="xs"> </Txt> : <Change now={now} before={before} />}
+      {note ? <Txt v="xs" center color={c.warn} lines={1}>{note}</Txt> : now == null || before == null || (!now && !before) ? <Txt v="xs"> </Txt> : <Change now={now} before={before} />}
     </View>
   );
   return (
@@ -132,13 +133,17 @@ export function EmployeesMonth({ day }: { day: string }) {
         const s = stats?.staff.find((x) => x.staff_key === p.id);
         // Someone the store knows nothing about has no products this month; without the server's answer the number is unknown.
         const of = (key: 'products' | 'followups') => (!stats || stats.totals.products == null && key === 'products' ? [null, null] : [s?.[key] ?? 0, s?.previous?.[key] ?? 0]);
+        const joined = !stats || (s && s.joined == null) ? null : s?.joined ?? 0;
         const [products, productsBefore] = of('products'), [follow, followBefore] = of('followups');
         return (
           <View key={p.id} style={{ gap: 8, paddingTop: i ? 10 : 0, borderTopWidth: i ? 1 : 0, borderTopColor: c.line }}>
             <HRow gap={10}><PersonAvatar person={p} size={34} story={p.id} /><View style={{ flex: 1, alignItems: 'flex-start' }}><Txt v="bodyBold" lines={1}>{p.full_name}</Txt></View></HRow>
             <HRow gap={6} style={{ alignItems: 'stretch' }}>
-              {figure('home.merchants', added(p.id), null)}
-              {figure('home.products', products, productsBefore)}
+              {figure('home.joined', joined, null)}
+              {figure('home.products', products, productsBefore, s?.products_waiting ? t('home.waiting', { count: num(s.products_waiting) }) : undefined)}
+            </HRow>
+            <HRow gap={6} style={{ alignItems: 'stretch' }}>
+              {figure('home.merchantsAdded', added(p.id), null)}
               {figure('home.followUps', follow, followBefore)}
             </HRow>
           </View>

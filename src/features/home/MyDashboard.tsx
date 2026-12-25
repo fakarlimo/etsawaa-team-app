@@ -67,7 +67,8 @@ function Today({ h, attendance }: { h: Home; attendance: Row[] }) {
         end={<Tag tone={started ? 'ok' : off ? 'warn' : 'gray'} text={t(started ? 'Working' : off ? 'Day off' : 'Not started')} />} />
       <Figures items={[
         { label: t('home.merchantsAdded'), value: nf.format(added), onPress: () => openPath('/merchants') },
-        { label: t('home.followUps'), value: nf.format(events.length - added) },
+        // Every comment, photo and voice note. Not "follow-ups": those count a merchant once a day, and only after its first day.
+        { label: t('my.notes'), value: nf.format(events.length - added) },
         { label: t('Hours worked today'), value: started ? t('{{hours}} h {{minutes}} m', { hours: nf.format(Math.floor(minutes / 60)), minutes: nf.format(minutes % 60) }) : '—' },
       ]} />
     </Card>

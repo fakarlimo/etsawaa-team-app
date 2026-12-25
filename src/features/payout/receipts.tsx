@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Linking, Modal, Pressable, View } from 'react-native';
+import { Linking, Pressable, View } from 'react-native';
+import { AppModal } from '../../ui/AppModal';
 import { router, type Href } from 'expo-router';
 import { Image } from 'expo-image';
 import * as DocumentPicker from 'expo-document-picker';
@@ -130,11 +131,11 @@ export function PaymentReceipt({ payment, admin = false, person }: { payment?: R
         {payment?.receipt_path ? <Button small kind="soft" icon="receipt-text" title={t(admin ? 'Receipt' : 'View transfer receipt')} onPress={() => { if (pdf) void receiptUrl(payment.receipt_path).then((u) => Linking.openURL(u)).catch((e) => toast(errorText(e))); else setViewer(true); }} /> : <Txt v="small" color={c.inkMuted}>{t('No receipt attached')}</Txt>}
         {admin && payment && person ? <Button small kind="ghost" title={t(payment.receipt_path ? 'Replace receipt' : 'Add receipt')} onPress={() => setAttach(true)} /> : null}
       </HRow>
-      <Modal visible={viewer} transparent animationType="fade" onRequestClose={() => setViewer(false)}>
+      <AppModal visible={viewer} transparent animationType="fade" onRequestClose={() => setViewer(false)}>
         <Pressable onPress={() => setViewer(false)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', justifyContent: 'center' }}>
           {q.data ? <Image source={{ uri: q.data }} style={{ width: '100%', height: '80%' }} contentFit="contain" /> : <Txt v="body" color="#fff" center>{t(q.isError ? 'Could not load receipt. Close and try again.' : 'Loading…')}</Txt>}
         </Pressable>
-      </Modal>
+      </AppModal>
       {attach && person ? <TransferSheet person={person} payment={payment} onClose={() => setAttach(false)} /> : null}
     </View>
   );

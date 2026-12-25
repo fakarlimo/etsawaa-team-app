@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { Modal, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { AppModal } from '../../ui/AppModal';
 import { Image } from 'expo-image';
 import { BlurView } from 'expo-blur';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
@@ -55,7 +56,7 @@ export function MessageSheet({ own, preview, items, mine, canReact, onReact, onA
   const insets = useSafeAreaInsets();
   const side = own ? 'flex-end' : 'flex-start';
   return (
-    <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
+    <AppModal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
       <Animated.View entering={FadeIn.duration(160)} exiting={FadeOut.duration(140)} style={{ flex: 1 }}>
         <BlurView intensity={dark ? 40 : 30} tint={dark ? 'dark' : 'light'} style={{ position: 'absolute', inset: 0 }} />
         <Pressable accessibilityLabel="close" onPress={onClose} style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.35)' }} />
@@ -86,6 +87,6 @@ export function MessageSheet({ own, preview, items, mine, canReact, onReact, onA
           </Animated.View>
         </View>
       </Animated.View>
-    </Modal>
+    </AppModal>
   );
 }

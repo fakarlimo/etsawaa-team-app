@@ -9,13 +9,13 @@ import type { ProductCounts, ProductDetails } from './teamStats';
 const COLUMN = 84;
 
 /** One employee's products in two separate parts: their merchants' stores, and their own store (owner, 2026-12-25). */
-export function ProductDetailsSheet({ name, details, onClose }: { name: string; details: ProductDetails | null; onClose: () => void }) {
+export function ProductDetailsSheet({ name, details, onClose, own }: { /** The person looks at their own numbers. */ own?: boolean; name: string; details: ProductDetails | null; onClose: () => void }) {
   const { t } = useTranslation();
   return (
-    <Sheet visible={!!details} onClose={onClose} title={t('home.productsOf', { name })}>
+    <Sheet visible={!!details} onClose={onClose} title={own ? t('home.products') : t('home.productsOf', { name })}>
       {details ? <>
-        <Part icon="store" title="home.merchantsProducts" note="home.merchantsProductsNote" counts={details.merchants} />
-        <Part icon="user-round" title="home.ownProducts" note={details.own ? 'home.ownProductsNote' : 'home.noStoreAccount'} counts={details.own} />
+        <Part icon="store" title="home.merchantsProducts" note={own ? 'my.merchantsProductsNote' : 'home.merchantsProductsNote'} counts={details.merchants} />
+        <Part icon="user-round" title={own ? 'my.ownProducts' : 'home.ownProducts'} note={details.own ? (own ? 'my.ownProductsNote' : 'home.ownProductsNote') : own ? 'my.noStoreAccount' : 'home.noStoreAccount'} counts={details.own} />
       </> : null}
     </Sheet>
   );

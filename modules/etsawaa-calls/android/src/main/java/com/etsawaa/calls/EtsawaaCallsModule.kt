@@ -86,6 +86,10 @@ class EtsawaaCallsModule : Module() {
 
     Function("clearNotices") { Notices.clear(context) }
 
+    /** A missed call that came while the app was on the screen. */
+    Function("showMissed") { id: String, title: String, body: String -> Notices.missed(context, id, title, body) }
+    Function("clearMissed") { Notices.clearMissed(context) }
+
     AsyncFunction("notificationsAllowed") { NotificationManagerCompat.from(context).areNotificationsEnabled() }
 
     Function("canFullScreen") {

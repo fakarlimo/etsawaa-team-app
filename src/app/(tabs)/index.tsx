@@ -17,10 +17,12 @@ import { SwipeTabs } from '../../ui/SwipeTabs';
 import { useTheme } from '../../theme/ThemeProvider';
 import { font, radius } from '../../theme/tokens';
 import { usePrefs } from '../../state/prefs';
-import { HomeActions, MyDay, PayoutNotice, UpcomingDates } from '../../features/home/Overview';
+import { HomeActions, PayoutNotice, UpcomingDates } from '../../features/home/Overview';
+import { MyDashboard } from '../../features/home/MyDashboard';
 import { MonthToPay } from '../../features/home/MonthToPay';
 import { EmployeesMonth, ProductsByMonth, ProductsPerMerchant, Totals } from '../../features/home/TeamNumbers';
 import { useHome } from '../../features/home/data';
+import { useMissedCalls } from '../../features/calls/missed';
 import { setLanguage } from '../../features/settings/LanguageSwitch';
 import { StoriesStrip } from '../../features/chats/StoriesStrip';
 import { MailRow } from '../../features/mail/MailRow';
@@ -52,6 +54,7 @@ export default function Home() {
   const attendanceLeft = useAttendanceToday();
   // Take attendance: three people at a time, a tap marks present (only while someone is left).
   const attendanceCard: HCard[] = attendanceLeft.length ? [{ label: 'attendance', value: '', sub: '', link: '', to: '', node: <AttendanceQuickCard people={attendanceLeft} /> }] : [];
+  // The target is not here: it has its own card in the dashboard below.
   const cards: HCard[] = h.admin ? [
     ...attendanceCard,
     { label: t('home.workStart'), value: t('home.ofN', { a: h.starts.length, b: h.activeStaff.length }), sub: h.firstStart ? t('home.firstStart', { time: workTime(h.firstStart, lang) }) : t('home.noneStarted'), progress: h.activeStaff.length ? (h.starts.length / h.activeStaff.length) * 100 : 0, link: '', to: '' },
@@ -60,20 +63,22 @@ export default function Home() {
   ] : [
     { label: t('home.todayList'), value: t('home.ofN', { a: h.workedFromList, b: h.todayList.length }), sub: t('home.workedLeft', { a: h.workedFromList, b: Math.max(0, h.todayList.length - h.workedFromList) }), progress: h.todayList.length ? (h.workedFromList / h.todayList.length) * 100 : 0, link: t('home.openList'), to: '/merchants' },
     ...(h.hasPay ? [{ label: t('home.myEarnings'), value: egp(h.payroll?.amount ?? h.payroll?.net ?? 0), sub: h.cycle ? t('home.paidOn', { date: dateText(h.cycle.salary_due_on, lang) }) : '', link: t('home.details'), to: '/my-earnings' }] : []),
-    ...(h.reward && h.reward.pay_mode !== 'commission' ? [{ label: t('Target'), value: t('home.ofN', { a: Number(h.reward.approved_merchants) || 0, b: Number(h.reward.target) || 0 }), sub: t('home.approvedThisCycle'), progress: Number(h.reward.target) ? Math.min(100, (Number(h.reward.approved_merchants) / Number(h.reward.target)) * 100) : 0, link: t('Performance'), to: '/performance' }] : []),
     ...(h.myTraining ? [{ label: t('home.training'), value: dateText(h.myTraining.ends_on, lang), sub: t(h.myTraining.paid ? 'home.paidTrainingUntil' : 'home.unpaidTrainingUntil', { date: dateText(h.myTraining.ends_on, lang) }), link: t('home.details'), to: '/my-earnings' }] : []),
   ];
   const cardW = width - 32;
-  const logoH = width < 350 ? 72 : 92; // five things share this row on small phones
+  // Six things share this row. Very small phones leave the theme button to the settings.
+  const tiny = width < 350, logoH = width < 385 ? 72 : 88;
+  const missed = useMissedCalls(h.profile?.id ?? '').length;
 
   const top = (
     <View>
-      <Row gap={8} style={{ minHeight: 48 }}>
+      <Row gap={tiny || width < 385 ? 5 : 7} style={{ minHeight: 48 }}>
         <HeaderButton icon="menu" label={t('common.menu')} onPress={() => go('/menu')} />
         <Image source={require('../../../assets/brand/hug-logo.webp')} style={{ height: logoH, width: logoH * 1.056 }} contentFit="contain" />
         <View style={{ flex: 1 }} />
+        <HeaderButton icon="phone" label={missed ? `${t('Calls')}. ${t('calls.missedCount', { count: missed })}` : t('Calls')} count={missed} onPress={() => go('/calls')} />
         <HeaderButton icon="languages" label={t('common.language')} onPress={() => setLanguage(lang === 'ar' ? 'en' : 'ar', (l) => i18n.changeLanguage(l))} />
-        <HeaderButton icon={dark ? 'sun' : 'moon'} label={t('common.theme')} onPress={() => setTheme(dark ? 'light' : 'dark')} />
+        {tiny ? null : <HeaderButton icon={dark ? 'sun' : 'moon'} label={t('common.theme')} onPress={() => setTheme(dark ? 'light' : 'dark')} />}
         <HeaderButton icon="bell" label={t('common.notifications')} dot={h.unread > 0} onPress={() => go('/notifications')} />
       </Row>
       <LiveMeetingBar />
@@ -113,7 +118,7 @@ export default function Home() {
     <Screen top={top} hero={hero} tabbed loading={h.loading} onRefresh={() => void h.refetch()} refreshing={h.refreshing}>
       {h.admin ? <HomeActions onAnnounced={() => void h.refetch()} /> : null}
       <PayoutNotice />
-      {h.admin ? <><Totals /><WorkStart /></> : <MyDay h={h} />}
+      {h.admin ? <><Totals /><WorkStart /></> : <MyDashboard h={h} />}
       {h.nextMeeting ? (
         <Card onPress={() => go(`/meetings/${h.nextMeeting!.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <IconBox name="video" tone="blue" />

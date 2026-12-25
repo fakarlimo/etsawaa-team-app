@@ -625,7 +625,7 @@ export function StaffIdentityPage({ scanId }: { scanId: string }) {
         : data ? <>
           <Card>
             <Txt v="h3">{data.person.full_name}</Txt>
-            <KV rows={[[t('Staff number'), data.person.number || '—'], [t('Job title'), data.person.job_title || '—'], [t('Email'), data.person.email || '—'], [t('Date of birth'), d(data.person.birth_date)], [t('Hiring date'), d(data.person.hired_on)]]} />
+            <KV rows={[[t('ID'), data.person.number || '—'], [t('Job title'), data.person.job_title || '—'], [t('Email'), data.person.email || '—'], [t('Date of birth'), d(data.person.birth_date)], [t('Hiring date'), d(data.person.hired_on)]]} />
           </Card>
           <HRow gap={8}>
             {(Object.keys(merchantLists) as MerchantList[]).map((k) => (

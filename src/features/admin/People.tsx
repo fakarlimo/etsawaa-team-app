@@ -159,7 +159,7 @@ export function PeoplePage({ users = false }: { users?: boolean }) {
         { key: 'full_name', label: 'Full name', render: (r) => (
           <HRow gap={10}><PersonAvatar person={r} size={42} story={r.id} /><View style={{ flex: 1, gap: 1 }}><HRow gap={6}><Txt v="bodyBold">{r.full_name}</Txt><StaffGroupIcon profileId={r.id} /></HRow><SiteAccount person={r} /></View></HRow>
         ) },
-        { key: 'number', label: 'ID number', hide: !users, render: (r) => numbers?.[r.id] ?? '—' },
+        { key: 'number', label: 'ID', hide: !users, render: (r) => numbers?.[r.id] ?? '—' },
         { key: 'email', label: 'Email', render: (r) => <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: font.medium, fontSize: 13, color: c.ink }}>{r.email || '—'}</Text>, narrow: true },
         { key: 'job_title', label: 'Job title', render: (r) => (r.job_title || r.title ? t(r.job_title || r.title) : '—') },
         { key: 'role', label: 'Permission', render: (r) => (canSwitch(r) ? <HRow gap={8} style={{ alignSelf: 'stretch', justifyContent: 'space-between' }}><View style={{ flexShrink: 1 }}><Badge value={r.role} /></View><Button small kind="soft" icon="log-in" title={t('pay.switch')} style={{ minHeight: 32, paddingHorizontal: 10, gap: 5 }} onPress={() => setSwitching(r)} /></HRow> : <Badge value={r.role} />) },

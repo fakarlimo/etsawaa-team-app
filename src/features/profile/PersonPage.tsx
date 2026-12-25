@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useStoryOpen } from '../chats/storyRing';
-import { Modal, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { AppModal } from '../../ui/AppModal';
 import { router, type Href } from 'expo-router';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
@@ -71,15 +72,17 @@ function PersonContent({ person, loading, refetch, tabbed, initialTab }: { perso
   const [photoMenu, setPhotoMenu] = useState<'avatar' | 'cover' | null>(null);
   const [chatSettings, setChatSettings] = useState(false);
   const [busy, setBusy] = useState(false);
-  // The cover keeps its own shape edge to edge, so nothing is cut from its sides or corners.
-  const [ratio, setRatio] = useState(2.4);
+  // The cover keeps its own shape edge to edge, so the whole photo shows. Only a tall photo is cut, a little above its middle, where faces are.
+  const [ratio, setRatio] = useState(16 / 9);
   const after = async () => { await Promise.all([refetch(), loadHug()]); };
   const hasStory = stories.some((s) => s.author_id === id && !s.muted);
   const ring = stories.some((s) => s.author_id === id && !s.seen && !s.muted) ? c.brand : hasStory ? c.inkFaint : undefined;
   const openStory = useStoryOpen((s) => s.open);
 
   async function changePhoto(kind: 'avatar' | 'cover') {
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: kind === 'avatar' ? [1, 1] : [2, 1], quality: 1 });
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1,
+      // A cover is kept whole; the crop window cut it to a strip.
+      ...(kind === 'avatar' ? { allowsEditing: true, aspect: [1, 1] as [number, number] } : {}) });
     if (r.canceled || !me) return;
     setBusy(true);
     try {
@@ -152,7 +155,7 @@ function PersonContent({ person, loading, refetch, tabbed, initialTab }: { perso
   const hero = (
     <View style={{ gap: 12 }}>
       <Pressable disabled={!cover && !own} onPress={() => (own ? setPhotoMenu('cover') : setViewer(cover))} style={{ marginHorizontal: -16, aspectRatio: ratio, overflow: 'hidden', backgroundColor: c.onHeroSoft }}>
-        {cover ? <Image source={{ uri: cover }} style={{ width: '100%', height: '100%' }} contentFit="cover" onLoad={(e) => { if (e.source.width && e.source.height) setRatio(Math.max(2, Math.min(3.2, e.source.width / e.source.height))); }} /> : null}
+        {cover ? <Image source={{ uri: cover }} style={{ width: '100%', height: '100%' }} contentFit="cover" contentPosition={{ top: '30%', left: '50%' }} onLoad={(e) => { if (e.source.width && e.source.height) setRatio(Math.max(1.25, Math.min(3.2, e.source.width / e.source.height))); }} /> : null}
         {own ? <View style={{ position: 'absolute', bottom: 8, end: 8, backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 12, padding: 6 }}><Icon name="image-up" size={16} color="#fff" /></View> : null}
       </Pressable>
       <HRow gap={12} style={{ marginTop: -48, paddingHorizontal: 12, alignItems: 'flex-end' }}>
@@ -166,7 +169,7 @@ function PersonContent({ person, loading, refetch, tabbed, initialTab }: { perso
         {person.email ? <Txt v="small" color={c.onHeroMuted} lines={1} selectable style={{ alignSelf: 'flex-start' }}>{person.email}</Txt> : null}</View>
         <HRow gap={6} style={{ flexWrap: 'wrap' }}>
           {person.job_title ? <Tag text={t(person.job_title)} tone="blue" /> : null}
-          {person.staff_number ? <Tag icon="id-card" text={`${t('ID number')}: ${person.staff_number}`} /> : null}
+          {person.staff_number ? <Tag icon="id-card" text={`${t('ID')}: ${person.staff_number}`} /> : null}
           {isAdministrator ? (showsAdminBadge(person) ? <AdminBadge color={c.onHero} /> : null) : <><TrainingBadge employeeId={id} /><LevelStars growth={growth.data?.[id]} /></>}
         </HRow>
         <HRow gap={12} style={{ flexWrap: 'wrap', marginTop: 6 }}>
@@ -193,9 +196,9 @@ function PersonContent({ person, loading, refetch, tabbed, initialTab }: { perso
       onRefresh={() => { void refetch(); }}>
       {id ? <SwipeTabs segmented key={tabs.map((x) => x.id).join()} items={items} initial={initial} /> : <View style={{ height: 300 }} />}
       {composer ? <PostComposer onClose={() => setComposer(false)} onSaved={() => { void refetch(); }} /> : null}
-      <Modal visible={!!viewer} transparent animationType="fade" onRequestClose={() => setViewer(null)}>
+      <AppModal visible={!!viewer} transparent animationType="fade" onRequestClose={() => setViewer(null)}>
         <Pressable onPress={() => setViewer(null)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', justifyContent: 'center' }}>{viewer ? <Image source={{ uri: viewer }} style={{ width: '100%', height: '70%' }} contentFit="contain" /> : null}</Pressable>
-      </Modal>
+      </AppModal>
       <Popup visible={!!photoMenu} onClose={() => setPhotoMenu(null)}>
         <Txt v="h3">{t(photoMenu === 'avatar' ? 'Profile photo' : 'Cover photo')}</Txt>
         {photoMenu === 'avatar' && hasStory ? <Button kind="soft" icon="circle-play" title={t('View story')} onPress={() => { setPhotoMenu(null); openStory(id); }} /> : null}

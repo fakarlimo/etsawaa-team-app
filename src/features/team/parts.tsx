@@ -1,7 +1,8 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { dirStyle } from '../../ui/textDir';
-import { Modal, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { AppModal } from '../../ui/AppModal';
 import { router, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
@@ -191,7 +192,7 @@ export function PhotoView({ photoId, photos, onClose, onMove, onChanged }: { pho
     } catch (e) { toast(errorText(e)); }
   };
   return (
-    <Modal visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+    <AppModal visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
         <StatusBar style="light" />
       <View style={{ flex: 1, backgroundColor: '#000' }}>
         <HRow style={{ paddingTop: insets.top + 8, paddingHorizontal: 12, paddingBottom: 8 }}>
@@ -250,6 +251,6 @@ export function PhotoView({ photoId, photos, onClose, onMove, onChanged }: { pho
             } catch (e) { toast(errorText(e)); }
           }} /></HRow>
       </Popup>
-    </Modal>
+    </AppModal>
   );
 }

@@ -23,6 +23,8 @@ import { MeetingCallHost } from '../features/meetings/MeetingCallHost';
 import { clearMeetingCall } from '../features/meetings/meetingCall';
 import { CallHost } from '../features/calls/CallHost';
 import { clearCalls } from '../features/calls/callStore';
+import { UnderCallBar } from '../features/calls/barSpace';
+import { OverCall } from '../ui/AppModal';
 
 registerGlobals();
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -52,6 +54,7 @@ function Shell() {
   return (
     <>
       <StatusBar style={dark ? 'light' : 'dark'} />
+      <UnderCallBar>
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.surface }, animation: 'default', gestureEnabled: true, fullScreenGestureEnabled: false }}>
         <Stack.Screen name="index" options={{ animation: 'none' }} />
         <Stack.Screen name="(auth)" options={{ animation: 'fade', animationDuration: 300 }} />
@@ -127,6 +130,7 @@ function Shell() {
           </Stack.Protected>
         </Stack.Protected>
       </Stack>
+      </UnderCallBar>
       {allowed && <Gates />}
       {allowed && <SwitchBackBar />}
       {allowed && <StoryHost />}
@@ -134,7 +138,7 @@ function Shell() {
       {allowed && <CallHost />}
       <UpdateCheck />
       <OtaUpdate />
-      <ConfirmHost />
+      <OverCall.Provider value><ConfirmHost /></OverCall.Provider>
       <ToastHost />
       <HugSplash />
     </>

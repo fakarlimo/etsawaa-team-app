@@ -1,25 +1,32 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
-import { router, type Href } from 'expo-router';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { errorText } from '../../portal/lib/api';
+import { errorText, useTeamDirectory } from '../../portal/lib/api';
 import { clockText } from '../../portal/lib/meetings';
+import { sortStaff } from '../../portal/lib/staff-order';
+import { useTeamLabel } from '../../portal/lib/team-names';
+import type { Row as DbRow } from '../../portal/lib/domain';
 import { useSession } from '../../state/session';
 import { useTheme } from '../../theme/ThemeProvider';
 import { confirmAction } from '../../ui/confirm';
+import { SearchField } from '../../ui/controls';
 import { toast } from '../../ui/Overlays';
 import { Button, Card, Empty, Icon, Row, Tag, Txt } from '../../ui/primitives';
 import { Screen } from '../../ui/Screen';
 import { SwipeTabs } from '../../ui/SwipeTabs';
+import { SuspendedToggle, useStaffPicker } from '../staff/SuspendedToggle';
 import { PersonAvatar } from '../team/parts';
 import { callName, callOutcome, callRecordingDelete, callRecordingsMine, callsActive, callSeconds, callsHistory, othersOf, recordingLink, type Call, type CallRecording } from './api';
 import { CallReady } from './CallReady';
 import { useCalls } from './callStore';
+import { missedSeen, useMissedCalls } from './missed';
 
-const when = (iso: string, lang: string) => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hourCycle: 'h12', timeZone: 'Africa/Cairo' }).format(new Date(iso));
+/** The year only when it is not this year, so the time of the call always fits. */
+const when = (iso: string, lang: string) => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', ...(iso.slice(0, 4) === new Date().toISOString().slice(0, 4) ? {} : { year: 'numeric' as const }), hour: 'numeric', minute: '2-digit', hourCycle: 'h12', timeZone: 'Africa/Cairo' }).format(new Date(iso));
 
-/** Calls: history, ongoing calls with Join, and my own recordings. */
+/** Calls: every colleague with a call button, history, ongoing calls with Join, and my own recordings. */
 export function CallsPage() {
   const { t } = useTranslation();
   const me = useSession((s) => s.profile?.id) ?? '';
@@ -30,14 +37,19 @@ export function CallsPage() {
   });
   const ongoing = useQuery({ queryKey: ['calls-active', me], queryFn: callsActive, refetchInterval: 15_000 });
   const recordings = useQuery({ queryKey: ['call-recordings', me], queryFn: callRecordingsMine, refetchInterval: (q) => (q.state.data?.some((r) => r.status === 'recording' || r.status === 'processing') ? 10_000 : false) });
+  const directory = useTeamDirectory();
+  const missed = useMissedCalls(me);
+  const { tab } = useLocalSearchParams<{ tab?: string }>();
   const live = (ongoing.data ?? []).filter((c) => c.status === 'live');
   const calls = history.data?.pages.flat() ?? [];
   return (
-    <Screen title={t('Calls')} loading={history.isPending} onRefresh={() => { void history.refetch(); void ongoing.refetch(); void recordings.refetch(); }}>
+    <Screen title={t('Calls')} loading={directory.isPending} onRefresh={() => { void directory.refetch(); void history.refetch(); void ongoing.refetch(); void recordings.refetch(); }}>
       <CallReady />
-      <SwipeTabs segmented items={[
-        { key: 'history', label: t('Calls'), render: () => (
+      <SwipeTabs segmented initial={tab === 'history' ? 1 : 0} items={[
+        { key: 'people', label: t('calls.people'), render: () => <PeopleTab me={me} /> },
+        { key: 'history', label: t('calls.history'), count: missed.length || undefined, render: () => (
           <View style={{ gap: 8 }}>
+            <Seen rows={missed} />
             {history.isError ? <Button kind="ghost" icon="rotate-cw" title={t('Retry')} onPress={() => void history.refetch()} /> : null}
             {!calls.length && history.isSuccess ? <Empty icon="phone" title={t('No calls yet')} /> : null}
             {calls.map((c) => <HistoryRow key={c.id} call={c} me={me} />)}
@@ -60,6 +72,51 @@ export function CallsPage() {
   );
 }
 
+/** The missed calls are on the screen now, so their number goes away. */
+function Seen({ rows }: { rows: DbRow[] }) {
+  const qc = useQueryClient();
+  const ids = rows.map((n) => n.id).join();
+  useEffect(() => { if (ids) void missedSeen(qc, rows); }, [ids]); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
+}
+
+/** Everyone in the team; the two buttons ring them at once. */
+function PeopleTab({ me }: { me: string }) {
+  const { t } = useTranslation();
+  const { c } = useTheme();
+  const teamLabel = useTeamLabel();
+  const [q, setQ] = useState('');
+  const picker = useStaffPicker(sortStaff((useTeamDirectory().data ?? []).filter((p) => p.id !== me)), []);
+  const word = q.trim().toLocaleLowerCase();
+  const people = picker.people.filter((p) => !word || `${p.full_name} ${p.job_title ?? ''} ${p.team ?? ''}`.toLocaleLowerCase().includes(word));
+  const call = (p: DbRow, kind: 'audio' | 'video') => void useCalls.getState().start({ people: [String(p.id)], label: String(p.full_name) }, kind);
+  const button = (p: DbRow, kind: 'audio' | 'video') => (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${t(kind === 'video' ? 'Video call' : 'Voice call')}. ${p.full_name}`} onPress={() => call(p, kind)}
+      style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: kind === 'video' ? c.blueSoft : c.okSoft, opacity: pressed ? 0.7 : 1 })}>
+      <Icon name={kind === 'video' ? 'video' : 'phone'} size={20} color={kind === 'video' ? c.blue : c.ok} />
+    </Pressable>
+  );
+  return (
+    <View style={{ gap: 8 }}>
+      <SearchField value={q} onChange={setQ} placeholder={t('Search colleagues')} />
+      <SuspendedToggle count={picker.count} show={picker.show} onToggle={picker.onToggle} />
+      {!people.length ? <Empty icon="users" title={t('No results')} /> : people.map((p) => (
+        <Card key={p.id} tight style={{ paddingHorizontal: 12 }}>
+          <Row gap={10}>
+            <PersonAvatar person={p} size={46} story={String(p.id)} />
+            <View style={{ flex: 1, alignItems: 'flex-start' }}>
+              <Txt v="bodyBold" lines={1}>{p.full_name}</Txt>
+              {p.job_title || p.team ? <Txt v="xs" color={c.inkMuted} lines={1}>{[p.job_title ? t(p.job_title) : '', teamLabel(p.team)].filter(Boolean).join(' · ')}</Txt> : null}
+            </View>
+            {button(p, 'audio')}
+            {button(p, 'video')}
+          </Row>
+        </Card>
+      ))}
+    </View>
+  );
+}
+
 function Avatar({ call, me }: { call: Call; me: string }) {
   const { c } = useTheme();
   const others = othersOf(call, me);
@@ -79,7 +136,7 @@ function HistoryRow({ call, me }: { call: Call; me: string }) {
     void useCalls.getState().start(call.chat_id ? { chat_id: call.chat_id, label: callName(call, me) } : { people, label: callName(call, me) }, kind);
   };
   return (
-    <Card tight onPress={call.chat_id ? () => router.push(`/chats/${call.chat_id}` as Href) : undefined}>
+    <Card tight style={{ paddingHorizontal: 12 }} onPress={call.chat_id ? () => router.push(`/chats/${call.chat_id}` as Href) : undefined}>
       <Row gap={10}>
         <Avatar call={call} me={me} />
         <View style={{ flex: 1, gap: 2 }}>
@@ -105,7 +162,7 @@ function OngoingRow({ call, me }: { call: Call; me: string }) {
   const here = call.members.filter((m) => m.state === 'joined');
   const current = useCalls((s) => s.active?.call?.id === call.id && !!s.active.room);
   return (
-    <Card tight>
+    <Card tight style={{ paddingHorizontal: 12 }}>
       <Row gap={10}>
         <Avatar call={call} me={me} />
         <View style={{ flex: 1, gap: 4 }}>
@@ -142,7 +199,7 @@ function RecordingRow({ r, me }: { r: CallRecording; me: string }) {
   };
   const ready = r.status === 'ready' && !!r.storage_path;
   return (
-    <Card tight>
+    <Card tight style={{ paddingHorizontal: 12 }}>
       <Row gap={10}>
         <View style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: c.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name={r.media === 'video' ? 'video' : 'mic'} size={20} color={c.brand} />

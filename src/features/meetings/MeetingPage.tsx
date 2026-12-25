@@ -1,7 +1,8 @@
 import { StatusBar } from 'expo-status-bar';
 import { useJoin } from './useJoin';
 import { useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, View, useWindowDimensions } from 'react-native';
+import { Pressable, View, useWindowDimensions } from 'react-native';
+import { AppModal } from '../../ui/AppModal';
 import { router, type Href } from 'expo-router';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
@@ -243,13 +244,13 @@ function MediaSection({ meetingId, media, admin, people, onChanged }: { meetingI
           );
         })}
       </View>
-      <Modal visible={!!open} animationType="fade" onRequestClose={() => setOpen(null)}>
+      <AppModal visible={!!open} animationType="fade" onRequestClose={() => setOpen(null)}>
         {open ? <StatusBar style="light" /> : null}
         <View style={{ flex: 1, backgroundColor: '#000', justifyContent: 'center' }}>
           {open?.kind === 'video' ? <VideoBox uri={urls[open.storage_path]} ratio={open.width && open.height ? open.width / open.height : 16 / 9} /> : open ? <Image source={{ uri: urls[open.storage_path] }} style={{ width: '100%', height: '80%' }} contentFit="contain" /> : null}
           <Pressable onPress={() => setOpen(null)} style={{ position: 'absolute', top: 50, end: 16, padding: 8 }}><Icon name="x" size={26} color="#fff" /></Pressable>
         </View>
-      </Modal>
+      </AppModal>
       <Popup visible={!!del} onClose={() => setDel(null)}>
         <Txt v="h2">{t('Delete this file?')}</Txt>
         <Txt v="body" color={c.inkMuted}>{t('The file is removed from the meeting for everyone.')}</Txt>

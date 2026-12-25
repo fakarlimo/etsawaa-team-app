@@ -65,16 +65,18 @@ export function ToggleRow({ label, sub, value, onChange }: { label: string; sub?
 }
 
 /* ---------- chips ---------- */
-export function Chips<T extends string>({ items, value, onChange, bleed = true, wrap }: { items: { key: T; label: string; count?: number }[]; value: T; onChange: (k: T) => void; bleed?: boolean;
+export function Chips<T extends string>({ items, value, onChange, bleed = true, wrap, soft }: { items: { key: T; label: string; count?: number }[]; value: T; onChange: (k: T) => void; bleed?: boolean;
   /** Chips continue on the next row instead of scrolling sideways, so none is cut at the edge. */
-  wrap?: boolean }) {
+  wrap?: boolean;
+  /** On a card: the chips take the grey, so they do not disappear on white. */
+  soft?: boolean }) {
   const { c } = useTheme();
   const { loading } = useSkeleton();
   const chips = items.map((it) => {
         const on = it.key === value;
         return (
           <Pressable key={it.key} onPress={() => onChange(it.key)} accessibilityRole="button" accessibilityState={{ selected: on }}
-            style={{ borderRadius: radius.pill, paddingHorizontal: wrap ? 12 : 14, paddingVertical: 8, backgroundColor: loading ? c.skeletonSoft : on ? c.ink : c.card, flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+            style={{ borderRadius: radius.pill, paddingHorizontal: wrap ? 12 : 14, paddingVertical: 8, backgroundColor: loading ? c.skeletonSoft : on ? c.ink : soft ? c.cardAlt : c.card, flexDirection: 'row', gap: 6, alignItems: 'center' }}>
             <Text style={{ fontFamily: font.bold, fontSize: 13, color: loading ? 'transparent' : on ? c.surface : c.inkMuted }}>{it.label}</Text>
             {it.count != null ? <Text style={{ fontFamily: font.bold, fontSize: 11.5, color: loading ? 'transparent' : on ? c.surface : c.inkFaint }}>{it.count}</Text> : null}
           </Pressable>

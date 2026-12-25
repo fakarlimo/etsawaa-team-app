@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { supabase } from '../../portal/lib/api';
 import { useSession } from '../../state/session';
 import { useTheme } from '../../theme/ThemeProvider';
+import { useCallOnScreen } from '../../ui/AppModal';
 import { bottomBarTopInset } from '../../ui/BottomBar';
 import { Icon, Row, Txt } from '../../ui/primitives';
 import { clockText } from '../../portal/lib/meetings';
@@ -17,7 +18,9 @@ import { callsNative, staysAwake, type CallAction, type CallPush } from '../../.
 import { callDecline, callName, callsActive, ringsMe, type Call } from './api';
 
 import { useCalls } from './callStore';
-import { IncomingCall } from './IncomingCall';
+import { Banner } from './Banner';
+import { useBarSpace } from './barSpace';
+import { IncomingBar, IncomingCall } from './IncomingCall';
 import { NoticeHost } from './NoticeHost';
 import { pushReady, registerPush, sendPendingDeclines, shareAuthWithNative, shareWords } from './push';
 import { listenRinging, tellRinging } from './ringSignal';
@@ -34,6 +37,12 @@ export function CallHost() {
   const qc = useQueryClient();
   const inCall = useCalls((s) => !!s.active);
   const [declined, setDeclined] = useState<string[]>([]);
+  // The ring the person made small. A new ring is full screen again.
+  const [small, setSmall] = useState('');
+  const insets = useSafeAreaInsets();
+  const space = useBarSpace();
+  const onCallPage = usePathname() === '/call';
+  useEffect(() => { useCallOnScreen.setState({ on: onCallPage && inCall }); return () => useCallOnScreen.setState({ on: false }); }, [onCallPage, inCall]);
   const { t, i18n } = useTranslation();
   const [now, setNow] = useState(Date.now);
   const [front, setFront] = useState(AppState.currentState !== 'background');
@@ -148,16 +157,23 @@ export function CallHost() {
     void callDecline(c.id).catch(() => undefined).finally(() => void qc.invalidateQueries({ queryKey: ACTIVE_KEY }));
   };
 
+  const ring = incoming ? {
+    call: incoming, me, name: callName(incoming, me), onDecline: () => decline(incoming),
+    onAnswer: (record: boolean, voiceOnly?: boolean) => {
+      const key = ringKey(incoming, me);
+      setDeclined((d) => [...d, key]);
+      // Not answered after all (no microphone permission): ring again so it can still be declined.
+      void useCalls.getState().answer(incoming, record, voiceOnly).then((ok) => { if (!ok) setDeclined((d) => d.filter((x) => x !== key)); });
+    },
+  } : null;
+  const key = incoming ? ringKey(incoming, me) : '';
+
   return (
     <>
-      {incoming ? <IncomingCall call={incoming} me={me} name={callName(incoming, me)} onDecline={() => decline(incoming)}
-        onAnswer={(record, voiceOnly) => {
-          const key = ringKey(incoming, me);
-          setDeclined((d) => [...d, key]);
-          // Not answered after all (no microphone permission): ring again so it can still be declined.
-          void useCalls.getState().answer(incoming, record, voiceOnly).then((ok) => { if (!ok) setDeclined((d) => d.filter((x) => x !== key)); });
-        }} /> : null}
+      {ring && small !== key ? <IncomingCall {...ring} onSmall={() => setSmall(key)} /> : null}
+      {ring && small === key ? <IncomingBar {...ring} onOpen={() => setSmall('')} top={insets.top + 6 + space} /> : null}
       <CallBar />
+      <Banner />
       <NoticeHost me={me} />
     </>
   );

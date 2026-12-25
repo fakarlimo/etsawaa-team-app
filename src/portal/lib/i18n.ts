@@ -2832,7 +2832,7 @@ Object.assign(english, {
   "Finalize incentives": "Finalize target pay",
   "Statement": "Pay statement",
   "No statement selected": "Choose an employee and a cycle to view the statement",
-  "Joined on": "Hire date",
+  "Joined on": "Hiring date",
   "Ended on": "Last working day",
   "Effective from cycle": "Applies from the start of the cycle",
   "Initial password": "Temporary password",
@@ -2872,13 +2872,15 @@ export function savedLang(): "ar" | "en" | null {
     return lang === "ar" || lang === "en" ? lang : null;
   } catch { return null; }
 }
-/** English labels in Title Case (owner's team, 2026-12-23), in one place instead of in every text. */
+/** English labels in Title Case (owner's team, 2026-12-23), in one place instead of in every text. The values put into a text are never changed. */
+for (const k in english) if (isLabel(english[k])) english[k] = titleCase(english[k]);
+/** Texts without an entry here, such as titles that come from the server. */
 const titles = {
   type: "postProcessor" as const, name: "titles",
   process(value: string, key: string | string[], _options: unknown, translator: { language?: string }) {
     if (translator.language !== "en" || typeof value !== "string") return value;
     const k = Array.isArray(key) ? key[key.length - 1] : key;
-    return isLabel(english[k] ?? k) || (english[k] === undefined && isLabel(value)) ? titleCase(value) : value;
+    return english[k] === undefined && /^[A-Z]/.test(value) && isLabel(value) ? titleCase(value) : value;
   },
 };
 // eslint-disable-next-line import/no-named-as-default-member

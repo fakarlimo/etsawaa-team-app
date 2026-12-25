@@ -5,15 +5,19 @@ import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { VideoTrack } from '@livekit/react-native';
 import { ScreenCapturePickerView } from '@livekit/react-native-webrtc';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { clockText } from '../../portal/lib/meetings';
 import { useSession } from '../../state/session';
+import { OverCall } from '../../ui/AppModal';
 import { Sheet } from '../../ui/Overlays';
 import { Button, Icon, Row, Txt } from '../../ui/primitives';
+import type { ChatUnread } from '../chats/api';
 import { PeoplePicker, useChatPeople } from '../chats/parts';
 import { PersonAvatar } from '../team/parts';
 import { callName, MAX_PEOPLE } from './api';
 import { useCalls, type ActiveCall, type CallTile } from './callStore';
+import { useOpenChat } from './openChat';
 
 /** The call itself. Minimise goes back to the app with a bar on top; the call keeps going. */
 export function CallScreen() {
@@ -22,7 +26,7 @@ export function CallScreen() {
   useEffect(() => {
     if (gone) { if (router.canGoBack()) router.back(); else router.replace('/(tabs)' as Href); }
   }, [gone]);
-  return a ? <CallView a={a} /> : <View style={{ flex: 1, backgroundColor: '#140F10' }} />;
+  return a ? <OverCall.Provider value><CallView a={a} /></OverCall.Provider> : <View style={{ flex: 1, backgroundColor: '#140F10' }} />;
 }
 
 function CallView({ a }: { a: ActiveCall }) {
@@ -33,6 +37,10 @@ function CallView({ a }: { a: ActiveCall }) {
   const actions = useCalls.getState();
   const picker = useRef(null);
   const [adding, setAdding] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  const chat = useOpenChat();
+  // Read by the chats tab; here only the number for this call's chat is shown.
+  const unread = useQuery<ChatUnread>({ queryKey: ['hug-chat', me, 'unread'], enabled: false }).data;
   const [now, setNow] = useState(Date.now);
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
 
@@ -58,6 +66,13 @@ function CallView({ a }: { a: ActiveCall }) {
   const stageH = height - insets.top - insets.bottom - headH - barH - (a.call?.recorded ? 36 : 0) - (a.weak ? 36 : 0);
   const members = a.call?.members.filter((m) => m.user_id !== me) ?? [];
   const waiting = !others.length;
+  // One other person: their chat opens at once. More people: choose one first.
+  const openChat = () => {
+    if (members.length > 1) { setChoosing(true); return; }
+    if (a.call?.chat_id && !a.call.is_group) chat.open(a.call.chat_id);
+    else if (members[0]) void chat.withPerson(members[0].user_id);
+  };
+  const newMessage = !!a.call?.chat_id && !!unread?.chats[a.call.chat_id];
 
   let stage;
   if (screens.length) {
@@ -102,6 +117,9 @@ function CallView({ a }: { a: ActiveCall }) {
           <Txt v="small" color="rgba(255,255,255,0.8)" lines={1} style={{ fontVariant: ['tabular-nums'] }}>{status}</Txt>
         </View>
         {group ? <Txt v="small" color="rgba(255,255,255,0.8)">{others.length + 1}</Txt> : null}
+        {a.camera ? <Pressable accessibilityRole="button" accessibilityLabel={t('Switch camera')} disabled={!ready} onPress={actions.flip} hitSlop={8} style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center', opacity: ready ? 1 : 0.4 }}>
+          <Icon name="switch-camera" size={20} color="#fff" />
+        </Pressable> : null}
       </Row>
       {/* Shown to everybody while anybody records. It never says who. */}
       {a.call?.recorded ? <Row gap={6} style={{ height: 30, marginHorizontal: 14, marginBottom: 6, borderRadius: 10, backgroundColor: 'rgba(224,5,5,0.3)', paddingHorizontal: 10 }}>
@@ -120,7 +138,7 @@ function CallView({ a }: { a: ActiveCall }) {
       ) : a.phase === 'ended' ? <View style={{ height: barH }} /> : (
         <View style={{ height: barH, justifyContent: 'center', gap: 14, paddingHorizontal: Math.max(10, width > 420 ? 30 : 10) }}>
           <Row gap={2} style={{ justifyContent: 'space-evenly', alignItems: 'flex-start' }}>
-            {a.camera ? <Round small icon="switch-camera" disabled={!ready} label={t('Switch camera')} onPress={actions.flip} /> : null}
+            <Round small icon="message-circle" disabled={!members.length} label={t('calls.chat')} dot={newMessage} onPress={openChat} />
             <Round small icon={a.sharing ? 'screen-share-off' : 'monitor-up'} on={a.sharing} disabled={!ready} label={t(a.sharing ? 'Stop sharing' : 'Share the screen')} onPress={() => void share()} />
             <Round small icon="user-plus" disabled={!a.call || inCall.size + 1 >= MAX_PEOPLE} label={t('Add people')} onPress={() => setAdding(true)} />
             <Round small icon="circle-dot" on={a.recording} disabled={!a.room || a.recordBusy} label={t(a.recording ? 'Stop recording' : 'Record the call')} onPress={() => void actions.toggleRecord()} red={a.recording} />
@@ -134,6 +152,16 @@ function CallView({ a }: { a: ActiveCall }) {
           </Row>
         </View>
       )}
+      <Sheet visible={choosing} onClose={() => setChoosing(false)} title={t('calls.whoseChat')}>
+        {members.map((m) => (
+          <Pressable key={m.user_id} accessibilityRole="button" onPress={() => { setChoosing(false); void chat.withPerson(m.user_id); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52 }}>
+            <PersonAvatar person={{ full_name: m.full_name, avatar_path: m.avatar_path }} size={44} />
+            <Txt v="bodyBold" style={{ flex: 1 }} lines={1}>{m.full_name}</Txt>
+            <Icon name="message-circle" size={20} />
+          </Pressable>
+        ))}
+        {a.call?.is_group && a.call.chat_id ? <Button kind="soft" icon="users" title={t('calls.groupChat')} onPress={() => { setChoosing(false); chat.open(a.call!.chat_id!); }} /> : null}
+      </Sheet>
       {adding ? <AddPeople me={me} taken={inCall} onClose={() => setAdding(false)} onAdd={(ids) => { setAdding(false); void actions.add(ids); }} /> : null}
     </View>
   );
@@ -174,7 +202,7 @@ function TileView({ tile, height, big, screen, front }: { tile: CallTile; height
 }
 
 /** White means on; a white button with a red icon means the microphone is closed. */
-function Round({ icon, onPress, off, on, danger, red, label, hint, disabled, small }: { icon: string; onPress: () => void; off?: boolean; on?: boolean; danger?: boolean; red?: boolean; label: string; hint?: string; disabled?: boolean; small?: boolean }) {
+function Round({ icon, onPress, off, on, danger, red, label, hint, disabled, small, dot }: { dot?: boolean; icon: string; onPress: () => void; off?: boolean; on?: boolean; danger?: boolean; red?: boolean; label: string; hint?: string; disabled?: boolean; small?: boolean }) {
   const size = small ? 46 : 66;
   const solid = danger || red;
   return (
@@ -182,6 +210,7 @@ function Round({ icon, onPress, off, on, danger, red, label, hint, disabled, sma
       <Pressable accessibilityRole="button" accessibilityLabel={hint ?? label} accessibilityState={{ selected: !!on, disabled: !!disabled }} disabled={disabled} onPress={onPress} hitSlop={4}
         style={({ pressed }) => ({ width: size, height: size, borderRadius: size / 2, opacity: disabled ? 0.4 : pressed ? 0.75 : 1, alignItems: 'center', justifyContent: 'center', backgroundColor: solid ? '#E00505' : on || off ? '#fff' : 'rgba(255,255,255,0.18)' })}>
         <Icon name={icon} size={small ? 20 : 29} color={solid ? '#fff' : off ? '#E00505' : on ? '#1B1416' : '#fff'} />
+        {dot ? <View style={{ position: 'absolute', top: 1, end: 1, width: 12, height: 12, borderRadius: 6, backgroundColor: '#E00505', borderWidth: 2, borderColor: '#140F10' }} /> : null}
       </Pressable>
       <Txt v="xs" color={small ? 'rgba(255,255,255,0.75)' : '#fff'} lines={2} center>{label}</Txt>
     </View>

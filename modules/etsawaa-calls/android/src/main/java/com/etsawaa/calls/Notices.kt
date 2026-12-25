@@ -20,6 +20,8 @@ object Notices {
   // A channel's sound cannot change after it is made, so a new tone needs a new channel id (also in the manifest).
   const val CHANNEL = "etsawaa_notices_v1"
   private const val TAG = "etsawaa_notice"
+  /** Missed calls stay after the app is opened, until the call history is seen. */
+  private const val MISSED = "etsawaa_missed"
 
   private fun tone(context: Context) = CallNotifications.sound(context, R.raw.etsawaa_notice)
 
@@ -42,7 +44,16 @@ object Notices {
     val title = row?.optString("title").orEmpty()
     val body = if (row == null || row.isNull("body")) "" else row.optString("body")
     val shownTitle = CallStore.words(context, title) ?: context.getString(R.string.etsawaa_notices_new)
-    val shownBody = CallStore.words(context, body).orEmpty()
+    post(context, TAG, id, shownTitle, CallStore.words(context, body).orEmpty())
+  }
+
+  /** From JavaScript, with the app on the screen: a call that nobody answered. */
+  fun missed(context: Context, id: String, title: String, body: String) {
+    ensureChannel(context)
+    post(context, MISSED, id, title, body)
+  }
+
+  private fun post(context: Context, tag: String, id: String, shownTitle: String, shownBody: String) {
     val open = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: Intent()
     open.setPackage(context.packageName)
     open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -59,7 +70,7 @@ object Notices {
       .setContentIntent(tap)
       .setColor(0xFFE00505.toInt())
       .build()
-    runCatching { NotificationManagerCompat.from(context).notify(TAG, id.hashCode(), built) }
+    runCatching { NotificationManagerCompat.from(context).notify(tag, id.hashCode(), built) }
   }
 
   /** The app is open: its notices (and the chat ones Firebase showed itself) are no longer needed. */
@@ -67,6 +78,13 @@ object Notices {
     runCatching {
       val nm = context.getSystemService(NotificationManager::class.java)
       nm.activeNotifications.filter { it.tag == TAG || it.tag?.startsWith("FCM-Notification") == true }.forEach { nm.cancel(it.tag, it.id) }
+    }
+  }
+
+  fun clearMissed(context: Context) {
+    runCatching {
+      val nm = context.getSystemService(NotificationManager::class.java)
+      nm.activeNotifications.filter { it.tag == MISSED }.forEach { nm.cancel(it.tag, it.id) }
     }
   }
 

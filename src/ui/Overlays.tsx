@@ -1,10 +1,11 @@
 import { useEffect, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, SlideInDown, SlideOutDown, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { create } from 'zustand';
 import { PageTheme, useTheme } from '../theme/ThemeProvider';
 import { font, radius } from '../theme/tokens';
+import { AppModal } from './AppModal';
 import { Icon, Row, Txt } from './primitives';
 
 /**
@@ -19,7 +20,7 @@ function SheetBody({ visible, onClose, title, children, footer }: SheetProps) {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
+    <AppModal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable accessibilityLabel="close" onPress={onClose} style={{ position: 'absolute', inset: 0, backgroundColor: c.scrim }} />
         <Animated.View entering={SlideInDown.duration(240)} exiting={SlideOutDown.duration(200)}
@@ -38,7 +39,7 @@ function SheetBody({ visible, onClose, title, children, footer }: SheetProps) {
           ) : <View style={{ height: insets.bottom }} />}
         </Animated.View>
       </KeyboardAvoidingView>
-    </Modal>
+    </AppModal>
   );
 }
 
@@ -50,14 +51,14 @@ export function Popup(props: PopupProps) {
 function PopupBody({ visible, onClose, locked, children }: PopupProps) {
   const { c } = useTheme();
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={() => { if (!locked) onClose?.(); }} statusBarTranslucent navigationBarTranslucent>
+    <AppModal visible={visible} transparent animationType="fade" onRequestClose={() => { if (!locked) onClose?.(); }} statusBarTranslucent navigationBarTranslucent>
       <View style={{ flex: 1, justifyContent: 'center', padding: 20 }}>
         <Pressable disabled={locked} onPress={onClose} style={{ position: 'absolute', inset: 0, backgroundColor: c.scrim }} />
         <Animated.View entering={ZoomIn.duration(200)} style={{ backgroundColor: c.surface, borderRadius: 28, padding: 22, gap: 14, maxHeight: '92%' }}>
           <ScrollView contentContainerStyle={{ gap: 14 }} keyboardShouldPersistTaps="handled">{children}</ScrollView>
         </Animated.View>
       </View>
-    </Modal>
+    </AppModal>
   );
 }
 

@@ -6,6 +6,7 @@ import UserNotifications
 final class CallAlerts: NSObject, UNUserNotificationCenterDelegate {
   static let shared = CallAlerts()
 
+  static let missedPrefix = "missed-"
   private static let callCategory = "ETSAWAA_CALL"
   private static let ringSeconds: TimeInterval = 45
 
@@ -195,19 +196,19 @@ final class CallAlerts: NSObject, UNUserNotificationCenterDelegate {
 
   // MARK: - Notices
 
-  func notice(id: String, title: String, body: String) {
+  func notice(id: String, title: String, body: String, missed: Bool = false) {
     let content = UNMutableNotificationContent()
     content.title = title
     content.body = body
     content.sound = UNNotificationSound(named: UNNotificationSoundName("etsawaa_notice.wav"))
     content.userInfo = ["notice_id": id]
-    UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "notice-\(id)", content: content, trigger: nil))
+    UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: (missed ? Self.missedPrefix : "notice-") + id, content: content, trigger: nil))
   }
 
-  func clearNotices() {
+  func clearNotices(prefix: String = "notice-") {
     let center = UNUserNotificationCenter.current()
     center.getDeliveredNotifications { list in
-      let ids = list.map { $0.request.identifier }.filter { $0.hasPrefix("notice-") }
+      let ids = list.map { $0.request.identifier }.filter { $0.hasPrefix(prefix) }
       center.removeDeliveredNotifications(withIdentifiers: ids)
     }
   }
@@ -216,8 +217,8 @@ final class CallAlerts: NSObject, UNUserNotificationCenterDelegate {
 
   func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                               withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
-    // With the app on screen, it shows the call itself and plays its own tone.
-    completionHandler([])
+    // With the app on screen, it shows the call itself and plays its own tone. A missed call only joins the list.
+    completionHandler(notification.request.identifier.hasPrefix(Self.missedPrefix) ? [.list] : [])
   }
 
   func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,

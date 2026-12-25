@@ -199,7 +199,7 @@ export function ProfileDetails({ person, own, onSaved }: { person: Row; own: boo
   return (
     <View style={{ gap: 12 }}>
       {own ? <Button kind="soft" icon="pencil" title={t('Edit')} onPress={() => setEdit(true)} /> : null}
-      <Card><Txt v="h3">{t('Basic information')}</Txt><KV rows={filled([[t('Full name'), person.full_name], [t('ID number'), person.staff_number], [t('Date of birth'), date(person.birth_date)]])} /></Card>
+      <Card><Txt v="h3">{t('Basic information')}</Txt><KV rows={filled([[t('Full name'), person.full_name], [t('ID'), person.staff_number], [t('Date of birth'), date(person.birth_date)]])} /></Card>
       <Card><Txt v="h3">{t('Work')}</Txt><KV rows={filled([[t('Job title'), person.job_title ? t(person.job_title) : ''], [t('Permission'), person.role ? t(label(person.role)) : ''], [t('Team'), teamLabel(person.team)], [t('Level'), growth?.level ? new Intl.NumberFormat(i18n.language).format(growth.level) : ''], [t('Hiring date'), date(person.joined_on)], [t('Training'), training]])} /></Card>
       {contact.length ? <Card><Txt v="h3">{t('Contact information')}</Txt><KV rows={contact} /></Card> : null}
       <FormSheet visible={edit} onClose={() => setEdit(false)} title="Edit personal details" initial={{ full_name: person.full_name, birth_date: person.birth_date || '', phone: localPhone(person.phone) }}

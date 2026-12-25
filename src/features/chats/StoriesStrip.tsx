@@ -1,7 +1,8 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import { dirStyle } from '../../ui/textDir';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View } from 'react-native';
+import { AppModal } from '../../ui/AppModal';
 import { router, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
@@ -195,7 +196,7 @@ function StoryViewer({ me, list, initial, onClose }: { me: string; list: Story[]
   };
   const rtl = i18n.dir() === 'rtl';
   return (
-    <Modal visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+    <AppModal visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
         <StatusBar style="light" />
       <KeyboardAvoidingView style={{ flex: 1, backgroundColor: '#000' }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 10, gap: 10 }}>
@@ -227,6 +228,6 @@ function StoryViewer({ me, list, initial, onClose }: { me: string; list: Story[]
           )}
         </View>
       </KeyboardAvoidingView>
-    </Modal>
+    </AppModal>
   );
 }

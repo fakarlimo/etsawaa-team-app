@@ -39,6 +39,13 @@ public final class EtsawaaCallsModule: Module {
     Function("clearNotices") {
       DispatchQueue.main.async { CallAlerts.shared.clearNotices() }
     }
+    /// A missed call stays in the list of notifications, also when it came with the app on the screen.
+    Function("showMissed") { (id: String, title: String, body: String) in
+      DispatchQueue.main.async { CallAlerts.shared.notice(id: id, title: title, body: body, missed: true) }
+    }
+    Function("clearMissed") {
+      DispatchQueue.main.async { CallAlerts.shared.clearNotices(prefix: CallAlerts.missedPrefix) }
+    }
     Function("startCall") { (_: String, _: String, _: Bool) in
       DispatchQueue.main.async { CallAlerts.shared.setInCall(true) }
     }

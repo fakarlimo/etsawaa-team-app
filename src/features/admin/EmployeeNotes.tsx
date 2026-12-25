@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
+import { AppModal } from '../../ui/AppModal';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
@@ -120,9 +121,9 @@ export function EmployeeNotes({ employeeId, userId }: { employeeId: string; user
           {(n.files as Row[]).filter((f) => f.kind === 'voice').map((f) => <Player key={f.id} uri={f.url} seconds={f.duration_seconds} />)}
         </Card>
       ))}
-      <Modal visible={!!viewer} transparent animationType="fade" onRequestClose={() => setViewer(null)}>
+      <AppModal visible={!!viewer} transparent animationType="fade" onRequestClose={() => setViewer(null)}>
         <Pressable onPress={() => setViewer(null)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', justifyContent: 'center' }}>{viewer ? <Image source={{ uri: viewer }} style={{ width: '100%', height: '80%' }} contentFit="contain" /> : null}</Pressable>
-      </Modal>
+      </AppModal>
       <Popup visible={!!del} onClose={() => setDel(null)}>
         <Txt v="h2">{t('Delete employee note')}</Txt>
         <Txt v="body" color={c.inkMuted}>{t('This note and all its files will be deleted.')}</Txt>

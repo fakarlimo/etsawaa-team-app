@@ -26,6 +26,9 @@ type Native = {
   setProximity?(on: boolean): void;
   clearNotices?(): void;
   notificationsAllowed?(): Promise<boolean>;
+  /** After 3.9.0: a missed call stays in the phone's notifications, also when it came with the app open. */
+  showMissed?(id: string, title: string, body: string): void;
+  clearMissed?(): void;
   // iPhone
   askNotifications?(): Promise<boolean>;
   setKeepAlive?(on: boolean): void;

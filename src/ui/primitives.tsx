@@ -8,10 +8,12 @@ import { useSkeleton } from './Skeleton';
 
 /* ---------- text ---------- */
 type Variant = keyof typeof T;
-export function Txt({ v = 'body', color, style, children, lines, center, selectable, onPress, fixed }: {
+export function Txt({ v = 'body', color, style, children, lines, center, selectable, onPress, fixed, fit }: {
   v?: Variant; color?: string; style?: StyleProp<TextStyle>; children: ReactNode; lines?: number; center?: boolean; selectable?: boolean; onPress?: () => void;
   /** The given size already includes the phone's text size setting. */
   fixed?: boolean;
+  /** One line that shrinks instead of wrapping: numbers in narrow boxes. */
+  fit?: boolean;
 }) {
   const { c, fontFallback } = useTheme();
   const { loading, pulse } = useSkeleton();
@@ -23,7 +25,7 @@ export function Txt({ v = 'body', color, style, children, lines, center, selecta
       </Animated.Text>
     );
   }
-  return <Text selectable={selectable} allowFontScaling={!fixed} onPress={onPress} suppressHighlighting numberOfLines={lines} style={[base, style, fontFallback && { fontFamily: undefined }]}>{children}</Text>;
+  return <Text selectable={selectable} allowFontScaling={!fixed} onPress={onPress} suppressHighlighting numberOfLines={fit ? 1 : lines} adjustsFontSizeToFit={fit} minimumFontScale={fit ? 0.7 : undefined} style={[base, style, fontFallback && { fontFamily: undefined }]}>{children}</Text>;
 }
 
 /** A block that turns grey while the screen loads (for pictures, bars, rings). */
@@ -103,13 +105,14 @@ export function Button({ title, icon, kind = 'primary', small, onPress, style, d
 }
 
 /** Round icon button for the red header (always 44pt touch target). */
-export function HeaderButton({ icon, label, onPress, dot }: { icon: string; label: string; onPress?: () => void; dot?: boolean }) {
+export function HeaderButton({ icon, label, onPress, dot, count }: { icon: string; label: string; onPress?: () => void; dot?: boolean; count?: number }) {
   const { c } = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={4}
       style={({ pressed }) => ({ width: 42, height: 42, borderRadius: 14, backgroundColor: pressed ? c.heroPress : c.onHeroSoft, alignItems: 'center', justifyContent: 'center' })}>
       <Icon name={icon} size={21} color={c.onHero} />
       {dot ? <View style={{ position: 'absolute', top: 7, end: 8, width: 9, height: 9, borderRadius: 5, backgroundColor: c.badge, borderWidth: 2, borderColor: c.hero }} /> : null}
+      {count ? <View style={{ position: 'absolute', top: -4, end: -4, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 4, backgroundColor: c.badge, borderWidth: 2, borderColor: c.hero, alignItems: 'center', justifyContent: 'center' }}><Txt v="xs" color="#fff" style={{ fontSize: 10, lineHeight: 14 }}>{count > 99 ? '99+' : count}</Txt></View> : null}
     </Pressable>
   );
 }

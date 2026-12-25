@@ -113,6 +113,7 @@ export function useHome() {
 
   return {
     profile, admin, cycle, prev, day, hasPay,
+    joinedOn: String(employees.data?.find((e) => e.id === me)?.joined_on ?? '').slice(0, 10),
     loading: cyclesLoading || notifications.isLoading || appointments.isLoading,
     notes: myNotes, unread: unread.data?.pages[0]?.count ?? 0,
     upcoming, nextMeeting, nameOf,
@@ -127,7 +128,7 @@ export function useHome() {
         const sources = [notifications, unread, appointments, meetings, list, training, employees, announcement, activity, events, profiles, statements, credits, requests, payroll, reward, names];
         await Promise.all([
           ...sources.filter((q) => q.isEnabled).map((q) => q.refetch()),
-          ...[['rows', 'work_cycles'], ['rows', 'system_settings'], ['mail'], ['hug-chat', me, 'stories']].map((queryKey) => cache.invalidateQueries({ queryKey })),
+          ...[['rows', 'work_cycles'], ['rows', 'system_settings'], ['rows', 'attendance_records'], ['my-stats'], ['mail'], ['hug-chat', me, 'stories']].map((queryKey) => cache.invalidateQueries({ queryKey })),
         ]);
       } finally { setRefreshing(false); }
     },

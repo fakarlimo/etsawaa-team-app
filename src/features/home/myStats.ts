@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { serverCommand, useRows } from '../../portal/lib/api';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { serverCommand, supabase, useRows, useTeamDirectory } from '../../portal/lib/api';
 import type { Row } from '../../portal/lib/domain';
+import { cairoDate } from '../../portal/lib/workspace';
 import { monthBefore, type ProductDetails } from './teamStats';
 
 export const MEASURES = ['joined', 'merchants', 'followups', 'products'] as const;
@@ -50,4 +51,41 @@ export function useMyStats(me: string, day: string) {
   } });
   const records = useRows('business_records', { enabled: server.isError, columns: 'id,kind,status,archived,added_by,original_owner_id,owner_id,added_on,first_onboarded_on' });
   return useMemo(() => server.data ?? (records.data ? fromRecords(records.data, me, day) : null), [server.data, records.data, me, day]);
+}
+
+/**
+ * The website's rule (src/lib/my-day.ts there) and the one of the monthly numbers: a merchant counts once a day,
+ * and only when an employee had already worked on it on an earlier day.
+ */
+export const followUpsOf = (worked: Set<string>, earlier: Row[], day: string, isEmployee: (id: string) => boolean) =>
+  new Set(earlier.filter((r) => worked.has(String(r.business_id)) && isEmployee(String(r.author_id)) && cairoDate(r.created_at) < day).map((r) => String(r.business_id))).size;
+
+/** Today's follow-ups from the merchants this person wrote about today. Null while loading or when it cannot be read. */
+export function useFollowUpsToday(events: { business_id: string; kind: string }[], day: string) {
+  const ids = [...new Set(events.filter((e) => e.kind !== 'created').map((e) => e.business_id))].sort();
+  const roles = new Map((useTeamDirectory().data ?? []).map((p) => [String(p.id), p.role]));
+  const earlier = useQuery({
+    queryKey: ['rows', 'my-day-earlier', day, ids], enabled: ids.length > 0, staleTime: 60_000, placeholderData: keepPreviousData,
+    queryFn: async ({ signal }) => {
+      const parts = [];
+      for (let i = 0; i < ids.length; i += 40) parts.push(ids.slice(i, i + 40));
+      const rows = await Promise.all(parts.flatMap((part) => [
+        ...(['business_comments', 'business_photo_posts', 'business_voice_notes'] as const).map(async (table) => {
+          const { data, error } = await supabase.from(table).select('business_id,author_id,created_at').in('business_id', part).lt('created_at', `${day}T00:00:00Z`).order('created_at').abortSignal(signal);
+          if (error) throw error;
+          return data as Row[];
+        }),
+      ]));
+      const known = await Promise.all(parts.map(async (part) => {
+        const { data, error } = await supabase.from('business_records').select('id').in('id', part).eq('kind', 'merchant').eq('archived', false).abortSignal(signal);
+        if (error) throw error;
+        return (data as Row[]).map((r) => String(r.id));
+      }));
+      return { rows: rows.flat(), known: known.flat() };
+    },
+  });
+  if (!ids.length) return 0;
+  if (!earlier.data) return null;
+  const known = new Set(earlier.data.known);
+  return followUpsOf(new Set(ids.filter((id) => known.has(id))), earlier.data.rows, day, (id) => (roles.get(id) ?? 'employee') === 'employee');
 }

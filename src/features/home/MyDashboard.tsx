@@ -17,7 +17,7 @@ import { Card, Icon, IconBox, Row as HRow, Tag, Txt } from '../../ui/primitives'
 import { LevelStars, RatingOutcome } from '../profile/parts';
 import { ProductDetailsSheet } from './ProductDetails';
 import { change, monthBefore } from './teamStats';
-import { MEASURES, useMyStats, type Measure, type MyStats } from './myStats';
+import { MEASURES, useFollowUpsToday, useMyStats, type Measure, type MyStats } from './myStats';
 import type { useHome } from './data';
 
 /* An employee's own dashboard on the home page (owner, 2026-12-25): today, this cycle, month by month, since the start. */
@@ -61,14 +61,14 @@ function Today({ h, attendance }: { h: Home; attendance: Row[] }) {
   const minutes = started ? Math.max(0, Math.round((Date.parse(events[events.length - 1].created_at) - Date.parse(events[0].created_at)) / 60000)) : 0;
   const off = LEAVE.includes(attendance.find((a) => a.day === h.day)?.status);
   const added = events.filter((e) => e.kind === 'created').length;
+  const followUps = useFollowUpsToday(events, h.day);
   return (
     <Card>
       <Head icon="activity" tone="ok" title={t('Today')} sub={started ? t('First start {{time}}', { time: workTime(events[0].created_at, i18n.language) }) : t(off ? 'On leave today' : 'No activity yet today')}
         end={<Tag tone={started ? 'ok' : off ? 'warn' : 'gray'} text={t(started ? 'Working' : off ? 'Day off' : 'Not started')} />} />
       <Figures items={[
         { label: t('home.merchantsAdded'), value: nf.format(added), onPress: () => openPath('/merchants') },
-        // Every comment, photo and voice note. Not "follow-ups": those count a merchant once a day, and only after its first day.
-        { label: t('my.notes'), value: nf.format(events.length - added) },
+        { label: t('home.followUps'), value: followUps == null ? '—' : nf.format(followUps) },
         { label: t('Hours worked today'), value: started ? t('{{hours}} h {{minutes}} m', { hours: nf.format(Math.floor(minutes / 60)), minutes: nf.format(minutes % 60) }) : '—' },
       ]} />
     </Card>

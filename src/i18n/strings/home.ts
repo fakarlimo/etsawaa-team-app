@@ -59,7 +59,6 @@ export default {
   'Merchants waiting for target review': ['Merchants waiting for target review', 'تجار في انتظار مراجعة الهدف'],
   'Attendance not recorded today': ['Attendance not recorded today', 'الحضور غير مسجل اليوم'],
   'Upcoming dates': ['Upcoming dates', 'مواعيد الدورة والصرف'],
-  'my.notes': ['Comments and files', 'التعليقات والملفات'],
   'my.months': ['Month by month', 'شهر بشهر'],
   'my.monthsSub': ['Tap a month to see it', 'اضغط على شهر لعرض أرقامه'],
   'my.vsSameDays': ['vs the same days last month', 'عن نفس الأيام من الشهر السابق'],

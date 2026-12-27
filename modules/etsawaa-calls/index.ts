@@ -26,6 +26,16 @@ type Native = {
   setProximity?(on: boolean): void;
   clearNotices?(): void;
   notificationsAllowed?(): Promise<boolean>;
+  /** Android after 3.9.0: the ringtone at the phone's ring volume, and the caller's tones beside the call's own sound. */
+  startRing?(): void;
+  stopRing?(): void;
+  playTone?(name: 'ringback' | 'busy', loop: boolean): void;
+  stopTone?(): void;
+  /** Rings again as a notification when the app leaves the screen while it rings. */
+  showRing?(callId: string, kind: string, title: string, group: boolean, secondsLeft: number): void;
+  /** Why this phone would not ring now: the calls channel is off, or the phone is silent. */
+  ringBlocked?(): 'channel' | 'silent' | null;
+  openCallSettings?(): void;
   /** After 3.9.0: a missed call stays in the phone's notifications, also when it came with the app open. */
   showMissed?(id: string, title: string, body: string): void;
   clearMissed?(): void;

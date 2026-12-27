@@ -14,7 +14,7 @@ import { toast } from '../../ui/Overlays';
 import { useMeetingCall } from '../meetings/meetingCall';
 import { callsNative } from '../../../modules/etsawaa-calls';
 import {
-  callAdd, callJoin, callLeave, callRecord, callStart, callTimeout, RING_MS,
+  callAdd, callEndReason, callJoin, callLeave, callRecord, callStart, callTimeout, RING_MS,
   type Call, type CallAccess, type CallKind,
 } from './api';
 import { ringer } from './ringer';
@@ -36,6 +36,8 @@ export type ActiveCall = {
   peerAway: boolean;
   /** The call whose other phone said it is ringing. */
   rangFor?: string;
+  /** The call for which no phone answered that it rings: off, or without internet. */
+  silentFor?: string;
 };
 type Target = { chat_id?: string; people?: string[]; label: string };
 
@@ -46,6 +48,7 @@ type Store = {
   hangup: () => void;
   sync: (calls: Call[]) => void;
   rang: (callId: string) => void;
+  silent: (callId: string, upAt: number) => void;
   toggleMic: () => Promise<void>;
   toggleCamera: () => Promise<void>;
   flip: () => void;
@@ -142,21 +145,51 @@ function clearTimers() {
   ringOutTimer = awayTimer = weakTimer = closeTimer = undefined;
 }
 
+/** Up to 3.9.0 a closed app says only twice that it rings, 2.5 seconds apart: a line that was up later may have missed both. */
+const HEARD_MS = 4_000;
+let pressedAt = 0;
+
+/** The line under the name before anybody answered. */
+export function waitingText(a: ActiveCall) {
+  if (!a.outgoing || a.call?.status === 'live') return 'Connecting…';
+  if (!a.call) return 'Calling…';
+  return a.rangFor === a.call.id ? 'calls.ringing' : a.silentFor === a.call.id ? 'calls.offline' : 'Calling…';
+}
+
 export const useCalls = create<Store>((set, get) => {
   const update = (changes: Partial<ActiveCall>) => { const a = get().active; if (a) set({ active: { ...a, ...changes } }); };
   const live = () => { const a = get().active; return a?.room && (a.phase === 'in' || a.phase === 'ringing' || a.phase === 'reconnecting') ? { a, room: a.room } : null; };
 
   /** Stop media and show the end state for a moment, then close the call screen. */
-  const finish = (endText = '', leaveRoom = true) => {
+  const finish = (endText = '', leaveRoom = true, stay = 1600, busyTone = false) => {
     const a = get().active;
     turn++;
     clearTimers();
     ringer.stop();
+    if (busyTone) ringer.busy();
     dispose?.(leaveRoom);
     dispose = undefined;
     if (!a) return;
     set({ active: { ...a, phase: 'ended', endText, room: null, tiles: [], sharing: false } });
-    closeTimer = setTimeout(() => get().close(), 1600);
+    closeTimer = setTimeout(() => get().close(), stay);
+  };
+
+  /** My call, and nobody has answered it yet. */
+  const unanswered = (a: ActiveCall | null) => !!a?.outgoing && !a.connectedAt && a.call?.status === 'ringing';
+  const noAnswer = (a: ActiveCall | null) => i18n.t(a?.call && a.silentFor === a.call.id ? 'calls.offline' : 'No answer');
+  const finishBusy = (leaveRoom: boolean) => finish(i18n.t('calls.busy'), leaveRoom, 3_000, true);
+  let asking = '';
+  /** An unanswered call of mine seems to be over: ask the server why. `closed`: its room is gone, so it ends in any case. */
+  const askWhy = async (id: string, closed: boolean) => {
+    if (asking === id && !closed) return;
+    asking = id;
+    const reason = await Promise.race([callEndReason(id).catch(() => null), new Promise<null>((r) => setTimeout(r, 4_000, null))]);
+    asking = '';
+    const a = get().active;
+    // No reason: it still runs (the list was older than the call), or there is no internet.
+    if (a?.call?.id !== id || !unanswered(a) || a.phase === 'ended' || (!reason && !closed)) return;
+    if (reason === 'declined') finishBusy(!closed);
+    else finish(reason === 'missed' ? noAnswer(a) : i18n.t('Call ended'), !closed, 3_000);
   };
 
   const join = (call: Call, access: CallAccess, outgoing: boolean) => {
@@ -237,6 +270,7 @@ export const useCalls = create<Store>((set, get) => {
         if (!current()) return;
         // Answered on another device of mine: this one closes quietly.
         if (reason === DisconnectReason.DUPLICATE_IDENTITY) { turn++; clearTimers(); ringer.stop(); dispose?.(false); dispose = undefined; set({ active: null }); return; }
+        if (reason === DisconnectReason.ROOM_DELETED && unanswered(get().active)) { ringer.stop(); void askWhy(call.id, true); return; }
         if (reason === DisconnectReason.ROOM_DELETED || reason === DisconnectReason.CLIENT_INITIATED) { finish(i18n.t('Call ended'), false); return; }
         clearTimers(); ringer.stop(); dispose?.(false); dispose = undefined;
         // Weak internet: go back into the same call by itself before asking the person to retry.
@@ -279,6 +313,7 @@ export const useCalls = create<Store>((set, get) => {
       room.removeAllListeners();
       const leaving = leaveRoom ? room.disconnect() : Promise.resolve();
       audioWork = Promise.allSettled([audioWork, leaving]).then(async () => {
+        await ringer.quiet();
         await AudioSession.stopAudioSession();
         if (get().active?.room) return;
         ringer.release();
@@ -291,6 +326,7 @@ export const useCalls = create<Store>((set, get) => {
     const speaker = before?.speaker ?? kind === 'video';
     const startingAudio = audioWork.then(async () => {
       if (!current()) return;
+      await ringer.prepare();
       await routeAudio(speaker, false);
       await AudioSession.configureAudio({ android: { audioTypeOptions: AndroidAudioTypePresets.communication, preferredOutputList: speaker ? ['bluetooth', 'headset', 'speaker', 'earpiece'] : ['bluetooth', 'headset', 'earpiece', 'speaker'] }, ios: { defaultOutput: speaker ? 'speaker' : 'earpiece' } });
       if (current()) await AudioSession.startAudioSession();
@@ -300,12 +336,13 @@ export const useCalls = create<Store>((set, get) => {
     set({ active: {
       call, label: before?.label ?? '', kind, outgoing, access, room, phase: 'connecting', connectedAt: before?.connectedAt ?? null, failure: '', endText: '',
       tiles: [], mic: before?.mic ?? true, camera: camOn, front: true, sharing: false, speaker, saveData, recording: before?.recording ?? false,
-      recordBusy: false, weak: false, peerAway: false,
+      recordBusy: false, weak: false, peerAway: false, rangFor: before?.rangFor, silentFor: before?.silentFor,
     } });
     missing = 0; missingSince = 0;
 
     if (outgoing && call.status === 'ringing') {
-      ringer.ringback();
+      // The tone starts when the other phone says it rings (rang); after a reconnect it goes on.
+      if (before?.rangFor === call.id) ringer.ringback();
       ringOutTimer = setTimeout(() => {
         ringOutTimer = undefined;
         const a = get().active;
@@ -313,7 +350,7 @@ export const useCalls = create<Store>((set, get) => {
         // Answered, but their phone is still connecting.
         if (a?.call?.status !== 'ringing') { if (!a?.call?.is_group) waitForPeer(); return; }
         void callTimeout(call.id).catch(() => undefined);
-        finish(i18n.t('No answer'));
+        finish(noAnswer(a), true, 3_000);
       }, Math.max(5_000, RING_MS - (Date.now() - Date.parse(call.created_at || new Date().toISOString()))));
     }
 
@@ -386,6 +423,7 @@ export const useCalls = create<Store>((set, get) => {
         } });
         mine = ++turn;
         busy = false;
+        pressedAt = Date.now();
         router.navigate(CALL_ROUTE);
         try {
           const { call, access } = await callStart({ chat_id: target.chat_id, people: target.people, kind, record });
@@ -439,23 +477,33 @@ export const useCalls = create<Store>((set, get) => {
       finish(a.phase === 'in' || a.phase === 'reconnecting' ? i18n.t('Call ended') : a.outgoing ? i18n.t('Call cancelled') : '');
     },
 
-    rang: (callId) => { if (get().active?.call?.id === callId) update({ rangFor: callId }); },
+    rang: (callId) => {
+      const a = get().active;
+      if (a?.call?.id !== callId || a.rangFor === callId || !unanswered(a) || !a.room) return;
+      update({ rangFor: callId, silentFor: undefined });
+      ringer.ringback();
+    },
+    silent: (callId, upAt) => {
+      const a = get().active;
+      if (a?.call?.id === callId && a.rangFor !== callId && unanswered(a) && upAt - pressedAt <= HEARD_MS) update({ silentFor: callId });
+    },
     sync: (calls) => {
       const a = get().active;
       if (!a?.call || a.phase === 'ended' || a.phase === 'starting' || !a.room) return;
       const fresh = calls.find((x) => x.id === a.call!.id);
       if (!fresh) {
+        if (unanswered(a)) void askWhy(a.call.id, false);
         // Gone from the active list twice, some seconds apart: the call is over.
         if (!missing++) missingSince = Date.now();
         if (missing >= 2 && Date.now() - missingSince >= 4_000 && a.phase !== 'failed') finish(i18n.t('Call ended'));
         return;
       }
       missing = 0; missingSince = 0;
-      if (fresh.status === 'ended') { finish(fresh.end_reason === 'declined' ? i18n.t('Call declined') : i18n.t('Call ended')); return; }
+      if (fresh.status === 'ended') { finish(i18n.t('Call ended')); return; }
       // One-to-one: the other person declined.
       if (!fresh.is_group && a.outgoing && fresh.members.some((m) => m.user_id !== fresh.started_by && m.state === 'declined')) {
         void callLeave(fresh.id).catch(() => undefined);
-        finish(i18n.t('Call declined'));
+        finishBusy(true);
         return;
       }
       // Answered: no more ringback while their phone connects.

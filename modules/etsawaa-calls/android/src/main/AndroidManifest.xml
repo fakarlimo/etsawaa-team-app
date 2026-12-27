@@ -7,6 +7,9 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+  <!-- An incoming call rings through a phone-call service; Android asks for both of these. -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" />
+  <uses-permission android:name="android.permission.MANAGE_OWN_CALLS" />
   <application>
     <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="etsawaa_notices_v1" />
     <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/etsawaa_call_icon" />
@@ -16,6 +19,7 @@
       </intent-filter>
     </service>
     <service android:name="com.etsawaa.calls.CallService" android:exported="false" android:foregroundServiceType="microphone|camera" />
+    <service android:name="com.etsawaa.calls.CallRingService" android:exported="false" android:foregroundServiceType="phoneCall" />
     <receiver android:name="com.etsawaa.calls.CallActionReceiver" android:exported="false" />
   </application>
 </manifest>

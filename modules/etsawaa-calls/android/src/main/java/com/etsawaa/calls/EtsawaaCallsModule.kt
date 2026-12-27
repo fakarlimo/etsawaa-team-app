@@ -1,7 +1,9 @@
 package com.etsawaa.calls
 
 import android.app.NotificationManager
+import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.net.Uri
 import android.os.PowerManager
 import android.os.Build
@@ -34,6 +36,8 @@ class EtsawaaCallsModule : Module() {
     }
     OnDestroy {
       proximity(false)
+      CallRinger.stop(CallRinger.APP)
+      CallRinger.stopTone()
       appContext.reactContext?.let { CallService.stop(it) }
       actionObserver?.let { CallStore.actionObservers.remove(it) }
       pushObserver?.let { CallStore.pushObservers.remove(it) }
@@ -60,6 +64,42 @@ class EtsawaaCallsModule : Module() {
 
     Function("setAuth") { url: String?, key: String?, token: String?, expiresAt: Double? ->
       CallStore.setAuth(context, url, key, token, expiresAt)
+    }
+
+    /** With the app on the screen, JavaScript decides when it rings; the sound follows the phone's ring volume. */
+    Function("startRing") { CallRinger.start(context, CallRinger.APP) }
+    Function("stopRing") { CallRinger.stop(CallRinger.APP) }
+    Function("playTone") { name: String, loop: Boolean -> CallRinger.startTone(context, name, loop) }
+    Function("stopTone") { CallRinger.stopTone() }
+
+    /** The app left the screen while it rang: go on as a notification. */
+    Function("showRing") { callId: String, kind: String, title: String, group: Boolean, secondsLeft: Double ->
+      runCatching {
+        val gone = CallNotifications.RING_MS - (secondsLeft * 1000).toLong()
+        val sent = java.time.Instant.ofEpochMilli(System.currentTimeMillis() - gone).toString()
+        CallRingService.start(context, mapOf("call_id" to callId, "kind" to kind, "caller" to title, "title" to title,
+          "group" to (if (group) "1" else "0"), "sent_at" to sent, "no_screen" to "1"))
+      }
+      Unit
+    }
+
+    /** Why this phone would stay quiet: calls are off in its settings, or it is on silent or vibrate. */
+    Function("ringBlocked") {
+      val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+      when {
+        CallNotifications.channelOff(context) -> "channel"
+        audio.ringerMode != AudioManager.RINGER_MODE_NORMAL || audio.getStreamVolume(AudioManager.STREAM_RING) == 0 -> "silent"
+        else -> null
+      }
+    }
+
+    Function("openCallSettings") {
+      val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName).putExtra(Settings.EXTRA_CHANNEL_ID, CallNotifications.CHANNEL_FOR_SETTINGS)
+      else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      runCatching { context.startActivity(intent) }
+      Unit
     }
 
     Function("cancelCall") { callId: String -> CallNotifications.cancel(context, callId) }

@@ -26,8 +26,22 @@ export function tellRinging(callId: string) {
   return () => clearInterval(id);
 }
 
-/** The caller's side: runs `onRing` once when a called phone says it rings. */
-export function listenRinging(callId: string, onRing: () => void) {
-  const channel = supabase.channel(topic(callId)).on('broadcast', { event: EVENT }, onRing).subscribe();
-  return () => { void supabase.removeChannel(channel); };
+/** A phone that is on and online answers within a few seconds, also with the app closed. */
+const REACH_MS = 14_000;
+
+/**
+ * The caller's side: `onRing` when a called phone says it rings, `onSilent` when none did in time, with the moment
+ * our own line was up. A line that dropped may have missed the signal, so then the silence says nothing.
+ */
+export function listenRinging(callId: string, onRing: () => void, onSilent: (upAt: number) => void) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let up = false;
+  const channel = supabase.channel(topic(callId)).on('broadcast', { event: EVENT }, onRing).subscribe((state) => {
+    if (timer) { clearTimeout(timer); timer = undefined; }
+    if (state !== 'SUBSCRIBED' || up) return;
+    up = true;
+    const upAt = Date.now();
+    timer = setTimeout(() => onSilent(upAt), REACH_MS);
+  });
+  return () => { if (timer) clearTimeout(timer); void supabase.removeChannel(channel); };
 }

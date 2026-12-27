@@ -17,6 +17,8 @@ export default {
   'Copied': ['Copied', 'تم النسخ'],
   'Allow the microphone to answer the call.': ['Allow the microphone to answer the call.', 'اسمح باستخدام الميكروفون للرد على المكالمة.'],
   'calls.allowNotifications': ['Notifications are off for this app, so calls do not ring while it is closed.', 'إشعارات التطبيق متوقفة، لذلك لا ترن المكالمات عندما يكون التطبيق مغلقًا.'],
+  'calls.allowChannel': ['Calls are turned off or quiet in the phone settings. Turn them on so calls ring.', 'المكالمات موقوفة أو صامتة في إعدادات الهاتف. فعّلها لترن المكالمات.'],
+  'calls.phoneSilent': ['Your phone is on silent or vibrate, so calls do not ring aloud.', 'هاتفك على الوضع الصامت أو الاهتزاز، لذلك لن تسمع رنة المكالمات.'],
   'calls.allowFullScreen': ['Allow full-screen notifications so calls show on the locked screen.', 'اسمح بالإشعارات بملء الشاشة لتظهر المكالمات والهاتف مقفل.'],
   'calls.openPhoneSettings': ['Open phone settings', 'فتح إعدادات الهاتف'],
   'calls.people': ['Colleagues', 'الزملاء'],

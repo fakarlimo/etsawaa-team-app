@@ -63,6 +63,8 @@ export default {
   'money.everyMonth': ['Every month', 'كل شهر'],
   'money.everyMonths': ['Every {{count}} months', 'كل {{count}} شهور'],
   'calls.ringing': ['Ringing…', 'يرن الآن…'],
+  'calls.offline': ['Offline', 'غير متصل'],
+  'calls.busy': ['Busy', 'مشغول'],
   'home.followUs': ['Etsawaa on social media', 'إتسوء على مواقع التواصل'],
   'home.toPay': ['Total to pay this month', 'إجمالي المطلوب دفعه هذا الشهر'],
   'home.toPayUntil': ['Still to pay up to {{date}}. Salaries and rewards not fixed yet are estimates.', 'المتبقي للدفع حتى {{date}}. المرتبات والمكافآت غير المثبتة تقديرية.'],

@@ -16,7 +16,7 @@ import type { ChatUnread } from '../chats/api';
 import { PeoplePicker, useChatPeople } from '../chats/parts';
 import { PersonAvatar } from '../team/parts';
 import { callName, MAX_PEOPLE } from './api';
-import { useCalls, type ActiveCall, type CallTile } from './callStore';
+import { useCalls, waitingText, type ActiveCall, type CallTile } from './callStore';
 import { useOpenChat } from './openChat';
 
 /** The call itself. Minimise goes back to the app with a bar on top; the call keeps going. */
@@ -50,7 +50,7 @@ function CallView({ a }: { a: ActiveCall }) {
     : a.phase === 'failed' ? a.failure || t('The connection stopped')
       : a.phase === 'reconnecting' || a.peerAway ? t('Reconnecting…')
         : a.phase === 'in' && a.connectedAt ? clockText(Math.floor((now - a.connectedAt) / 1000))
-          : a.outgoing && a.call?.status !== 'live' ? t(a.rangFor && a.rangFor === a.call?.id ? 'calls.ringing' : 'Calling…') : t('Connecting…');
+          : t(waitingText(a));
   const self = a.tiles.find((x) => x.self);
   const others = a.tiles.filter((x) => !x.self);
   const screens = a.tiles.filter((x) => x.screen);

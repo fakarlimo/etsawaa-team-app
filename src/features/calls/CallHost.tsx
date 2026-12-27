@@ -15,9 +15,9 @@ import { requireOptionalNativeModule } from 'expo';
 import type { Row as DbRow } from '../../portal/lib/domain';
 import { useOpenNotification } from '../notifications/data';
 import { callsNative, staysAwake, type CallAction, type CallPush } from '../../../modules/etsawaa-calls';
-import { callDecline, callName, callsActive, ringsMe, type Call } from './api';
+import { callDecline, callName, callsActive, RING_MS, ringsMe, type Call } from './api';
 
-import { useCalls } from './callStore';
+import { useCalls, waitingText } from './callStore';
 import { Banner } from './Banner';
 import { useBarSpace } from './barSpace';
 import { IncomingBar, IncomingCall } from './IncomingCall';
@@ -100,6 +100,7 @@ export function CallHost() {
   // The 45 second ring window runs out on its own; tick so the screen closes on time.
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 3_000); return () => clearInterval(id); }, []);
 
+  const rangHere = useRef('');
   const current = useCalls((s) => s.active?.call?.id ?? (s.active ? 'pending' : null));
   const incoming = useMemo(() => (active.data ?? []).find((c) => ringsMe(c, me, now) && c.started_by !== me && c.id !== current && !declined.includes(ringKey(c, me))),
     [active.data, me, now, current, declined]);
@@ -114,10 +115,16 @@ export function CallHost() {
       return () => callsNative?.cancelCall(id);
     }
     // Android in the background: the notification rings, never both.
-    if (!front && pushReady()) return;
+    if (!front && pushReady()) {
+      // It rang on the screen and the person left the app: the phone goes on ringing.
+      const since = Date.parse(incoming.members.find((m) => m.user_id === me)?.rang_at ?? '') || Date.now();
+      if (rangHere.current === ringKey(incoming, me)) callsNative?.showRing?.(id, incoming.kind, callName(incoming, me), incoming.is_group, Math.min(45, (RING_MS - (Date.now() - since)) / 1000));
+      return;
+    }
     callsNative?.cancelCall(id);
     // Already in a call: no ringtone over it, the screen still shows Answer and Decline.
     if (current) return;
+    rangHere.current = ringKey(incoming, me);
     ringer.ring();
     return () => ringer.stop();
   }, [incoming ? ringKey(incoming, me) : '', current, front]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -126,7 +133,7 @@ export function CallHost() {
   const incomingId = incoming?.id;
   useEffect(() => (incomingId ? tellRinging(incomingId) : undefined), [incomingId]);
   const waitingId = useCalls((s) => (s.active?.outgoing && s.active.call?.status === 'ringing' && s.active.rangFor !== s.active.call.id ? s.active.call.id : ''));
-  useEffect(() => (waitingId ? listenRinging(waitingId, () => useCalls.getState().rang(waitingId)) : undefined), [waitingId]);
+  useEffect(() => (waitingId ? listenRinging(waitingId, () => useCalls.getState().rang(waitingId), (upAt) => useCalls.getState().silent(waitingId, upAt)) : undefined), [waitingId]);
 
   // A running call: keep it alive with the screen off, and put the screen out against the ear.
   const running = useCalls((s) => !!s.active?.room);
@@ -191,7 +198,7 @@ function CallBar() {
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
   if (!a || pathname === '/call' || a.phase === 'ended') return null;
   const name = a.call ? callName(a.call, me) : a.label;
-  const status = a.phase === 'failed' ? t('The connection stopped') : a.phase === 'reconnecting' ? t('Reconnecting…') : a.phase === 'in' && a.connectedAt ? clockText(Math.floor((now - a.connectedAt) / 1000)) : t('Calling…');
+  const status = a.phase === 'failed' ? t('The connection stopped') : a.phase === 'reconnecting' ? t('Reconnecting…') : a.phase === 'in' && a.connectedAt ? clockText(Math.floor((now - a.connectedAt) / 1000)) : t(waitingText(a));
   const left = Math.max(12, insets.left), right = Math.max(12, insets.right);
   const placement = group === '(tabs)'
     ? { position: 'absolute' as const, left, right, bottom: bottomBarTopInset(insets.bottom) + 8 }

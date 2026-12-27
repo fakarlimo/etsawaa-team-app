@@ -45,6 +45,12 @@ export const callRecord = (call_id: string, on: boolean) => invoke<{ call: Call;
 export const callRecordingDelete = (id: string) => invoke<{ ok: true }>({ action: 'recording_delete', id });
 
 export const callsActive = () => rpc<Call[]>('calls_active', {}).then((x) => x ?? []);
+/** How a call ended: the active list drops it at once and never says why. Null while it still runs. */
+export async function callEndReason(id: string): Promise<Call['end_reason']> {
+  const { data, error } = await supabase.from('calls').select('status,end_reason').eq('id', id).maybeSingle();
+  if (error) throw error;
+  return data?.status === 'ended' ? (data.end_reason as Call['end_reason']) : null;
+}
 export const callsHistory = (chat?: string | null, before?: string | null) => rpc<Call[]>('calls_history', { p_chat: chat ?? null, p_before: before ?? null }).then((x) => x ?? []);
 export const callRecordingsMine = () => rpc<CallRecording[]>('call_recordings_mine', {}).then((x) => x ?? []);
 
@@ -86,7 +92,7 @@ export function callOutcome(call: Call, me: string): { key: string; tone: 'red' 
   if (call.status !== 'ended') return { key: 'Ongoing call', tone: 'ok' };
   if (call.answered_at && (mine || member?.joined_at)) return { key: '', tone: 'ok' };
   if (call.end_reason === 'cancelled') return { key: 'Call cancelled', tone: 'gray' };
-  if (call.end_reason === 'declined') return { key: mine ? 'Call declined' : 'Call declined', tone: 'gray' };
+  if (call.end_reason === 'declined') return { key: mine ? 'calls.busy' : 'Call declined', tone: 'gray' };
   if (mine) return { key: 'No answer', tone: 'gray' };
   return { key: 'Missed call', tone: 'red' };
 }

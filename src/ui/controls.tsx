@@ -202,8 +202,10 @@ export function KV({ rows }: { rows: [string, ReactNode][] }) {
 }
 
 /** One figure in a box, centred. Sits in a row that wraps, or stretches with flex. */
-export function StatTile({ label, value, sub, icon, bg, fg, subColor, onPress, style }: {
+export function StatTile({ label, value, sub, icon, bg, fg, subColor, foot, onPress, style }: {
   label: string; value: string; sub?: string; icon?: string; bg?: string; fg?: string; subColor?: string; onPress?: () => void; style?: StyleProp<ViewStyle>;
+  /** A second number under a line; it stays at the bottom so the tiles of a row line up. */
+  foot?: { label: string; value: string };
 }) {
   const { c } = useTheme();
   return (
@@ -213,6 +215,11 @@ export function StatTile({ label, value, sub, icon, bg, fg, subColor, onPress, s
       <Txt v="xs" center color={fg ?? c.inkMuted}>{label}</Txt>
       <Txt v="h3" center>{value}</Txt>
       {sub ? <Txt v="xs" center color={subColor ?? c.inkMuted} lines={2}>{sub}</Txt> : null}
+      {foot ? (
+        <View style={{ alignSelf: 'stretch', marginTop: 'auto', paddingTop: 5 }}>
+          <Row gap={6} style={{ justifyContent: 'center', borderTopWidth: 1, borderTopColor: c.line, paddingTop: 7 }}><Txt v="xs" color={c.inkMuted}>{foot.label}</Txt><Txt v="bodyBold">{foot.value}</Txt></Row>
+        </View>
+      ) : null}
     </Pressable>
   );
 }

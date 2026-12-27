@@ -20,7 +20,7 @@ import { usePrefs } from '../../state/prefs';
 import { HomeActions, PayoutNotice, UpcomingDates } from '../../features/home/Overview';
 import { MyDashboard } from '../../features/home/MyDashboard';
 import { MonthToPay } from '../../features/home/MonthToPay';
-import { EmployeesMonth, ProductsByMonth, ProductsPerMerchant, Totals } from '../../features/home/TeamNumbers';
+import { EmployeesMonth, ProductsByMonth, ProductsPerMerchant, SalesTotals, Totals } from '../../features/home/TeamNumbers';
 import { useHome } from '../../features/home/data';
 import { useMissedCalls } from '../../features/calls/missed';
 import { setLanguage } from '../../features/settings/LanguageSwitch';
@@ -118,6 +118,7 @@ export default function Home() {
     <Screen top={top} hero={hero} tabbed loading={h.loading} onRefresh={() => void h.refetch()} refreshing={h.refreshing}>
       {h.admin ? <HomeActions onAnnounced={() => void h.refetch()} /> : null}
       <PayoutNotice />
+      {h.profile?.role === 'administrator' ? <SalesTotals /> : null}
       {h.admin ? <><Totals /><WorkStart /></> : <MyDashboard h={h} />}
       {h.nextMeeting ? (
         <Card onPress={() => go(`/meetings/${h.nextMeeting!.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>

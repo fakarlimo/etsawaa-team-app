@@ -2,16 +2,17 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useRows } from '../../portal/lib/api';
-import { type Row } from '../../portal/lib/domain';
+import { money, type Row } from '../../portal/lib/domain';
 import { sortStaff } from '../../portal/lib/staff-order';
 import { useTheme } from '../../theme/ThemeProvider';
 import { font } from '../../theme/tokens';
 import { StatTile } from '../../ui/controls';
-import { Card, Icon, Row as HRow, Txt } from '../../ui/primitives';
+import { Button, Card, Icon, Row as HRow, Txt } from '../../ui/primitives';
+import { SkeletonScope } from '../../ui/Skeleton';
 import { useAwayToday } from '../staff/SuspendedToggle';
 import { PersonAvatar } from '../team/parts';
 import { ProductDetailsSheet } from './ProductDetails';
-import { change, monthBefore, useTeamStats } from './teamStats';
+import { change, monthBefore, useTeamStats, type Sales } from './teamStats';
 
 /** Digits of the app's language, the same as the rest of the home page. */
 function useNum() {
@@ -31,7 +32,65 @@ function Change({ now, before }: { now: number; before: number }) {
   return <Txt v="xs" center color={pct === null || pct === 0 ? c.inkMuted : pct > 0 ? c.ok : c.brand} style={{ fontFamily: font.bold }}>{pct === null ? '—' : pct === Infinity ? t('home.new') : `${pct > 0 ? '+' : pct < 0 ? '-' : ''}${num(Math.abs(pct))}%`}</Txt>;
 }
 
-/** The merchants that joined, and the approved products in their stores, since the start (owner, 2026-12-25). */
+const NO_SALES: Sales = { orders: 0, total_piastres: 0, completed_orders: 0, completed_piastres: 0, in_progress_orders: 0, in_progress_piastres: 0, shipping_orders: 0, shipping_piastres: 0, paid_orders: 0, paid_piastres: 0, merchants_piastres: 0, commission_piastres: 0, fees_piastres: 0 };
+const SALES_ROWS: { label: string; amount: keyof Sales; orders?: keyof Sales; kind?: 'main' | 'part' }[] = [
+  { label: 'home.salesTotal', amount: 'total_piastres', orders: 'orders', kind: 'main' },
+  { label: 'home.salesCompleted', amount: 'completed_piastres', orders: 'completed_orders' },
+  { label: 'home.salesInProgress', amount: 'in_progress_piastres', orders: 'in_progress_orders' },
+  { label: 'home.salesShipping', amount: 'shipping_piastres', orders: 'shipping_orders', kind: 'part' },
+  { label: 'home.salesPaid', amount: 'paid_piastres', orders: 'paid_orders', kind: 'main' },
+  { label: 'home.salesMerchants', amount: 'merchants_piastres' },
+  { label: 'home.salesProfit', amount: 'commission_piastres' },
+  { label: 'home.salesFees', amount: 'fees_piastres' },
+];
+
+/** Administrators: the merchants' sales, and how the money customers paid is divided (the website's Sales card). */
+export function SalesTotals() {
+  const { t, i18n } = useTranslation();
+  const num = useNum();
+  const { c } = useTheme();
+  const stats = useTeamStats();
+  const sales = stats.data?.sales ?? (stats.isLoading ? { all: NO_SALES, month: NO_SALES } : null);
+  const columns = [['home.sinceStart', 'all'], ['home.thisMonth', 'month']] as const;
+  if (!sales) return (
+    <Card>
+      <Txt v="h3">{t('home.sales')}</Txt>
+      <Txt v="small" color={c.inkMuted}>{t('home.salesOff')}</Txt>
+      <Button small kind="ghost" icon="rotate-cw" title={t('Retry')} disabled={stats.isFetching} onPress={() => void stats.refetch()} />
+    </Card>
+  );
+  const egp = (piastres: number) => money(piastres / 100, 'EGP', i18n.language);
+  const ordersText = (n: number) => t('home.salesOrders', { value: num(n) });
+  return (
+    <SkeletonScope loading={stats.isLoading}>
+      <Card style={{ gap: 0 }}>
+        <Txt v="h3">{t('home.sales')}</Txt>
+        <HRow gap={6} style={{ paddingTop: 10, paddingBottom: 6, paddingHorizontal: 8 }}>
+          <View style={{ flex: 1.2 }} />
+          {columns.map(([label]) => <View key={label} style={{ flex: 1, alignItems: 'center' }}><Txt v="xs" center color={c.inkMuted} style={{ fontFamily: font.bold }}>{t(label)}</Txt></View>)}
+        </HRow>
+        {SALES_ROWS.map(({ label, amount, orders, kind }, i) => {
+          const main = kind === 'main', part = kind === 'part';
+          return (
+            <View key={label} accessible style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 48, paddingVertical: 7, paddingHorizontal: 8, borderRadius: main ? 14 : 0, backgroundColor: main ? c.cardAlt : undefined, borderTopWidth: main || SALES_ROWS[i - 1]?.kind === 'main' ? 0 : 1, borderTopColor: c.line }}
+              accessibilityLabel={`${t(label)}. ${columns.map(([name, of]) => `${t(name)}: ${egp(sales[of][amount])}${orders ? `, ${ordersText(sales[of][orders])}` : ''}`).join('. ')}`}>
+              <View style={{ flex: 1.2, alignItems: 'flex-start' }}><Txt v="small" color={part ? c.inkMuted : c.ink} style={main ? { fontFamily: font.heavy } : part ? { paddingStart: 12 } : undefined}>{t(label)}</Txt></View>
+              {columns.map(([name, of]) => (
+                <View key={name} style={{ flex: 1, alignItems: 'center' }}>
+                  <Txt v="small" center fit style={{ fontFamily: main ? font.heavy : font.bold }}>{egp(sales[of][amount])}</Txt>
+                  {orders ? <Txt v="xs" center color={c.inkMuted}>{ordersText(sales[of][orders])}</Txt> : null}
+                </View>
+              ))}
+            </View>
+          );
+        })}
+        <Txt v="xs" color={c.inkMuted} style={{ marginTop: 10 }}>{t('home.salesNote')}</Txt>
+      </Card>
+    </SkeletonScope>
+  );
+}
+
+/** The merchants that joined, and the approved products in their stores: since the start, and this month alone (owner, 2026-12-25 and 2026-12-28). */
 export function Totals() {
   const { t } = useTranslation();
   const num = useNum();
@@ -40,10 +99,13 @@ export function Totals() {
   const stats = useTeamStats().data;
   const products = stats?.totals.products, waiting = stats?.totals.products_waiting;
   const joined = merchants.filter((b) => b.status === 'onboarded').length;
+  // A month without a line had nothing in it; without the server's answer the number is unknown.
+  const month = stats?.months.find((m) => m.month === stats.as_of.slice(0, 7));
+  const inMonth = (n: number | null | undefined) => ({ label: t('home.thisMonth'), value: !stats || (month && n == null) ? '—' : num(n ?? 0) });
   return (
     <HRow gap={8} style={{ alignItems: 'stretch' }}>
-      <StatTile style={{ flexBasis: 0 }} icon="store" label={t('home.totalMerchants')} value={num(joined)} sub={t('home.sinceStart')} />
-      <StatTile style={{ flexBasis: 0 }} icon="package" fg={c.blue} label={t('home.totalProducts')} value={products == null ? '—' : num(products)} sub={products == null ? t('home.notYet') : waiting ? t('home.waiting', { count: num(waiting) }) : t('home.sinceStart')} />
+      <StatTile style={{ flexBasis: 0 }} icon="store" label={t('home.totalMerchants')} value={num(joined)} sub={t('home.sinceStart')} foot={inMonth(month?.joined)} />
+      <StatTile style={{ flexBasis: 0 }} icon="package" fg={c.blue} label={t('home.totalProducts')} value={products == null ? '—' : num(products)} sub={products == null ? t('home.notYet') : waiting ? t('home.waiting', { count: num(waiting) }) : t('home.sinceStart')} foot={products == null ? { label: t('home.thisMonth'), value: '—' } : inMonth(month?.products)} />
     </HRow>
   );
 }

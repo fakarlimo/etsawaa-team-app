@@ -8,11 +8,22 @@ export type ProductCounts = { published: number; waiting: number; rejected: numb
 type Split = { month: ProductCounts; all: ProductCounts };
 /** `own` is null when the person has no account on the store site. */
 export type ProductDetails = { merchants: Split; own: Split | null };
+/** Merchants' orders on the store site, in piastres. `shipping` is a part of `in_progress`; paid = merchants + commission + fees. */
+export type Sales = {
+  orders: number; total_piastres: number;
+  completed_orders: number; completed_piastres: number;
+  in_progress_orders: number; in_progress_piastres: number;
+  shipping_orders: number; shipping_piastres: number;
+  paid_orders: number; paid_piastres: number;
+  merchants_piastres: number; commission_piastres: number; fees_piastres: number;
+};
 export type TeamStats = {
   as_of: string;
+  /** Administrators only; null when the store site does not answer. */
+  sales?: { all: Sales; month: Sales } | null;
   totals: { merchants: number; onboarded: number; products: number | null; products_waiting?: number | null };
   /** Oldest first, the current month included. */
-  months: { month: string; merchants: number; products: number | null }[];
+  months: { month: string; joined?: number; merchants: number; products: number | null }[];
   /** The same days of the month before, for a fair comparison with a month that is still running. */
   previous_same_days: { merchants: number; products: number | null };
   stores: { store_id: string; name_ar: string; name_en: string; products: number }[];

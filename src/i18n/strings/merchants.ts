@@ -10,6 +10,7 @@ export default {
   'The record was not found. Refresh and try again.': ['The record was not found. Refresh and try again.', 'لم يتم العثور على السجل. حدّث الصفحة وحاول مرة أخرى.'],
   'This status is hidden for this employee': ['This status is hidden for this employee', 'هذه الحالة مخفية عن هذا الموظف'],
   'Unowned': ['Unowned', 'بدون مالك'],
+  'With a website only': ['With a website only', 'من لديهم موقع فقط'],
   'merchants.activityOn': ['Activity on {{day}}', 'النشاط في {{day}}'],
   'merchants.camera': ['Camera', 'الكاميرا'],
   'merchants.choosePhotos': ['Choose photos', 'اختيار الصور'],

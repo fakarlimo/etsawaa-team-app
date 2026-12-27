@@ -9,6 +9,7 @@ import Storage from 'expo-sqlite/kv-store';
 import { rpc, useCommand, useDeleteMerchants, useDirectory, usePeopleNames, useRows } from '../../portal/lib/api';
 import { dateText, isAdminRole, type Row } from '../../portal/lib/domain';
 import { activityListParams, businessStatusScope, categoryCounts, filterBusinesses, mediaTone, mergeBusinessMeta, missingMerchantData, noOriginalOwner, recordSort, recordSorts, sortRecords, statusOwnerCounts } from '../../portal/lib/merchant-list';
+import { merchantsWithWebsite } from '../../portal/lib/merchant-website';
 import { customFilterVisibleTo, filterMembers, lastContactMap, sortStatuses, statusVisibleTo } from '../../portal/lib/workspace';
 import { daysLeft, remainingText, workMarks } from '../../portal/lib/work-lists';
 import { statusLabel } from '../../portal/lib/status-labels';
@@ -75,7 +76,9 @@ export function BusinessList({ kind, tab }: { kind: Kind; tab?: boolean }) {
   const nameOf = (id?: string) => names.find((p) => p.id === id)?.full_name || people.find((p) => p.id === id)?.full_name;
   const numbers = useRows('contact_numbers').data ?? [];
   const comments = useRows('business_comments').data ?? [];
-  const links = useRows('business_links').data ?? [];
+  const linksQuery = useRows('business_links');
+  const links = linksQuery.data ?? [];
+  const websites = useMemo(() => merchantsWithWebsite(linksQuery.data ?? []), [linksQuery.data]);
   const appointments = useRows('appointments').data ?? [];
   const workItems = useRows('work_list_items').data ?? [];
   const progress = useWorkProgress(today, kind === 'merchant').data ?? [];
@@ -119,7 +122,10 @@ export function BusinessList({ kind, tab }: { kind: Kind; tab?: boolean }) {
     return m;
   }, [comments]);
   const dayRows = activityDay ? businesses.filter((b) => groups.has(b.id)) : businesses;
-  const scoped = activeFilter ? filterMembers(dayRows, activeFilter, members, lastContact) : dayRows;
+  const websiteOnly = kind === 'merchant' && params.get('website') === '1';
+  const matched = activeFilter ? filterMembers(dayRows, activeFilter, members, lastContact) : dayRows;
+  // Before the counts, so the status cards and the categories count the same merchants as the list.
+  const scoped = websiteOnly ? matched.filter((b) => websites.has(b.id)) : matched;
   const base = businessStatusScope(scoped, kind, listParams);
   const categories = kind === 'merchant' ? categoryCounts(scoped, kind, listParams) : [];
   const statusRows = status ? base.filter((r) => r.status === status) : base;
@@ -136,7 +142,7 @@ export function BusinessList({ kind, tab }: { kind: Kind; tab?: boolean }) {
     mark: marks.get(x.id),
   }));
   const archivedTotal = businesses.filter((b) => b.kind === 'merchant' && b.archived).length;
-  const loading = query.isLoading || meta.isLoading;
+  const loading = query.isLoading || meta.isLoading || (websiteOnly && linksQuery.isLoading);
   const activeCount = [...params.keys()].filter((k) => !['sort'].includes(k)).length + (adminFilter ? 1 : 0);
   const optionsFor = (key: string) => [...new Set((query.data || []).filter((x) => x.kind === kind).map((x) => String(x[key] || '')))].filter(Boolean).sort().map((v) => ({ value: v, label: t(v) }));
   const peopleOptions = [{ value: '', label: t('All') }, ...people.filter((p) => p.role !== 'administrator' && (!awayToday(p) || [params.get('owner'), params.get('orig_owner')].includes(p.id))).map((p) => ({ value: p.id, label: p.full_name }))];
@@ -149,6 +155,11 @@ export function BusinessList({ kind, tab }: { kind: Kind; tab?: boolean }) {
   const header = (
     <View style={{ gap: 12, padding: 16, paddingBottom: 6 }}>
       <SearchField value={q} onChange={setQ} placeholder={t('merchants.search')} trailing={<FilterButton label={t('merchants.filters')} count={activeCount} onPress={() => setFilters(true)} />} />
+      {kind === 'merchant' ? (
+        <View style={{ backgroundColor: c.card, borderRadius: 18, borderWidth: 1, borderColor: c.line, paddingHorizontal: 14, paddingVertical: 8 }}>
+          <ToggleRow icon="globe" label={t('With a website only')} value={websiteOnly} onChange={(v) => { set('website', v ? '1' : ''); toTop(); }} />
+        </View>
+      ) : null}
       {/* Same cards as the website: Total, the statuses in their saved order (hidden ones disappear for
           employees and show an eye-off mark for the admin), then the admin's own filters. */}
       <StatusBoxes
@@ -269,7 +280,7 @@ export function BusinessList({ kind, tab }: { kind: Kind; tab?: boolean }) {
       <SkeletonScope loading={loading}>
         <FlashList ref={listRef} maintainVisibleContentPosition={{ disabled: true }} data={loading ? FAKE : rows} keyExtractor={(r) => r.id} ListHeaderComponent={header} renderItem={({ item }) => card(item)}
           contentContainerStyle={{ paddingBottom: (tab ? BAR_SPACE : 30) + 60 }}
-          refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => { void query.refetch(); void meta.refetch(); }} tintColor={c.brand} colors={[c.brand]} />}
+          refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => { void query.refetch(); void meta.refetch(); void linksQuery.refetch(); }} tintColor={c.brand} colors={[c.brand]} />}
           ListEmptyComponent={<Empty icon="store" title={t('No records yet')} />} />
       </SkeletonScope>
       {sel ? <SelectionBar tabbed={tab} actions={[

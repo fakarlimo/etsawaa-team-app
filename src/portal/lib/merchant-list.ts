@@ -91,7 +91,7 @@ export function mediaTone(count: number, status: string) {
   return count > 0 ? "success" : status === "lead" ? "muted" : "danger";
 }
 
-export const dayConflictKeys = ["status", "owner", "orig_owner", "added_by", "source", "category", "governorate", "archived", "from", "to", "q"];
+export const dayConflictKeys = ["status", "owner", "orig_owner", "added_by", "source", "category", "governorate", "archived", "website", "from", "to", "q"];
 export function clearDayConflicts(params: URLSearchParams) {
   const next = new URLSearchParams(params);
   for (const key of dayConflictKeys) next.delete(key);

@@ -54,12 +54,13 @@ export function Field({ label, required, help, error, icon, multiline, ...input 
   );
 }
 
-export function ToggleRow({ label, sub, value, onChange }: { label: string; sub?: string; value: boolean; onChange: (v: boolean) => void }) {
+export function ToggleRow({ label, sub, icon, value, onChange }: { label: string; sub?: string; icon?: string; value: boolean; onChange: (v: boolean) => void }) {
   const { c } = useTheme();
   return (
     <Row style={{ justifyContent: 'space-between' }}>
+      {icon ? <Icon name={icon} size={18} color={c.inkMuted} /> : null}
       <View style={{ flex: 1, gap: 2 }}><Txt v="bodyBold">{label}</Txt>{sub ? <Txt v="xs" color={c.inkMuted}>{sub}</Txt> : null}</View>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: c.ok, false: c.line }} thumbColor="#fff" />
+      <Switch accessibilityLabel={label} value={value} onValueChange={onChange} trackColor={{ true: c.ok, false: c.line }} thumbColor="#fff" />
     </Row>
   );
 }

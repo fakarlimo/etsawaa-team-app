@@ -60,7 +60,7 @@ const FIXED_TITLES = [
   'Your request has been approved', 'Your team request has been approved', 'An employee was absent three days in a row', 'Review today’s unmarked attendance',
   'The work cycle ends soon', 'Your duplicate review has been processed', 'Your earnings have been approved', 'A payment is due',
   'Salaries were fixed automatically', 'Your job description was updated', 'You are invited to a meeting', 'A colleague commented on a meeting',
-  'Upcoming meeting reminder', 'Your payment has been recorded', 'An employee is far from the target at mid-cycle', 'Subscription renewal due',
+  'Upcoming meeting reminder', 'Your payment has been recorded', 'Your pay was adjusted before payment', 'An employee is far from the target at mid-cycle', 'Subscription renewal due',
   'A colleague mentioned you in a post', 'A colleague reacted to your post', 'Records were assigned to you', 'Records were moved to another employee',
   'Approve the cycle ratings so salaries can be fixed', 'Salaries are not fixed for payment yet',
 ];

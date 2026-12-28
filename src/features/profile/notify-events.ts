@@ -3,6 +3,7 @@ export const NOTIFY_EVENTS: [string, "employee" | "admin"][] = [
   // Employee: pay and requests
   ["Your earnings have been approved", "employee"],
   ["Your payment has been recorded", "employee"],
+  ["Your pay was adjusted before payment", "employee"],
   ["Your attendance was approved", "employee"],
   ["Your bonus was approved", "employee"],
   ["A penalty was added to your salary", "employee"],

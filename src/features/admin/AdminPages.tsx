@@ -376,7 +376,7 @@ function ImportPanel() {
 }
 
 const EVENTS: [string, 'employee' | 'admin'][] = [
-  ['Your earnings have been approved', 'employee'], ['Your payment has been recorded', 'employee'], ['Your attendance was approved', 'employee'], ['Your bonus was approved', 'employee'],
+  ['Your earnings have been approved', 'employee'], ['Your payment has been recorded', 'employee'], ['Your pay was adjusted before payment', 'employee'], ['Your attendance was approved', 'employee'], ['Your bonus was approved', 'employee'],
   ['A penalty was added to your salary', 'employee'], ['Your document change request was approved', 'employee'], ['Your document change request was declined', 'employee'],
   ['Your request has been approved', 'employee'], ['Your request was declined', 'employee'], ['Your cycle rating was approved', 'employee'], ['Your pay system has changed', 'employee'],
   ['An appointment needs your outcome', 'employee'], ['A merchant eligibility decision was updated', 'employee'], ['Records were assigned to you', 'employee'], ['Records were moved to another employee', 'employee'],

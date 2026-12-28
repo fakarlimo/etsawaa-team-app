@@ -5,7 +5,7 @@ import { router, type Href } from 'expo-router';
 import { useQueries } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { command, useCommand, useEmployeeAccountPauses, usePrimaryAdmin, useRatingSummary, useRows } from '../../portal/lib/api';
-import { dateText, money, today, type Row } from '../../portal/lib/domain';
+import { cycleName, dateText, money, today, type Row } from '../../portal/lib/domain';
 import { autoFixDay, lastEndedCycle, payrollPeople, previousCycle } from '../../portal/lib/payRun';
 import { accountPauseOverlaps } from '../../portal/lib/account-pauses';
 import { awayInPeriod, hideAway } from '../../portal/lib/staff-visibility';
@@ -20,9 +20,11 @@ import { CheckCircle, StatTile } from '../../ui/controls';
 import { CycleNav } from '../../ui/data';
 import { Picker } from '../../ui/Picker';
 import { Screen } from '../../ui/Screen';
+import { TabStrip } from '../../ui/TabStrip';
 import { askText, confirmAction } from '../../ui/confirm';
 import { PaymentReceipt, TransferSheet } from '../payout/receipts';
 import { trainingPayLines } from '../payroll/Earnings';
+import { PayEditedNote, PayEditSheet } from '../payroll/PayEdit';
 import { targetFor } from '../staff/target';
 import { TrainingBadge } from '../profile/parts';
 import { PersonAvatar } from '../team/parts';
@@ -37,8 +39,32 @@ function Alert({ tone, icon, children }: { tone: 'ok' | 'warn' | 'info'; icon: s
   return <Card style={{ backgroundColor: bg }}><HRow gap={8} style={{ alignItems: 'flex-start' }}><Icon name={icon} size={18} color={fg} /><View style={{ flex: 1, gap: 4 }}>{children}</View></HRow></Card>;
 }
 
-/** One page per cycle and kind (salaries on the 5th, target rewards on the 15th). */
-export function PayRunPage({ kind = 'payroll' }: { kind?: Kind }) {
+/** One page for all staff pay: salaries, and rewards with their merchant review (owner 2026-12-28). The cycle is shared by the tabs. */
+export function PayPage({ tab, view, cycle }: { tab?: string; view?: string; cycle?: string }) {
+  const { t } = useTranslation();
+  const credits = useRows('target_credits').data ?? [];
+  const [rewards, setRewards] = useState(tab === 'rewards');
+  const [merchants, setMerchants] = useState(view === 'merchants');
+  const [cycleId, setCycleId] = useState(cycle ?? '');
+  const waiting = credits.filter(isWaiting).length;
+  return (
+    <PayRunPage key={rewards ? 'incentive' : 'payroll'} kind={rewards ? 'incentive' : 'payroll'} merchants={rewards && merchants} cycleId={cycleId} onCycle={setCycleId} onRewards={() => { setMerchants(false); setRewards(true); }}
+      tabs={<View style={{ gap: 8 }}>
+        <TabStrip active={rewards ? 'rewards' : 'salaries'} onPress={(key) => setRewards(key === 'rewards')}
+          items={[{ key: 'salaries', label: t('Salaries') }, { key: 'rewards', label: t('Rewards'), count: waiting }]} />
+        {rewards ? <TabStrip segmented active={merchants ? 'merchants' : 'pay'} onPress={(key) => setMerchants(key === 'merchants')}
+          items={[{ key: 'pay', label: t('Pay rewards') }, { key: 'merchants', label: t('Approve merchants'), count: waiting }]} /> : null}
+      </View>} />
+  );
+}
+
+/** A merchant counted toward a target that nobody reviewed yet. */
+const isWaiting = (x: Row) => !x.excluded && !x.reviewed_at && !x.settled;
+
+/** One cycle and kind (salaries on the 5th, target rewards on the 15th); with `merchants`, only the merchant review of that cycle. */
+function PayRunPage({ kind, merchants, tabs, cycleId, onCycle, onRewards }: {
+  kind: Kind; merchants: boolean; tabs: React.ReactNode; cycleId: string; onCycle: (id: string) => void; onRewards: () => void;
+}) {
   const { t, i18n } = useTranslation();
   const { c } = useTheme();
   const profile = useSession((s) => s.profile);
@@ -55,7 +81,7 @@ export function PayRunPage({ kind = 'payroll' }: { kind?: Kind }) {
   const [transfer, setTransfer] = useState<Line | null>(null);
   const primary = usePrimaryAdmin();
   const mutation = useCommand();
-  const [cycleId, setCycleId] = useState('');
+  const [editing, setEditing] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
   const [method, setMethod] = useState('cash');
   const canPay = profile?.role === 'administrator';
@@ -133,7 +159,10 @@ export function PayRunPage({ kind = 'payroll' }: { kind?: Kind }) {
     try { await mutation.mutateAsync({ action: 'approve_statement', payload: { employee_id: l.person.id, cycle_id: cycle!.id, kind } }); setRatingBlocked(''); }
     catch (e) { if (String((e as Error)?.message).includes('RATINGS_NOT_APPROVED')) setRatingBlocked(l.person.full_name); }
   };
-  const title = t(reward ? 'Pay rewards' : 'Pay salaries');
+  // Any amount of an ended cycle can be changed until it is paid (owner 2026-12-28).
+  const canEdit = (l: Line) => canPay && ended && l.state !== 'paid' && !!l.data;
+  const editLine = lines.find((l) => l.person.id === editing);
+  const title = t('Salaries and rewards');
   const statusText = (l: Line) => (l.state === 'paid' ? t('Received {{date}}', { date: l.paidOn ? dateText(l.paidOn, i18n.language) : '' }) : l.state === 'due' ? t('Fixed, waiting to be received') : l.state === 'nothing' ? t('Nothing to pay') : l.state === 'review' ? t('Needs review') : t(l.reasons.length ? 'Missing data' : 'Estimate'));
   // Website 54f3239: the reasons show under the status, and tapping it explains what it means.
   const statusExplain = (l: Line) => (l.state === 'paid' ? t('This amount was paid to the employee.')
@@ -146,17 +175,17 @@ export function PayRunPage({ kind = 'payroll' }: { kind?: Kind }) {
   const selectable = dueLines.map((l) => l.statement!.id as string);
   return (
     <Screen title={title} loading={cyclesQ.isPending} onRefresh={() => void cyclesQ.refetch()}
-      below={cycle ? <CycleNav cycle={cycle} disabled={mutation.isPending} onGo={async (day) => { try { const x = await mutation.mutateAsync({ action: 'ensure_cycle', payload: { day } }); setCycleId(x.id); setPicked([]); } catch { /* toast shown */ } }} /> : undefined}>
-      {!cycle ? <Empty icon="wallet" title={title} /> : <>
+      below={cycle ? <CycleNav cycle={cycle} disabled={mutation.isPending} onGo={async (day) => { try { const x = await mutation.mutateAsync({ action: 'ensure_cycle', payload: { day } }); onCycle(x.id); setPicked([]); } catch { /* toast shown */ } }} /> : undefined}>
+      {tabs}
+      {!cycle ? <Empty icon="wallet" title={title} /> : merchants ? <TargetReview cycle={cycle} cycles={cycles} onCycle={onCycle} /> : <>
         <Txt v="small" color={c.inkMuted}>{t('Payment date: {{date}}', { date: dateText(dueOn, i18n.language) })} · {t('Fixed automatically on {{date}} when the data is complete.', { date: dateText(autoDay, i18n.language) })}</Txt>
         {allDone ? <Alert tone="ok" icon="circle-check">
           <Txt v="small">{reward ? t('All target rewards for this cycle have been paid.') : `${t('All salaries for this cycle have been paid.')} ${t('Next: target rewards, paid on {{date}}.', { date: dateText(cycle.incentive_due_on, i18n.language) })}`}</Txt>
-          {!reward ? <Button small kind="soft" title={t('Pay rewards')} onPress={() => router.push('/reward-run' as Href)} /> : null}
+          {!reward ? <Button small kind="soft" title={t('Pay rewards')} onPress={() => { onCycle(cycle.id); onRewards(); }} /> : null}
         </Alert> : null}
         {!ended ? <Alert tone="info" icon="info"><Txt v="small">{t('This cycle ends on {{date}}. Amounts are estimates until they are fixed.', { date: dateText(cycle.ends_on, i18n.language) })}</Txt></Alert> : null}
         {missing.length ? <Alert tone="warn" icon="user-minus"><Txt v="small">{t('Paid in the previous cycle but not in this one: {{names}}', { names: missing.join('، ') })}</Txt><Button small kind="soft" title={t('Employees')} onPress={() => router.push('/employees' as Href)} /></Alert> : null}
-        {ratingBlocked ? <Alert tone="warn" icon="triangle-alert"><Txt v="small">{t('Cannot fix earnings for {{name}}: approve the cycle ratings first.', { name: ratingBlocked })}</Txt><Button small kind="soft" title={t('Go to the review')} onPress={() => router.push(`/ratings?cycle=${cycle.id}` as Href)} /></Alert> : null}
-        {reward ? <TargetReview cycle={cycle} /> : null}
+        {ratingBlocked ? <Alert tone="warn" icon="triangle-alert"><Txt v="small">{t('Cannot fix earnings for {{name}}: some work days have no rating yet.', { name: ratingBlocked })}</Txt><Button small kind="soft" title={t('Go to the review')} onPress={() => router.push(`/ratings?cycle=${cycle.id}` as Href)} /></Alert> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {([[t(ended ? (reward ? 'Total rewards' : 'Total salaries') : 'Estimated total'), egp(total)], [t('Paid'), egp(paidTotal)], [t('Remaining to pay'), egp(dueTotal)], [t('Employees'), t('{{paid}} of {{total}} received', { paid: paidCount, total: lines.length })]] as const).map(([k, v]) => (
             <StatTile key={k} label={k} value={v} />
@@ -230,6 +259,7 @@ export function PayRunPage({ kind = 'payroll' }: { kind?: Kind }) {
                 </View>
               </View>
               {!reward && fixedAmount(l) === 0 && Number(l.data?.advances_carried) > 0 ? <Txt v="xs" color={c.warn}>{t('Advance carry', { amount: egp(l.data?.advances_carried), next: dateText(new Date(Date.parse(cycle.ends_on) + 86400000).toISOString().slice(0, 10), i18n.language) })}</Txt> : null}
+              <PayEditedNote data={l.data} />
               <PayStatus tone={statusTone(l)} text={statusText(l)} reasons={l.reasons} explain={statusExplain(l)} />
               <HRow gap={8} style={{ flexWrap: 'wrap' }}>
                 {m ? <Txt v="xs" color={c.inkMuted} lines={1} style={{ flexShrink: 1 }}>{t(payoutName({ kind: m.kind, provider: m.provider }))} · {m.account}</Txt> : <Tag tone="warn" text={t('No payout method added')} />}
@@ -244,11 +274,13 @@ export function PayRunPage({ kind = 'payroll' }: { kind?: Kind }) {
                   <Button small kind="soft" title={t('Fix now')} disabled={mutation.isPending || !l.data} onPress={() => void fix(l)} />
                   {!reward ? <Button small kind="ghost" title={t('Attendance')} onPress={() => router.push('/attendance' as Href)} /> : null}
                 </> : null}
+                {canEdit(l) ? <Button small kind="ghost" icon="pencil" title={t('Edit amount')} disabled={mutation.isPending} onPress={() => setEditing(l.person.id)} /> : null}
               </HRow>
             </Card>
           );
         })}
       </>}
+      {cycle && editLine?.data ? <PayEditSheet key={editLine.person.id} employee={editLine.person} cycle={cycle} kind={kind} data={editLine.data} onClose={() => setEditing('')} /> : null}
       {transfer ? <TransferSheet person={transfer.person} statement={transfer.statement} onClose={() => setTransfer(null)} /> : null}
     </Screen>
   );
@@ -286,7 +318,7 @@ function PayFigure({ label, value, notes = [], tone }: { label: string; value: s
 }
 
 /** Merchants counted toward the target in a cycle: accept them, or exclude with a reason. */
-function TargetReview({ cycle }: { cycle: Row }) {
+function TargetReview({ cycle, cycles, onCycle }: { cycle: Row; cycles: Row[]; onCycle: (id: string) => void }) {
   const { t, i18n } = useTranslation();
   const { c } = useTheme();
   const credits = useRows('target_credits').data ?? [];
@@ -296,7 +328,7 @@ function TargetReview({ cycle }: { cycle: Row }) {
   const [picked, setPicked] = useState<string[]>([]);
   const [showDone, setShowDone] = useState(false);
   const mine = credits.filter((x) => x.cycle_id === cycle.id);
-  const pending = mine.filter((x) => !x.excluded && !x.reviewed_at && !x.settled);
+  const pending = mine.filter(isWaiting);
   const accepted = mine.filter((x) => !x.excluded && (x.reviewed_at || x.settled));
   const excluded = mine.filter((x) => x.excluded);
   const rows = showDone ? [...pending, ...accepted, ...excluded] : pending;
@@ -305,8 +337,16 @@ function TargetReview({ cycle }: { cycle: Row }) {
     const reason = await askText({ title: 'Exclude merchant', message: "The merchant will not count toward {{name}}'s target.", values: { name: profiles.find((p) => p.id === x.employee_id)?.full_name || '' }, confirmLabel: 'Exclude', danger: true, input: { label: 'Reason' } });
     if (reason?.trim()) mutation.mutate({ action: 'exclude_credit', payload: { business_id: x.business_id, excluded: true, reason } });
   };
-  if (!mine.length) return <Alert tone="info" icon="info"><Txt v="small">{t('No merchants were onboarded in this cycle yet. Each onboarded merchant appears here for review.')}</Txt></Alert>;
-  return (
+  // Merchants waiting in another cycle: the count on the tab covers every cycle.
+  const elsewhere = cycles.map((x) => ({ cycle: x, count: credits.filter((y) => y.cycle_id === x.id && isWaiting(y)).length }))
+    .filter((x) => x.count > 0 && x.cycle.id !== cycle.id).sort((a, b) => b.cycle.ends_on.localeCompare(a.cycle.ends_on));
+  const others = elsewhere.length ? <Alert tone="warn" icon="info">
+    <Txt v="small">{t('Waiting in other cycles:')}</Txt>
+    <HRow gap={8} style={{ flexWrap: 'wrap' }}>{elsewhere.map((x) => <Button key={x.cycle.id} small kind="soft" title={`${cycleName(x.cycle, i18n.language)} (${x.count})`} onPress={() => { setPicked([]); onCycle(x.cycle.id); }} />)}</HRow>
+  </Alert> : null;
+  if (!mine.length) return <>{others}<Alert tone="info" icon="info"><Txt v="small">{t('No merchants were onboarded in this cycle yet. Each onboarded merchant appears here for review.')}</Txt></Alert></>;
+  return (<>
+    {others}
     <Card>
       <Txt v="bodyBold">{t('Merchants to review: {{count}}', { count: pending.length })}</Txt>
       <Txt v="xs" color={c.inkMuted}>{t('Accepted {{a}} · Excluded {{e}}', { a: accepted.length, e: excluded.length })}</Txt>
@@ -320,7 +360,7 @@ function TargetReview({ cycle }: { cycle: Row }) {
       </HRow>
       {rows.map((x) => {
         const b = business.find((y) => y.id === x.business_id);
-        const waiting = !x.excluded && !x.reviewed_at && !x.settled;
+        const waiting = isWaiting(x);
         return (
           <View key={x.business_id} style={{ borderTopWidth: 1, borderTopColor: c.line, paddingTop: 8, gap: 4 }}>
             <HRow gap={8}>
@@ -342,5 +382,5 @@ function TargetReview({ cycle }: { cycle: Row }) {
         );
       })}
     </Card>
-  );
+  </>);
 }

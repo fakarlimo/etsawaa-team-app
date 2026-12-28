@@ -109,7 +109,8 @@ export function errorText(error: unknown) {
         : "";
   const field = text.match(/^FIELD_REQUIRED:(.+)$/);
   if (field) return i18n.t("{{field}} is required.", { field: i18n.t(field[1]) });
-  const code = Object.keys(messages).find((k) => text.includes(k));
+  // The longest code wins: "PERIOD_LOCKED" also contains the meeting link code "LOCKED".
+  const code = Object.keys(messages).filter((k) => text.includes(k)).sort((x, y) => y.length - x.length)[0];
   return i18n.t(code ? messages[code] : "Something went wrong");
 }
 export async function readRows(

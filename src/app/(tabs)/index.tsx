@@ -58,8 +58,8 @@ export default function Home() {
   const cards: HCard[] = h.admin ? [
     ...attendanceCard,
     { label: t('home.workStart'), value: t('home.ofN', { a: h.starts.length, b: h.activeStaff.length }), sub: h.firstStart ? t('home.firstStart', { time: workTime(h.firstStart, lang) }) : t('home.noneStarted'), progress: h.activeStaff.length ? (h.starts.length / h.activeStaff.length) * 100 : 0, link: '', to: '' },
-    ...(h.unfixedPay ? [{ label: t('Pay salaries'), value: t('home.countSalaries', { count: h.unfixedPay }), sub: t('home.notFixed'), link: t('home.review'), to: '/pay-run' }] : []),
-    ...(h.unfixedReward || h.waitingReview ? [{ label: t('home.merchantsTarget'), value: t('home.countMerchants', { count: h.waitingReview || h.unfixedReward }), sub: t('home.waitingTargetReview'), link: t('home.review'), to: '/reward-run' }] : []),
+    ...(h.unfixedPay ? [{ label: t('Pay salaries'), value: t('home.countSalaries', { count: h.unfixedPay }), sub: t('home.notFixed'), link: t('home.review'), to: `/pay-run?tab=salaries&cycle=${h.prev?.id ?? ''}` }] : []),
+    ...(h.unfixedReward || h.waitingReview ? [{ label: t('home.merchantsTarget'), value: t('home.countMerchants', { count: h.waitingReview || h.unfixedReward }), sub: t('home.waitingTargetReview'), link: t('home.review'), to: h.waitingReview ? '/pay-run?tab=rewards&view=merchants' : `/pay-run?tab=rewards&cycle=${h.prev?.id ?? ''}` }] : []),
   ] : [
     { label: t('home.todayList'), value: t('home.ofN', { a: h.workedFromList, b: h.todayList.length }), sub: t('home.workedLeft', { a: h.workedFromList, b: Math.max(0, h.todayList.length - h.workedFromList) }), progress: h.todayList.length ? (h.workedFromList / h.todayList.length) * 100 : 0, link: t('home.openList'), to: '/merchants' },
     ...(h.hasPay ? [{ label: t('home.myEarnings'), value: egp(h.payroll?.amount ?? h.payroll?.net ?? 0), sub: h.cycle ? t('home.paidOn', { date: dateText(h.cycle.salary_due_on, lang) }) : '', link: t('home.details'), to: '/my-earnings' }] : []),
@@ -130,7 +130,7 @@ export default function Home() {
           {join.wait ? <Txt v="xs">{join.wait}</Txt> : join.allowed ? <Button small kind="blue" title={join.silent ? t('Join silently') : t('home.join')} onPress={() => go(`/meetings/${h.nextMeeting!.id}/room`)} /> : null}
         </Card>
       ) : null}
-      {h.profile?.role === 'administrator' ? <MonthToPay h={h} /> : <UpcomingDates h={h} />}
+      {h.profile?.role === 'administrator' ? <MonthToPay /> : <UpcomingDates h={h} />}
       {h.admin ? <><ProductsPerMerchant /><ProductsByMonth day={h.day} /><EmployeesMonth day={h.day} /></> : null}
       <LatestPosts />
       <SwipeTabs items={[

@@ -28,6 +28,7 @@ import { ATT, ATT_LABEL, ruleFor } from '../staff/Attendance';
 import { RatingPct, TrainingBadge } from '../profile/parts';
 import { PayoutSummary, StatementReceipt } from '../payout/receipts';
 import { AdvanceSheet, AdvancesCard } from '../advances/Advances';
+import { PayEditedNote } from './PayEdit';
 
 const num = (v: unknown) => Number(v) || 0;
 
@@ -69,6 +70,7 @@ export function EarningsSummary({ data, kind, frozen, admin, role }: { data: Row
           <Txt v="xs" color={c.onHeroMuted}>{t('There is no base salary or target with commission pay. The commission is paid with the salary, and penalties are deducted from it.')}</Txt>
         </> : <><Txt v="number" color={c.onHero}>{egp(data.amount)}</Txt><Txt v="xs" color={c.onHeroMuted}>{t('Commission pay: bonuses only here, commission is paid with the salary')}</Txt></>}
       </>)}
+      <PayEditedNote data={data} />
       <TrainingPayLines data={data} />
     </View>
   );
@@ -85,6 +87,7 @@ export function EarningsSummary({ data, kind, frozen, admin, role }: { data: Row
           {target ? <Progress value={share / 100} onHero /> : null}
           <Txt v="xs" color={c.onHeroMuted}>{target ? t('{{approved}} of {{target}} merchants approved', { approved, target }) : t('pay.approvedCount', { count: approved })}</Txt>
         </>)}
+        <PayEditedNote data={data} />
         <TrainingPayLines data={data} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {target ? <><Tile title={t('Target')} value={String(target)} sub={t('Merchants in this cycle')} />
@@ -119,6 +122,7 @@ export function EarningsSummary({ data, kind, frozen, admin, role }: { data: Row
           </View>
         </> : null}
       </>)}
+      <PayEditedNote data={data} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         <Tile title={t('Monthly salary')} value={egp(data.base_salary)} sub={data.due_on ? t('Paid on {{date}}', { date: dateText(data.due_on, i18n.language) }) : t('Agreed salary')} />
         <Tile title={t('Daily pay')} value={egp(data.daily_rate)} sub={t('Monthly salary ÷ 30 days, rounded to whole pounds')} />
@@ -142,15 +146,21 @@ export function EarningsLines({ data, kind, frozen, bonuses = [] }: { data: Row;
   const { c } = useTheme();
   const egp = (v: unknown) => money(num(v), 'EGP', i18n.language);
   const adv = (l: string) => (l.startsWith('Advance ') ? `${t('Salary advance')} ${dateText(l.slice(8), i18n.language)}` : null);
+  // A change by the administration is one line of its own, after everything that was calculated.
+  const edited = data.edited as Row | undefined;
+  const calculated = num(edited ? edited.calculated : data.amount);
+  const items: Row[] = (data.items || []).filter((i: Row) => i.label !== 'Adjusted before payment');
   const lines: [string, string][] = data.pay_mode === 'commission'
-    ? (data.items || []).filter((i: Row) => !i.days).map((i: Row) => [adv(i.label) ?? t(i.label), egp(i.amount)])
+    ? items.filter((i: Row) => !i.days).map((i: Row) => [adv(i.label) ?? t(i.label), egp(i.amount)])
     : kind === 'payroll'
-      ? [[data.fully_unpaid_training ? t('No base salary for a cycle spent entirely in unpaid training.') : data.salary_rule === 'full_cycle' && num(data.remaining_days) === 0 ? (num(data.lost_days) > 0 ? t('Monthly salary {{salary}} − {{days}} unpaid days × {{rate}}', { salary: egp(data.base_salary), days: num(data.lost_days), rate: egp(data.daily_rate) }) : t('Full monthly salary for the whole cycle')) : data.paid_days !== undefined ? t('Pay for attendance days ({{days}} × {{rate}})', { days: num(data.paid_days), rate: egp(data.daily_rate) }) : t('Pay for attendance days'), egp(num(data.pay_before_advances ?? data.amount) + num(data.penalties))],
-        ...(data.items || []).filter((i: Row) => Number(i.amount) < 0).map((i: Row) => [adv(i.label) ?? i.label, egp(i.amount)] as [string, string]),
-        ...(!(data.items || []).some((i: Row) => Number(i.amount) < 0) && num(data.penalties) > 0 ? [[t('Penalties'), `− ${egp(data.penalties)}`] as [string, string]] : []),
+      ? [[data.fully_unpaid_training ? t('No base salary for a cycle spent entirely in unpaid training.') : data.salary_rule === 'full_cycle' && num(data.remaining_days) === 0 ? (num(data.lost_days) > 0 ? t('Monthly salary {{salary}} − {{days}} unpaid days × {{rate}}', { salary: egp(data.base_salary), days: num(data.lost_days), rate: egp(data.daily_rate) }) : t('Full monthly salary for the whole cycle')) : data.paid_days !== undefined ? t('Pay for attendance days ({{days}} × {{rate}})', { days: num(data.paid_days), rate: egp(data.daily_rate) }) : t('Pay for attendance days'), egp(num(data.pay_before_advances ?? calculated) + num(data.penalties))],
+        ...items.filter((i: Row) => Number(i.amount) < 0).map((i: Row) => [adv(i.label) ?? i.label, egp(i.amount)] as [string, string]),
+        ...(!items.some((i: Row) => Number(i.amount) < 0) && num(data.penalties) > 0 ? [[t('Penalties'), `− ${egp(data.penalties)}`] as [string, string]] : []),
         ...(num(data.pending_requests) > 0 ? [[t('Pending requests'), String(num(data.pending_requests))] as [string, string]] : [])]
-      : [[data.training_reward_blocked ? t('Target reward paused during unpaid training') : t('{{extra}} extra merchants × {{reward}}', { extra: Math.max(0, num(data.approved_merchants) - num(data.target)), reward: egp(data.reward) }), egp(num(data.amount) - num(data.bonuses))],
+      : [[data.training_reward_blocked ? t('Target reward paused during unpaid training') : t('{{extra}} extra merchants × {{reward}}', { extra: Math.max(0, num(data.approved_merchants) - num(data.target)), reward: egp(data.reward) }), egp(calculated - num(data.bonuses))],
         ...(num(data.bonuses) > 0 ? [[t('Approved bonuses'), egp(data.bonuses)] as [string, string]] : [])];
+  const change = num(data.amount) - calculated;
+  if (edited && change) lines.push([`${t('Adjusted before payment')}${edited.reason ? ` · ${edited.reason}` : ''}`, `${change > 0 ? '+' : '−'} ${egp(Math.abs(change))}`]);
   const all = [...lines, ...trainingPayLines(data).map(([k, d]): [string, string] => [t(k), new Intl.NumberFormat(i18n.language).format(d)])];
   const totalLabel = kind === 'payroll' ? (frozen ? 'Salary due for payment' : 'Earned to date') : frozen ? 'Reward due for payment' : 'Reward earned to date';
   return (

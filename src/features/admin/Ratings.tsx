@@ -117,7 +117,7 @@ export function RatingsPage({ initialCycle }: { initialCycle?: string }) {
     <Screen title={t('Daily rating')} loading={loading} tabbed={admin} onRefresh={() => void summary.refetch()} below={<CycleNav cycle={cycle} onGo={(day) => void data.go(day).catch(() => {})} />}>
       {admin ? <SwipeTabs items={[
         { key: 'rating', label: t('Rating'), render: () => rating },
-        { key: 'review', label: t('Review and approve the cycle'), render: () => <RatingReview people={people} data={data} busy={mutation.isPending} onWrite={write} onConvert={setConvert} /> },
+        { key: 'review', label: t('Cycle result'), render: () => <RatingReview people={people} data={data} busy={mutation.isPending} onWrite={write} onConvert={setConvert} /> },
       ]} /> : rating}
       {cell ? <RatingEditor key={`${cell.employee.id}:${cell.day}`} {...cell} data={data} onClose={() => setCell(null)} /> : null}
       {convert ? <PayModeSheet employeeId={convert} onClose={() => setConvert('')} /> : null}
@@ -190,22 +190,22 @@ function RatingReview({ people, data, busy, onWrite, onConvert }: { people: Pers
             [t('{{n}} rated days', { n: '' }).trim(), String(e.summary.counted_days)],
             [t('Cycle rating'), <RatingPct key="p" pct={e.summary.pct} settings={settings} />],
             [t('Result'), <RatingOutcome key="o" outcome={e.summary.review?.outcome || e.summary.outcome} amount={e.summary.amount} />],
-            [t('Status'), t(e.summary.review ? 'Approved' : cycle.ends_on >= today() ? 'The cycle has not ended' : e.summary.missing_days ? 'Has days without a rating' : 'Ready to approve')],
+            [t('Status'), t(e.summary.review ? 'Approved' : cycle.ends_on >= today() ? 'The cycle has not ended' : e.summary.missing_days ? 'Has days without a rating' : e.summary.ready ? 'Applied automatically' : 'No ratings yet')],
           ]} />
           <HRow gap={8} style={{ flexWrap: 'wrap' }}>
-            {e.summary.review ? <Button small kind="ghost" title={t('Undo approval')} disabled={busy} onPress={() => void onWrite('undo_rating_review', e.id)} />
-              : e.summary.ready ? <Button small kind="soft" title={t('Approve')} disabled={busy} onPress={() => void onWrite('approve_rating_review', e.id)} /> : null}
+            {e.summary.review ? <Button small kind="ghost" title={t('Undo to correct ratings')} disabled={busy} onPress={() => void onWrite('undo_rating_review', e.id)} />
+              : e.summary.ready ? <Button small kind="soft" title={t('Apply now')} disabled={busy} onPress={() => void onWrite('approve_rating_review', e.id)} /> : null}
             {e.summary.outcome === 'commission' ? <Button small kind="ghost" title={t('Move to commission…')} onPress={() => onConvert(e.id)} /> : null}
           </HRow>
         </Card>
       ))}
-      <Txt v="small" color={c.inkMuted}>{t('Rating approval applies salary deductions and records the cycle result. Rating bonuses are reviewed in Approvals. An administrator chooses if and when to move an employee to commission.')}</Txt>
-      <Button title={t('Approve ready people and apply deductions ({{n}})', { n: ready.length })} disabled={!ready.length || busy} onPress={() => setAsk(true)} />
+      <Txt v="small" color={c.inkMuted}>{t("When the cycle ends and every work day has a rating, the result and its deduction are applied automatically, without approval. To give up a deduction, edit the salary before paying it. Rating bonuses are still reviewed in Approvals, and moving to commission is still an administrator's choice.")}</Txt>
+      <Button title={t('Apply ready ratings now ({{n}})', { n: ready.length })} disabled={!ready.length || busy} onPress={() => setAsk(true)} />
       <Popup visible={ask} onClose={() => setAsk(false)}>
-        <Txt v="h2">{t('Approve ready ratings ({{n}})', { n: String(ready.length) })}</Txt>
-        <Txt v="body" color={c.inkMuted}>{t("Approval adds the deduction as a penalty in this cycle's salaries. It must happen before the salary is fixed. Moving to commission is never automatic: the admin chooses it and picks the cycle it starts from.")}</Txt>
+        <Txt v="h2">{t('Apply ready ratings now ({{n}})', { n: String(ready.length) })}</Txt>
+        <Txt v="body" color={c.inkMuted}>{t("The deductions are added to this cycle's salaries now instead of waiting for the automatic step.")}</Txt>
         <HRow><Button kind="ghost" title={t('Cancel')} style={{ flex: 1 }} onPress={() => setAsk(false)} />
-          <Button title={t('Approve')} style={{ flex: 1 }} onPress={async () => { setAsk(false); for (const e of ready) await onWrite('approve_rating_review', e.id); }} /></HRow>
+          <Button title={t('Apply now')} style={{ flex: 1 }} onPress={async () => { setAsk(false); for (const e of ready) await onWrite('approve_rating_review', e.id); }} /></HRow>
       </Popup>
     </View>
   );

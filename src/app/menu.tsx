@@ -42,7 +42,7 @@ export default function Menu() {
     { title: 'Team', items: [['/meetings', 'Meetings', 'video'], ['/people', 'menu.colleagues', 'users'], ['/rules', 'Company rules', 'book-open']] },
     { title: 'Workspace', items: [
       ['/merchants', 'Merchants', 'store'], ['/shipping', 'Shipping', 'truck'], ['/packaging', 'Packaging', 'package'], ['/calendar', 'Calendar', 'calendar-days'],
-      ...(admin ? [['/workspace', 'Sales workspace', 'maximize-2'], ['/reward-run', 'Pay rewards', 'gift']] as Item[] : []),
+      ...(admin ? [['/workspace', 'Sales workspace', 'maximize-2']] as Item[] : []),
     ] },
     { title: 'Staff', items: [
       ...(admin ? [['/employees', 'Employees', 'users'], ['/teams', 'Teams', 'users-round']] as Item[] : []),
@@ -53,7 +53,7 @@ export default function Menu() {
       ['/approvals', admin ? 'Employee requests' : 'My requests', 'shield-check'],
       ...(hasPay ? [['/my-earnings', 'My earnings', 'wallet'] as Item] : []),
     ] },
-    ...(admin ? [{ title: 'Finance', items: [['/pay-run', 'Pay salaries', 'banknote'], ['/expenses', 'Expenses', 'credit-card'], ['/subscriptions', 'Subscriptions', 'calendar-days'], ['/finance', 'Finance', 'wallet']] as Item[] }] : []),
+    ...(admin ? [{ title: 'Finance', items: [['/pay-run', 'Salaries and rewards', 'banknote'], ['/expenses', 'Expenses', 'credit-card'], ['/subscriptions', 'Subscriptions', 'calendar-days'], ['/finance', 'Finance', 'wallet']] as Item[] }] : []),
     { title: 'General', items: [
       ...(admin ? [['/reports', 'Reports', 'file-chart-column'], ['/users', 'Users', 'user-round'], ['/settings', 'Settings', 'settings'], ['/audit', 'Audit log', 'activity']] as Item[] : []),
       ['/app-settings', 'menu.appSettings', 'smartphone'],

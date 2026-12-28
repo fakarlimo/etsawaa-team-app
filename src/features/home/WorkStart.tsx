@@ -18,7 +18,10 @@ import { employeeStarts, notStarted, shiftWorkDay, staffActivity, workDate, work
 import { useCairoDay } from '../../portal/lib/use-cairo-day';
 import { useWorkActivity } from '../../portal/lib/use-work-activity';
 import { useTheme } from '../../theme/ThemeProvider';
-import { font } from '../../theme/tokens';
+import { font, type CardTone } from '../../theme/tokens';
+import { usePrefs } from '../../state/prefs';
+import { StaffGroupIcon } from '../admin/People';
+import { TrainingBadge } from '../profile/parts';
 import { Button, Card, Icon, Row as HRow, Txt } from '../../ui/primitives';
 import { DateField } from '../../ui/DateField';
 import { PersonAvatar } from '../team/parts';
@@ -34,7 +37,8 @@ const attendanceLabels: Record<string, string> = {
  */
 export function WorkStart() {
   const { t, i18n } = useTranslation();
-  const { c, dark } = useTheme();
+  const { c } = useTheme();
+  const folded = usePrefs((s) => !!s.folded['work-start']), toggleFold = usePrefs((s) => s.toggleFold);
   const today = useCairoDay();
   const [chosen, setChosen] = useState<string | null>(null);
   const [showAway, setShowAway] = useState(false);
@@ -131,9 +135,8 @@ export function WorkStart() {
   const loading = queries.some((q) => q.isLoading);
   const error = queries.some((q) => q.isError);
   const earliest = started[0];
-  // Each box has its own colour; the soft fill and the strong text come from the same family in both themes.
-  const stat = (icon: string, label: string, value: string, sub: string, bg: string, fg: string, onPress?: () => void) => (
-    <StatTile key={label} icon={icon} label={label} value={value} sub={sub} bg={bg} fg={fg} subColor={onPress ? c.blue : c.inkMuted} onPress={onPress} />
+  const stat = (icon: string, label: string, value: string, sub: string, tone: CardTone, onPress?: () => void) => (
+    <StatTile key={label} icon={icon} label={label} value={value} sub={sub} tone={tone} onPress={onPress} />
   );
   // Everyone in staff number order, whether they started or not (owner, 2026-12-25).
   const startedCard = (s: (typeof started)[number]) => {
@@ -143,7 +146,7 @@ export function WorkStart() {
       <View key={s.author_id} style={{ borderRadius: 14, borderWidth: 1, borderColor: c.line, borderStartWidth: 4, borderStartColor: c.brand, padding: 10, gap: 8 }}>
         <HRow gap={10}>
           <PersonAvatar person={p ?? { full_name: '' }} size={36} story={s.author_id} />
-          <Pressable accessibilityRole="button" accessibilityHint={t("Show this employee's day")} hitSlop={8} onPress={() => setFocus({ id: s.author_id })} style={{ flex: 1 }}><Txt v="bodyBold" lines={1}>{nameOf(s.author_id)}</Txt></Pressable>
+          <Pressable accessibilityRole="button" accessibilityHint={t("Show this employee's day")} hitSlop={8} onPress={() => setFocus({ id: s.author_id })} style={{ flex: 1, alignItems: 'flex-start' }}><HRow gap={6}><Txt v="bodyBold" lines={1} style={{ flexShrink: 1 }}>{nameOf(s.author_id)}</Txt><StaffGroupIcon profileId={s.author_id} /></HRow><TrainingBadge employeeId={s.author_id} /></Pressable>
           <Txt v="bodyBold">{workTime(s.first.created_at, i18n.language)}</Txt>
         </HRow>
         {cycleStats(s.author_id, s.merchantIds.size)}
@@ -154,7 +157,7 @@ export function WorkStart() {
     <View key={p.id} style={{ borderRadius: 14, borderWidth: 1, borderColor: c.line, padding: 10, gap: 8, opacity: 0.85 }}>
       <HRow gap={10}>
         <PersonAvatar person={p} size={36} story={p?.id} />
-        <Pressable accessibilityRole="button" accessibilityHint={t("Show this employee's day")} hitSlop={8} onPress={() => setFocus({ id: p.id })} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}><Txt v="bodyBold" lines={1} style={{ flexShrink: 1 }}>{nameOf(p.id)}</Txt>{p.active === false || p.suspended ? <SuspendedMark /> : null}</Pressable>
+        <Pressable accessibilityRole="button" accessibilityHint={t("Show this employee's day")} hitSlop={8} onPress={() => setFocus({ id: p.id })} style={{ flex: 1, alignItems: 'flex-start' }}><HRow gap={6}><Txt v="bodyBold" lines={1} style={{ flexShrink: 1 }}>{nameOf(p.id)}</Txt><StaffGroupIcon profileId={String(p.id)} />{p.active === false || p.suspended ? <SuspendedMark /> : null}</HRow><TrainingBadge employeeId={String(p.id)} /></Pressable>
         <Txt v="small" color={c.inkMuted}>{t('Not started')}</Txt>
       </HRow>
       <Txt v="xs" color={c.inkMuted}>{t(attendanceLabels[p.attendance] || 'Work attendance not recorded')}</Txt>
@@ -164,7 +167,11 @@ export function WorkStart() {
   const cards: { id: string; start?: (typeof started)[number]; idle?: Row }[] = sortStaff([...started.map((s) => ({ id: s.author_id, start: s })), ...idle.map((p) => ({ id: String(p.id), idle: p }))], profiles.data);
   return (
     <Card style={{ gap: 12 }}>
-      <Txt v="h3">{day === today ? t('Work starts today') : t('Work starts on {{date}}', { date: workDate(day, i18n.language) })}</Txt>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: !folded }} accessibilityLabel={t(folded ? 'Expand {{name}}' : 'Collapse {{name}}', { name: t('Work starts today') })} hitSlop={10} onPress={() => toggleFold('work-start')} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <Txt v="h3" style={{ flex: 1 }}>{day === today ? t('Work starts today') : t('Work starts on {{date}}', { date: workDate(day, i18n.language) })}</Txt>
+        <Icon name={folded ? 'chevron-down' : 'chevron-up'} size={20} color={c.inkMuted} />
+      </Pressable>
+      {folded ? null : <>
       <Txt v="xs" color={c.inkMuted}>{t('The first merchant added, comment, photo post or voice note recorded by each employee.')}</Txt>
       <HRow gap={8} style={{ alignItems: 'flex-end' }}>
         <Pressable accessibilityLabel={t('Previous activity day')} onPress={() => setDay(shiftWorkDay(day, -1))} style={{ width: 44, height: 48, borderRadius: 14, backgroundColor: c.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
@@ -178,17 +185,18 @@ export function WorkStart() {
       {error ? <Button kind="ghost" icon="rotate-cw" title={t('Retry')} onPress={() => queries.forEach((q) => void q.refetch())} />
         : loading ? <Txt v="small" color={c.inkMuted}>{t('Loading')}</Txt> : <>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {stat('badge-check', t('Merchants onboarded'), num(joinedToday.length), t('Show the list'), c.okSoft, c.ok, () => setList('joined'))}
-            {stat('package-plus', t('Products added'), store.isLoading ? '…' : store.isError ? '—' : num(store.data?.totals.products_added || 0), store.isError ? t("The store's activity is not available right now.") : t('Show the list'), c.blueSoft, c.blue, store.isError ? undefined : () => setList('products'))}
-            <View style={{ flexBasis: '100%' }}>{stat('store', t('Merchants worked on'), num(new Set(rows.map((r) => r.business_id)).size), t('{{count}} activities', { count: rows.length }), c.brandSoft, c.brand, () => setList('worked'))}</View>
-            {stat('users', t('Started work'), t('{{started}} of {{total}}', { started: started.length, total: started.length + idle.length }), t('{{count}} have not started', { count: idle.length }), c.warnSoft, c.warn)}
-            {stat('clock-3', t('Earliest start'), earliest ? workTime(earliest.first.created_at, i18n.language) : '—', earliest ? person(earliest.author_id)?.full_name || t('Unknown person') : '—', dark ? '#251A3D' : '#EDE7FB', dark ? '#B79BFF' : '#6D28D9')}
+            {stat('badge-check', t('Merchants onboarded'), num(joinedToday.length), t('Show the list'), 'green', () => setList('joined'))}
+            {stat('package-plus', t('Products added'), store.isLoading ? '…' : store.isError ? '—' : num(store.data?.totals.products_added || 0), store.isError ? t("The store's activity is not available right now.") : t('Show the list'), 'orange', store.isError ? undefined : () => setList('products'))}
+            <View style={{ flexBasis: '100%' }}>{stat('store', t('Merchants worked on'), num(new Set(rows.map((r) => r.business_id)).size), t('{{count}} activities', { count: rows.length }), 'pink', () => setList('worked'))}</View>
+            {stat('users', t('Started work'), t('{{started}} of {{total}}', { started: num(started.length), total: num(started.length + idle.length) }), t('{{count}} have not started', { count: idle.length }), 'blue')}
+            {stat('clock-3', t('Earliest start'), earliest ? workTime(earliest.first.created_at, i18n.language) : '—', earliest ? person(earliest.author_id)?.full_name || t('Unknown person') : '—', 'yellow')}
           </View>
           {!started.length && !idle.length ? <Txt v="small" color={c.inkMuted}>{t('No work activity')}</Txt> : null}
           {people.length > 6 ? <SearchField value={search} onChange={setSearch} placeholder={t('Search by name')} /> : null}
           {cards.map((x) => (x.start ? startedCard(x.start) : idleCard(x.idle!)))}
           <SuspendedToggle count={awayList.count} show={showAway} onToggle={() => setShowAway(!showAway)} />
         </>}
+      </>}
       {list ? <DayListSheet list={list} onClose={() => setList(null)} shared={shared} /> : null}
       {focus ? <EmployeeDaySheet employee={focus.id} initialTab={focus.tab} jobTitle={titleOf(focus.id)} onClose={() => setFocus(null)} shared={shared} /> : null}
     </Card>

@@ -44,6 +44,10 @@ function Part({ icon, title, note, counts }: { icon: string; title: string; note
             <Txt v="body" center color={c.inkMuted} style={{ width: COLUMN, fontFamily: font.medium }}>{format.format(counts.all[key])}</Txt>
           </HRow>
         ))}
+        <HRow gap={8} style={{ paddingVertical: 10, borderTopWidth: 2, borderTopColor: c.line }}>
+          <Txt v="bodyBold" style={{ flex: 1 }}>{t('home.totalAdded')}</Txt>
+          {[counts.month, counts.all].map((x, i) => <Txt key={i} v="bodyBold" center style={{ width: COLUMN }}>{format.format(x.published + x.waiting + x.rejected)}</Txt>)}
+        </HRow>
       </View> : null}
     </Card>
   );

@@ -5,11 +5,13 @@ import { useRows } from '../../portal/lib/api';
 import { money, type Row } from '../../portal/lib/domain';
 import { sortStaff } from '../../portal/lib/staff-order';
 import { useTheme } from '../../theme/ThemeProvider';
-import { font } from '../../theme/tokens';
-import { StatTile } from '../../ui/controls';
+import { font, type CardTone } from '../../theme/tokens';
+import { Chips, rowsOf, StatTile } from '../../ui/controls';
+import { SuspendedMark } from '../../ui/SuspendedMark';
+import { hideAway } from '../../portal/lib/staff-visibility';
 import { Button, Card, Icon, Row as HRow, Txt } from '../../ui/primitives';
 import { SkeletonScope } from '../../ui/Skeleton';
-import { useAwayToday } from '../staff/SuspendedToggle';
+import { SuspendedToggle, useAwayToday } from '../staff/SuspendedToggle';
 import { PersonAvatar } from '../team/parts';
 import { ProductDetailsSheet } from './ProductDetails';
 import { change, monthBefore, useTeamStats, type Sales } from './teamStats';
@@ -33,60 +35,55 @@ function Change({ now, before }: { now: number; before: number }) {
 }
 
 const NO_SALES: Sales = { orders: 0, total_piastres: 0, completed_orders: 0, completed_piastres: 0, in_progress_orders: 0, in_progress_piastres: 0, shipping_orders: 0, shipping_piastres: 0, paid_orders: 0, paid_piastres: 0, merchants_piastres: 0, commission_piastres: 0, fees_piastres: 0 };
-const SALES_ROWS: { label: string; amount: keyof Sales; orders?: keyof Sales; kind?: 'main' | 'part' }[] = [
-  { label: 'home.salesTotal', amount: 'total_piastres', orders: 'orders', kind: 'main' },
+const SALES_BOXES: { label: string; amount: keyof Sales; orders?: keyof Sales; tone?: CardTone }[] = [
+  { label: 'home.salesTotal', amount: 'total_piastres', orders: 'orders', tone: 'blue' },
   { label: 'home.salesCompleted', amount: 'completed_piastres', orders: 'completed_orders' },
   { label: 'home.salesInProgress', amount: 'in_progress_piastres', orders: 'in_progress_orders' },
-  { label: 'home.salesShipping', amount: 'shipping_piastres', orders: 'shipping_orders', kind: 'part' },
-  { label: 'home.salesPaid', amount: 'paid_piastres', orders: 'paid_orders', kind: 'main' },
+  { label: 'home.salesShipping', amount: 'shipping_piastres', orders: 'shipping_orders' },
+  { label: 'home.salesPaid', amount: 'paid_piastres', orders: 'paid_orders', tone: 'green' },
   { label: 'home.salesMerchants', amount: 'merchants_piastres' },
-  { label: 'home.salesProfit', amount: 'commission_piastres' },
+  { label: 'home.salesProfit', amount: 'commission_piastres', tone: 'yellow' },
   { label: 'home.salesFees', amount: 'fees_piastres' },
 ];
 
-/** Administrators: the merchants' sales, and how the money customers paid is divided (the website's Sales card). */
+/** The numbers did not arrive: say so, with a way to ask again. It takes the query from its card: a hook of its own would ask again each time it appears, without end. */
+function NoNumbers({ stats, text = 'home.notYet' }: { stats: ReturnType<typeof useTeamStats>; text?: string }) {
+  const { t } = useTranslation();
+  const { c } = useTheme();
+  if (stats.isLoading) return <Txt v="small" color={c.inkMuted}>{t('Loading')}</Txt>;
+  return <><Txt v="small" color={c.inkMuted}>{t(text)}</Txt><Button small kind="ghost" icon="rotate-cw" title={t('Retry')} disabled={stats.isFetching} onPress={() => void stats.refetch()} /></>;
+}
+
+/** Administrators: the merchants' sales, and how the money customers paid is divided. One period at a time (the website's Sales card). */
 export function SalesTotals() {
   const { t, i18n } = useTranslation();
   const num = useNum();
   const { c } = useTheme();
   const stats = useTeamStats();
+  const [period, setPeriod] = useState<'month' | 'all'>('month');
   const sales = stats.data?.sales ?? (stats.isLoading ? { all: NO_SALES, month: NO_SALES } : null);
-  const columns = [['home.sinceStart', 'all'], ['home.thisMonth', 'month']] as const;
-  if (!sales) return (
-    <Card>
-      <Txt v="h3">{t('home.sales')}</Txt>
-      <Txt v="small" color={c.inkMuted}>{t('home.salesOff')}</Txt>
-      <Button small kind="ghost" icon="rotate-cw" title={t('Retry')} disabled={stats.isFetching} onPress={() => void stats.refetch()} />
-    </Card>
-  );
-  const egp = (piastres: number) => money(piastres / 100, 'EGP', i18n.language);
-  const ordersText = (n: number) => t('home.salesOrders', { value: num(n) });
+  if (!sales) return <Card><Txt v="h3">{t('home.sales')}</Txt><NoNumbers stats={stats} text="home.salesOff" /></Card>;
+  const of = sales[period];
   return (
-    <SkeletonScope loading={stats.isLoading}>
-      <Card style={{ gap: 0 }}>
+    <Card>
+      <HRow gap={8} style={{ flexWrap: 'wrap', justifyContent: 'space-between' }}>
         <Txt v="h3">{t('home.sales')}</Txt>
-        <HRow gap={6} style={{ paddingTop: 10, paddingBottom: 6, paddingHorizontal: 8 }}>
-          <View style={{ flex: 1.2 }} />
-          {columns.map(([label]) => <View key={label} style={{ flex: 1, alignItems: 'center' }}><Txt v="xs" center color={c.inkMuted} style={{ fontFamily: font.bold }}>{t(label)}</Txt></View>)}
-        </HRow>
-        {SALES_ROWS.map(({ label, amount, orders, kind }, i) => {
-          const main = kind === 'main', part = kind === 'part';
-          return (
-            <View key={label} accessible style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 48, paddingVertical: 7, paddingHorizontal: 8, borderRadius: main ? 14 : 0, backgroundColor: main ? c.cardAlt : undefined, borderTopWidth: main || SALES_ROWS[i - 1]?.kind === 'main' ? 0 : 1, borderTopColor: c.line }}
-              accessibilityLabel={`${t(label)}. ${columns.map(([name, of]) => `${t(name)}: ${egp(sales[of][amount])}${orders ? `, ${ordersText(sales[of][orders])}` : ''}`).join('. ')}`}>
-              <View style={{ flex: 1.2, alignItems: 'flex-start' }}><Txt v="small" color={part ? c.inkMuted : c.ink} style={main ? { fontFamily: font.heavy } : part ? { paddingStart: 12 } : undefined}>{t(label)}</Txt></View>
-              {columns.map(([name, of]) => (
-                <View key={name} style={{ flex: 1, alignItems: 'center' }}>
-                  <Txt v="small" center fit style={{ fontFamily: main ? font.heavy : font.bold }}>{egp(sales[of][amount])}</Txt>
-                  {orders ? <Txt v="xs" center color={c.inkMuted}>{ordersText(sales[of][orders])}</Txt> : null}
-                </View>
+        <Chips<'month' | 'all'> value={period} onChange={setPeriod} wrap soft items={[{ key: 'month', label: t('home.thisMonth') }, { key: 'all', label: t('home.sinceStart') }]} />
+      </HRow>
+      <SkeletonScope loading={stats.isLoading}>
+        <View style={{ gap: 8 }}>
+          {rowsOf(SALES_BOXES, 2).map((row) => (
+            <HRow key={row[0].label} gap={8} style={{ alignItems: 'stretch' }}>
+              {row.map(({ label, amount, orders, tone }) => (
+                <StatTile key={label} style={[{ flexBasis: 0 }, tone ? null : { backgroundColor: c.cardAlt }]} tone={tone} label={t(label)}
+                  value={money(of[amount] / 100, 'EGP', i18n.language)} sub={orders ? t('home.salesOrders', { value: num(of[orders]) }) : undefined} />
               ))}
-            </View>
-          );
-        })}
-        <Txt v="xs" color={c.inkMuted} style={{ marginTop: 10 }}>{t('home.salesNote')}</Txt>
-      </Card>
-    </SkeletonScope>
+            </HRow>
+          ))}
+        </View>
+      </SkeletonScope>
+      <Txt v="xs" color={c.inkMuted}>{t('home.salesNote')}</Txt>
+    </Card>
   );
 }
 
@@ -94,16 +91,15 @@ export function SalesTotals() {
 export function Totals() {
   const { t } = useTranslation();
   const num = useNum();
-  const { c } = useTheme();
   const merchants = useMerchants();
   const stats = useTeamStats().data;
   const products = stats?.totals.products, waiting = stats?.totals.products_waiting;
-  const joined = merchants.filter((b) => b.status === 'onboarded').length;
+  const joined = stats?.totals.onboarded ?? merchants.filter((b) => b.status === 'onboarded').length;
   const inCycle = (n: number | null | undefined) => ({ label: t('This cycle'), value: n == null ? '—' : num(n) });
   return (
     <HRow gap={8} style={{ alignItems: 'stretch' }}>
-      <StatTile style={{ flexBasis: 0 }} icon="store" label={t('home.totalMerchants')} value={num(joined)} sub={t('home.sinceStart')} foot={inCycle(stats?.cycle?.joined)} />
-      <StatTile style={{ flexBasis: 0 }} icon="package" fg={c.blue} label={t('home.totalProducts')} value={products == null ? '—' : num(products)} sub={products == null ? t('home.notYet') : waiting ? t('home.waiting', { count: num(waiting) }) : t('home.sinceStart')} foot={products == null ? { label: t('home.thisMonth'), value: '—' } : inCycle(stats?.cycle?.products)} />
+      <StatTile style={{ flexBasis: 0 }} tone="pink" icon="store" label={t('home.totalMerchants')} value={num(joined)} sub={t('home.sinceStart')} foot={inCycle(stats?.cycle?.joined)} />
+      <StatTile style={{ flexBasis: 0 }} tone="orange" icon="package" label={t('home.totalProducts')} value={products == null ? '—' : num(products)} sub={products == null ? t('home.notYet') : waiting ? t('home.waiting', { count: num(waiting) }) : t('home.sinceStart')} foot={inCycle(stats?.cycle?.products)} />
     </HRow>
   );
 }
@@ -125,7 +121,7 @@ export function ProductsPerMerchant() {
   const { t, i18n } = useTranslation();
   const num = useNum();
   const { c } = useTheme();
-  const stats = useTeamStats().data;
+  const query = useTeamStats(), stats = query.data;
   const stores = (stats?.stores ?? []).slice(0, 10);
   return (
     <Card>
@@ -133,7 +129,7 @@ export function ProductsPerMerchant() {
       {stores.length ? <>
         <Txt v="xs" color={c.inkMuted}>{t('home.merchantsCount', { count: num(stats!.stores_count) })}</Txt>
         {stores.map((s) => <Bar key={s.store_id} label={(i18n.language === 'en' ? s.name_en || s.name_ar : s.name_ar || s.name_en) || '—'} value={s.products} max={stores[0].products} color={c.blue} />)}
-      </> : <Txt v="small" color={c.inkMuted}>{t('home.notYet')}</Txt>}
+      </> : <NoNumbers stats={query} />}
     </Card>
   );
 }
@@ -143,7 +139,7 @@ const monthName = (month: string, lang: string, long = false) => new Intl.DateTi
 export function ProductsByMonth({ day }: { day: string }) {
   const { t, i18n } = useTranslation();
   const { c } = useTheme();
-  const stats = useTeamStats().data;
+  const query = useTeamStats(), stats = query.data;
   const now = day.slice(0, 7);
   const values = new Map((stats?.months ?? []).filter((m) => m.products != null && m.month <= now).map((m) => [m.month, m.products!]));
   const months = [now]; while (months.length < 6) months.push(monthBefore(months[months.length - 1]));
@@ -160,7 +156,7 @@ export function ProductsByMonth({ day }: { day: string }) {
           </Bar>
         ))}
         <Txt v="xs" color={c.inkMuted}>{t('home.sameDays')}</Txt>
-      </> : <Txt v="small" color={c.inkMuted}>{t('home.notYet')}</Txt>}
+      </> : <NoNumbers stats={query} />}
     </Card>
   );
 }
@@ -176,9 +172,11 @@ export function EmployeesMonth({ day }: { day: string }) {
   const away = useAwayToday();
   const stats = useTeamStats().data;
   const [shown, setShown] = useState<string | null>(null);
+  const [showAway, setShowAway] = useState(false);
   const month = day.slice(0, 7);
-  const people = sortStaff(profiles.filter((p) => p.role !== 'administrator' && !away(p) && employees.some((e) => e.id === p.id && (!e.ended_on || e.ended_on >= day))));
-  if (!people.length) return null;
+  const team = hideAway(profiles.filter((p) => p.role !== 'administrator' && employees.some((e) => e.id === p.id && (!e.ended_on || e.ended_on >= day))), { away, show: showAway });
+  const people = sortStaff(team.shown);
+  if (!people.length && !team.count) return null;
   const added = (id: string) => merchants.filter((b) => { const d = String(b.added_on || '').slice(0, 10); return d >= `${month}-01` && d <= day && addedBy(b) === id; }).length;
   /** Without `before` the number stands alone; the empty line keeps the boxes of a row even. */
   const figure = (label: string, now: number | null, before: number | null, onPress?: () => void) => (
@@ -200,18 +198,19 @@ export function EmployeesMonth({ day }: { day: string }) {
         const [products, productsBefore] = of('products'), [follow, followBefore] = of('followups');
         return (
           <View key={p.id} style={{ gap: 8, paddingTop: i ? 10 : 0, borderTopWidth: i ? 1 : 0, borderTopColor: c.line }}>
-            <HRow gap={10}><PersonAvatar person={p} size={34} story={p.id} /><View style={{ flex: 1, alignItems: 'flex-start' }}><Txt v="bodyBold" lines={1}>{p.full_name}</Txt></View></HRow>
+            <HRow gap={10}><PersonAvatar person={p} size={34} story={p.id} /><Txt v="bodyBold" lines={1} style={{ flexShrink: 1 }}>{p.full_name}</Txt>{away(p) ? <SuspendedMark /> : null}</HRow>
             <HRow gap={6} style={{ alignItems: 'stretch' }}>
               {figure('home.joined', joined, null)}
-              {figure('home.products', products, productsBefore, s?.product_details ? () => setShown(String(p.id)) : undefined)}
+              {figure('home.merchantsProducts', products, productsBefore, s?.product_details ? () => setShown(String(p.id)) : undefined)}
             </HRow>
             <HRow gap={6} style={{ alignItems: 'stretch' }}>
-              {figure('home.merchantsAdded', added(p.id), null)}
+              {figure('home.merchantsAdded', stats ? s?.merchants ?? 0 : added(p.id), null)}
               {figure('home.followUps', follow, followBefore)}
             </HRow>
           </View>
         );
       })}
+      <SuspendedToggle count={team.count} show={showAway} onToggle={() => setShowAway(!showAway)} />
       <ProductDetailsSheet name={people.find((p) => p.id === shown)?.full_name ?? ''} details={stats?.staff.find((x) => x.staff_key === shown)?.product_details ?? null} onClose={() => setShown(null)} />
     </Card>
   );

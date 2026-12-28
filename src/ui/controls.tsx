@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { dirStyle } from './textDir';
 import { Pressable, ScrollView, Switch, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
-import { font, radius } from '../theme/tokens';
+import { cardTones, font, radius, type CardTone } from '../theme/tokens';
 import { useSkeleton } from './Skeleton';
 import { Bone, Icon, Row, Txt } from './primitives';
 
@@ -202,22 +202,26 @@ export function KV({ rows }: { rows: [string, ReactNode][] }) {
 }
 
 /** One figure in a box, centred. Sits in a row that wraps, or stretches with flex. */
-export function StatTile({ label, value, sub, icon, bg, fg, subColor, foot, onPress, style }: {
-  label: string; value: string; sub?: string; icon?: string; bg?: string; fg?: string; subColor?: string; onPress?: () => void; style?: StyleProp<ViewStyle>;
+export function StatTile({ label, value, sub, icon, tone, foot, onPress, style }: {
+  label: string; value: string; sub?: string; icon?: string; onPress?: () => void; style?: StyleProp<ViewStyle>;
+  /** Light colour chosen by meaning; every text on the tile takes its strong shade. */
+  tone?: CardTone;
   /** A second number under a line; it stays at the bottom so the tiles of a row line up. */
   foot?: { label: string; value: string };
 }) {
-  const { c } = useTheme();
+  const { c, name } = useTheme();
+  const tint = tone ? cardTones[name][tone] : undefined;
+  const fg = tint?.fg;
   return (
     <Pressable disabled={!onPress} onPress={onPress} accessibilityRole={onPress ? 'button' : undefined}
-      style={[{ flexGrow: 1, flexBasis: '46%', backgroundColor: bg ?? c.card, borderRadius: 18, paddingHorizontal: 10, paddingVertical: 12, gap: 3, alignItems: 'center', justifyContent: 'center' }, style]}>
+      style={[{ flexGrow: 1, flexBasis: '46%', backgroundColor: tint?.bg ?? c.card, borderRadius: 18, paddingHorizontal: 10, paddingVertical: 12, gap: 3, alignItems: 'center', justifyContent: 'center' }, style]}>
       {icon ? <Icon name={icon} size={18} color={fg ?? c.brand} /> : null}
       <Txt v="xs" center color={fg ?? c.inkMuted}>{label}</Txt>
-      <Txt v="h3" center>{value}</Txt>
-      {sub ? <Txt v="xs" center color={subColor ?? c.inkMuted} lines={2}>{sub}</Txt> : null}
+      <Txt v="h3" center fit color={fg}>{value}</Txt>
+      {sub ? <Txt v="xs" center color={fg ?? c.inkMuted} lines={2} style={onPress ? { textDecorationLine: 'underline' } : undefined}>{sub}</Txt> : null}
       {foot ? (
         <View style={{ alignSelf: 'stretch', marginTop: 'auto', paddingTop: 5 }}>
-          <Row gap={6} style={{ justifyContent: 'center', borderTopWidth: 1, borderTopColor: c.line, paddingTop: 7 }}><Txt v="xs" color={c.inkMuted}>{foot.label}</Txt><Txt v="bodyBold">{foot.value}</Txt></Row>
+          <Row gap={6} style={{ justifyContent: 'center', borderTopWidth: 1, borderTopColor: fg ? `${fg}33` : c.line, paddingTop: 7 }}><Txt v="xs" color={fg ?? c.inkMuted}>{foot.label}</Txt><Txt v="bodyBold" color={fg}>{foot.value}</Txt></Row>
         </View>
       ) : null}
     </Pressable>

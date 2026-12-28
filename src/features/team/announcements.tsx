@@ -9,6 +9,7 @@ import { label } from '../../portal/lib/i18n';
 import { useTeam } from '../../portal/features/team/team-api';
 import type { Reaction, ReactionRow } from '../../portal/lib/team';
 import { useSession } from '../../state/session';
+import { font } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Button, Icon, Row as HRow, Txt } from '../../ui/primitives';
 import { Chips, Field, SearchField, ToggleRow } from '../../ui/controls';
@@ -35,7 +36,7 @@ export function AnnouncementCard({ card, compact, onPress }: { card: Announcemen
   const kind = <HRow gap={4}><Icon name="megaphone" size={13} color="rgba(255,255,255,0.9)" /><Txt v="xs" color="rgba(255,255,255,0.9)">{t(kindLabel(card.kind))}</Txt></HRow>;
   return (
     <Pressable disabled={!onPress} onPress={onPress} style={{ backgroundColor: c.red, borderRadius: 24, padding: 16, gap: 8, alignItems: compact ? 'stretch' : 'center' }}>
-      {compact ? (
+      {compact ? <>
         <HRow gap={12}>
           <PersonAvatar person={card} size={56} ring="#fff" story={card.profile_id} />
           <View style={{ flex: 1, gap: 3 }}>
@@ -45,7 +46,9 @@ export function AnnouncementCard({ card, compact, onPress }: { card: Announcemen
             {card.reactions || card.comments ? <HRow gap={10}>{card.reactions ? <Txt v="xs" color="rgba(255,255,255,0.85)">{t('{{count}} reactions', { count: card.reactions })}</Txt> : null}{card.comments ? <Txt v="xs" color="rgba(255,255,255,0.85)">{t('{{count}} comments', { count: card.comments })}</Txt> : null}</HRow> : null}
           </View>
         </HRow>
-      ) : <>
+        {card.message ? <Txt v="small" color="#fff" lines={3}>{card.message}</Txt> : null}
+        {onPress ? <Txt v="small" color="#fff" style={{ fontFamily: font.heavy, textDecorationLine: 'underline' }}>{t('Congratulate')}</Txt> : null}
+      </> : <>
         {kind}
         <PersonAvatar person={card} size={96} ring="#fff" story={card.profile_id} />
         <Txt v="h2" color="#fff" center>{t('Congratulations {{name}}', { name: firstWord(card.full_name) })}</Txt>

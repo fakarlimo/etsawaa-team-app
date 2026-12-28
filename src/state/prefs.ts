@@ -8,6 +8,9 @@ export type LangChoice = 'system' | 'ar' | 'en';
 type Prefs = {
   theme: ThemeChoice;
   lang: LangChoice;
+  /** Home sections the person folded away, by id. Sections start open. */
+  folded: Record<string, boolean>;
+  toggleFold: (id: string) => void;
   setTheme: (t: ThemeChoice) => void;
   setLang: (l: LangChoice) => void;
 };
@@ -18,6 +21,8 @@ export const usePrefs = create<Prefs>()(
     (set) => ({
       theme: 'system',
       lang: 'system',
+      folded: {},
+      toggleFold: (id) => set((s) => ({ folded: { ...s.folded, [id]: !s.folded[id] } })),
       setTheme: (theme) => set({ theme }),
       setLang: (lang) => set({ lang }),
     }),

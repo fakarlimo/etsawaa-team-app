@@ -69,6 +69,22 @@ const dark: typeof light = {
 };
 
 export const palettes = { light, dark };
+
+/**
+ * Light, cheerful number cards, one colour per meaning (owner, 2026-12-28; the website's "Cheerful light cards"):
+ * pink = merchants, orange = products, blue = people and totals, yellow = time and profit, green = joined and paid.
+ */
+export type CardTone = 'blue' | 'green' | 'pink' | 'orange' | 'yellow';
+export const cardTones: Record<ThemeName, Record<CardTone, { bg: string; fg: string }>> = {
+  light: {
+    blue: { bg: '#D8EFFF', fg: '#075381' }, green: { bg: '#D3F7E2', fg: '#05603A' }, pink: { bg: '#FFE0EE', fg: '#9B1254' },
+    orange: { bg: '#FFE5D0', fg: '#8F3408' }, yellow: { bg: '#FFF0B8', fg: '#6E4600' },
+  },
+  dark: {
+    blue: { bg: '#14344C', fg: '#A9DCFF' }, green: { bg: '#15382B', fg: '#8BE8B6' }, pink: { bg: '#472236', fg: '#FFB3D3' },
+    orange: { bg: '#4A2A19', fg: '#FFC59A' }, yellow: { bg: '#423315', fg: '#FFDF80' },
+  },
+};
 export type Palette = typeof light;
 
 /** Merchant status colours: identical in both themes (portal values). */

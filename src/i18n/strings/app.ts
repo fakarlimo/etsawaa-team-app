@@ -29,7 +29,8 @@ export default {
   'calls.whoseChat': ['Open a chat with', 'فتح محادثة مع'],
   'calls.groupChat': ['Group chat', 'محادثة المجموعة'],
   'calls.missedCount_one': ['{{count}} missed call', 'مكالمة فائتة واحدة'],
-  'calls.missedCount_other': ['{{count}} missed calls', '{{count}} مكالمات فائتة'],
+  // Without a suffix it also covers the Arabic forms for two, a few and many.
+  'calls.missedCount': ['{{count}} missed calls', 'المكالمات الفائتة: {{count}}'],
   'calls.micOn': ['Mic on', 'الميكروفون يعمل'],
   'calls.micOff': ['Mic off', 'الميكروفون مغلق'],
   'calls.speakerOn': ['Speaker on', 'مكبر الصوت يعمل'],

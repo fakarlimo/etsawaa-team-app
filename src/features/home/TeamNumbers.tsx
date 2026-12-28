@@ -90,7 +90,7 @@ export function SalesTotals() {
   );
 }
 
-/** The merchants that joined, and the approved products in their stores: since the start, and this month alone (owner, 2026-12-25 and 2026-12-28). */
+/** The merchants that joined, and the approved products in their stores: since the start, and in the running work cycle (owner, 2026-12-25 and 2026-12-28). */
 export function Totals() {
   const { t } = useTranslation();
   const num = useNum();
@@ -99,13 +99,11 @@ export function Totals() {
   const stats = useTeamStats().data;
   const products = stats?.totals.products, waiting = stats?.totals.products_waiting;
   const joined = merchants.filter((b) => b.status === 'onboarded').length;
-  // A month without a line had nothing in it; without the server's answer the number is unknown.
-  const month = stats?.months.find((m) => m.month === stats.as_of.slice(0, 7));
-  const inMonth = (n: number | null | undefined) => ({ label: t('home.thisMonth'), value: !stats || (month && n == null) ? '—' : num(n ?? 0) });
+  const inCycle = (n: number | null | undefined) => ({ label: t('This cycle'), value: n == null ? '—' : num(n) });
   return (
     <HRow gap={8} style={{ alignItems: 'stretch' }}>
-      <StatTile style={{ flexBasis: 0 }} icon="store" label={t('home.totalMerchants')} value={num(joined)} sub={t('home.sinceStart')} foot={inMonth(month?.joined)} />
-      <StatTile style={{ flexBasis: 0 }} icon="package" fg={c.blue} label={t('home.totalProducts')} value={products == null ? '—' : num(products)} sub={products == null ? t('home.notYet') : waiting ? t('home.waiting', { count: num(waiting) }) : t('home.sinceStart')} foot={products == null ? { label: t('home.thisMonth'), value: '—' } : inMonth(month?.products)} />
+      <StatTile style={{ flexBasis: 0 }} icon="store" label={t('home.totalMerchants')} value={num(joined)} sub={t('home.sinceStart')} foot={inCycle(stats?.cycle?.joined)} />
+      <StatTile style={{ flexBasis: 0 }} icon="package" fg={c.blue} label={t('home.totalProducts')} value={products == null ? '—' : num(products)} sub={products == null ? t('home.notYet') : waiting ? t('home.waiting', { count: num(waiting) }) : t('home.sinceStart')} foot={products == null ? { label: t('home.thisMonth'), value: '—' } : inCycle(stats?.cycle?.products)} />
     </HRow>
   );
 }

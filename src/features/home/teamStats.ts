@@ -22,6 +22,8 @@ export type TeamStats = {
   /** Administrators only; null when the store site does not answer. */
   sales?: { all: Sales; month: Sales } | null;
   totals: { merchants: number; onboarded: number; products: number | null; products_waiting?: number | null };
+  /** The running work cycle, from its first day (the 26th). Older servers do not send it. */
+  cycle?: { starts_on: string; joined: number; products: number | null } | null;
   /** Oldest first, the current month included. */
   months: { month: string; joined?: number; merchants: number; products: number | null }[];
   /** The same days of the month before, for a fair comparison with a month that is still running. */

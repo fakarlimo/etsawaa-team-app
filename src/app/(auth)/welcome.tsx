@@ -1,19 +1,30 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { Pressable, ScrollView, View } from 'react-native';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { router, useFocusEffect, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import Constants from 'expo-constants';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { hugDone, needsMfa, useSession } from '../../state/session';
+import { takeLanding } from '../../state/switch-account';
 import { useTheme } from '../../theme/ThemeProvider';
 import { radius } from '../../theme/tokens';
 import { Button, Icon, Row, Tag, Txt } from '../../ui/primitives';
 import { Note } from '../../ui/controls';
 import { Popup } from '../../ui/Overlays';
 import { MfaFlow } from '../../features/auth/MfaFlow';
+
+/** Both accounts are ready: the short "Signed in" screen, or straight to the page an account switch asked for. */
+function goOn() {
+  const s = useSession.getState();
+  if (!s.mailIn || !hugDone(s)) return;
+  const page = takeLanding(s.profile?.id);
+  if (!page) { router.replace('/signed-in'); return; }
+  router.replace('/(tabs)');
+  if (page === 'users') router.push('/users' as Href);
+}
 
 /** Both accounts are required. Each button shows a green check once that account is signed in. */
 export default function Welcome() {
@@ -24,7 +35,10 @@ export default function Welcome() {
   const hugOk = hugDone(s);
   const both = s.mailIn && hugOk;
   const mfa = s.hugSession && !!s.profile && needsMfa(s);
-  useEffect(() => { if (both) router.replace('/signed-in'); }, [both]);
+  useEffect(() => { if (both) goOn(); }, [both]);
+  // Coming back to this screen with both accounts ready must not stop here either.
+  const seen = useRef(false);
+  useFocusEffect(useCallback(() => { if (seen.current) goOn(); seen.current = true; }, []));
   const step = (done: boolean, logo: number, title: string, sub: string, onPress: () => void, wide?: boolean) => (
     <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: c.card, borderRadius: radius.card, padding: 16, borderWidth: 2, borderColor: done ? c.ok : 'transparent', opacity: pressed ? 0.85 : 1 })}>
       <Image source={logo} style={{ width: wide ? 72 : 48, height: wide ? 68 : 48 }} contentFit="contain" />

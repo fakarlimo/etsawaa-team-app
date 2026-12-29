@@ -31,6 +31,7 @@ import { targetFor as shownTarget } from '../staff/target';
 import { EmployeeNotes } from './EmployeeNotes';
 import { SuspendedToggle, useAwayToday } from '../staff/SuspendedToggle';
 import { hideAway } from '../../portal/lib/staff-visibility';
+import { SuspendAccount } from './SuspendAccount';
 import { TrainingSection, trainingFields } from './Training';
 
 const ICONS: Record<string, [string, string]> = {
@@ -222,7 +223,8 @@ export function EmployeeDetailPage({ id }: { id: string }) {
   const [edit, setEdit] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
-  const [toggleOpen, setToggleOpen] = useState(false);
+  /** Fixed when the window opens: a list that refreshes while it saves must not turn "suspend" into "enable". */
+  const [toggle, setToggle] = useState<'suspend' | 'enable' | null>(null);
   const [resetAsk, setResetAsk] = useState(false);
   const base = profilesQ.data?.find((x) => x.id === id);
   const p: Row = base ? { ...base, ...employees.find((e) => e.id === id) } : { id, full_name: '' };
@@ -252,7 +254,7 @@ export function EmployeeDetailPage({ id }: { id: string }) {
         ]} /></Card>
         {profile?.role === 'administrator' ? <PayoutMethods profileId={p.id} readOnly /> : null}
         {profile?.role === 'administrator' && aal2 && p.id !== profile.id && isAdminRole(p.role) && (p.id !== primary || profile.id === primary) ? <Button kind="ghost" icon="shield-off" title={t('Reset authenticator')} onPress={() => setResetAsk(true)} /> : null}
-        {admin && p.id !== profile?.id && p.id !== primary ? <Button kind={p.active ? 'ghost' : 'soft'} icon={p.active ? 'ban' : 'user-check'} title={t(p.active ? 'Suspend account' : 'Enable account')} onPress={() => setToggleOpen(true)} /> : null}
+        {admin && p.id !== profile?.id && p.id !== primary ? <Button kind={p.active ? 'ghost' : 'soft'} icon={p.active ? 'ban' : 'user-check'} title={t(p.active ? 'Suspend account' : 'Enable account')} onPress={() => setToggle(p.active ? 'suspend' : 'enable')} /> : null}
       </View>
     );
     if (['Merchants', 'Shipping', 'Packaging'].includes(tab)) {
@@ -316,11 +318,12 @@ export function EmployeeDetailPage({ id }: { id: string }) {
         {canSetPassword ? <HRow><Button small kind="hero" title={t('Edit personal details')} style={{ flex: 1 }} onPress={() => setAccountOpen(true)} /><Button small kind="hero" title={t('Change password')} style={{ flex: 1 }} onPress={() => setPasswordOpen(true)} /></HRow> : null}
       </View> : undefined}>
       {base ? <SwipeTabs key={tabs.join()} items={tabs.map((x) => ({ key: x, label: t(x), render: () => render(x) }))} /> : <View style={{ height: 300 }} />}
-      <Popup visible={toggleOpen} onClose={() => setToggleOpen(false)}>
-        <Txt v="h2">{t(p.active ? 'Suspend account' : 'Enable account')}</Txt>
+      {toggle === 'suspend' ? <SuspendAccount person={p} withPay={profile?.role === 'administrator' && p.role === 'employee'} onClose={() => setToggle(null)} /> : null}
+      <Popup visible={toggle === 'enable'} onClose={() => setToggle(null)}>
+        <Txt v="h2">{t('Enable account')}</Txt>
         <Txt v="body">{p.full_name}</Txt>
-        <HRow><Button kind="ghost" title={t('Cancel')} style={{ flex: 1 }} onPress={() => setToggleOpen(false)} />
-          <Button title={t('Confirm')} style={{ flex: 1 }} onPress={() => { setToggleOpen(false); mutation.mutate({ action: 'set_user_active', payload: { id: p.id, active: !p.active } }); }} /></HRow>
+        <HRow><Button kind="ghost" title={t('Cancel')} style={{ flex: 1 }} onPress={() => setToggle(null)} />
+          <Button title={t('Confirm')} style={{ flex: 1 }} onPress={() => { setToggle(null); mutation.mutate({ action: 'set_user_active', payload: { id: p.id, active: true } }); }} /></HRow>
       </Popup>
       <FormSheet visible={accountOpen} onClose={() => setAccountOpen(false)} title="Edit personal details" initial={{ full_name: p.full_name, email: p.email, birth_date: p.birth_date || '', phone: localPhone(p.phone) }}
         fields={[{ name: 'full_name', label: 'Full name', required: true }, { name: 'email', label: 'Email', type: 'email', required: true }, { name: 'birth_date', label: 'Date of birth', type: 'date' }, { name: 'phone', label: 'Phone number for WhatsApp and SMS', type: 'tel', help: 'Write the number without the country code.' }]}

@@ -149,16 +149,22 @@ export function EarningsLines({ data, kind, frozen, bonuses = [] }: { data: Row;
   // A change by the administration is one line of its own, after everything that was calculated.
   const edited = data.edited as Row | undefined;
   const calculated = num(edited ? edited.calculated : data.amount);
-  const items: Row[] = (data.items || []).filter((i: Row) => i.label !== 'Adjusted before payment');
-  const lines: [string, string][] = data.pay_mode === 'commission'
+  // Stopped by the suspension decision: the usual lines, then one line that takes it all back.
+  const base: Row = (data.suspension as Row | undefined)?.before ?? data;
+  const stopped = base !== data;
+  const baseAmount = stopped ? num(base.amount) : calculated;
+  // Nothing is taken from advances when the pay is stopped; they move to the next salary.
+  const items: Row[] = (base.items || []).filter((i: Row) => i.label !== 'Adjusted before payment' && !(stopped && String(i.label).startsWith('Advance ')));
+  const lines: [string, string][] = base.pay_mode === 'commission'
     ? items.filter((i: Row) => !i.days).map((i: Row) => [adv(i.label) ?? t(i.label), egp(i.amount)])
     : kind === 'payroll'
-      ? [[data.fully_unpaid_training ? t('No base salary for a cycle spent entirely in unpaid training.') : data.salary_rule === 'full_cycle' && num(data.remaining_days) === 0 ? (num(data.lost_days) > 0 ? t('Monthly salary {{salary}} − {{days}} unpaid days × {{rate}}', { salary: egp(data.base_salary), days: num(data.lost_days), rate: egp(data.daily_rate) }) : t('Full monthly salary for the whole cycle')) : data.paid_days !== undefined ? t('Pay for attendance days ({{days}} × {{rate}})', { days: num(data.paid_days), rate: egp(data.daily_rate) }) : t('Pay for attendance days'), egp(num(data.pay_before_advances ?? calculated) + num(data.penalties))],
+      ? [[base.fully_unpaid_training ? t('No base salary for a cycle spent entirely in unpaid training.') : base.salary_rule === 'full_cycle' && num(base.remaining_days) === 0 ? (num(base.lost_days) > 0 ? t('Monthly salary {{salary}} − {{days}} unpaid days × {{rate}}', { salary: egp(base.base_salary), days: num(base.lost_days), rate: egp(base.daily_rate) }) : t('Full monthly salary for the whole cycle')) : base.paid_days !== undefined ? t('Pay for attendance days ({{days}} × {{rate}})', { days: num(base.paid_days), rate: egp(base.daily_rate) }) : t('Pay for attendance days'), egp(num(base.pay_before_advances ?? baseAmount) + num(base.penalties))],
         ...items.filter((i: Row) => Number(i.amount) < 0).map((i: Row) => [adv(i.label) ?? i.label, egp(i.amount)] as [string, string]),
-        ...(!items.some((i: Row) => Number(i.amount) < 0) && num(data.penalties) > 0 ? [[t('Penalties'), `− ${egp(data.penalties)}`] as [string, string]] : []),
-        ...(num(data.pending_requests) > 0 ? [[t('Pending requests'), String(num(data.pending_requests))] as [string, string]] : [])]
-      : [[data.training_reward_blocked ? t('Target reward paused during unpaid training') : t('{{extra}} extra merchants × {{reward}}', { extra: Math.max(0, num(data.approved_merchants) - num(data.target)), reward: egp(data.reward) }), egp(calculated - num(data.bonuses))],
-        ...(num(data.bonuses) > 0 ? [[t('Approved bonuses'), egp(data.bonuses)] as [string, string]] : [])];
+        ...(!items.some((i: Row) => Number(i.amount) < 0) && num(base.penalties) > 0 ? [[t('Penalties'), `− ${egp(base.penalties)}`] as [string, string]] : []),
+        ...(num(base.pending_requests) > 0 ? [[t('Pending requests'), String(num(base.pending_requests))] as [string, string]] : [])]
+      : [[base.training_reward_blocked ? t('Target reward paused during unpaid training') : t('{{extra}} extra merchants × {{reward}}', { extra: Math.max(0, num(base.approved_merchants) - num(base.target)), reward: egp(base.reward) }), egp(baseAmount - num(base.bonuses))],
+        ...(num(base.bonuses) > 0 ? [[t('Approved bonuses'), egp(base.bonuses)] as [string, string]] : [])];
+  if (stopped) lines.push([t('Stopped during suspension'), `− ${egp(Math.abs(num(base.pay_before_advances ?? baseAmount)))}`]);
   const change = num(data.amount) - calculated;
   if (edited && change) lines.push([`${t('Adjusted before payment')}${edited.reason ? ` · ${edited.reason}` : ''}`, `${change > 0 ? '+' : '−'} ${egp(Math.abs(change))}`]);
   const all = [...lines, ...trainingPayLines(data).map(([k, d]): [string, string] => [t(k), new Intl.NumberFormat(i18n.language).format(d)])];

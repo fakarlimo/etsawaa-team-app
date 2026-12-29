@@ -218,7 +218,7 @@ function PayRunPage({ kind, merchants, tabs, cycleId, onCycle, onRewards }: {
             ...trainingPayLines(l.data).map(([k, n]) => t('{{label}}: {{days}}', { label: t(k), days: new Intl.NumberFormat(i18n.language).format(n) })),
             ...(l.data?.fully_unpaid_training && !commission ? [t('No base salary: whole cycle in unpaid training')] : []),
           ];
-          const penaltyNotes = ((l.data?.items ?? []) as Row[]).filter((i) => i.amount < 0 && !((l.data?.advances ?? []) as Row[]).some((a) => a.id === i.reference_id)).map((i) => String(i.label || ''));
+          const penaltyNotes = ((l.data?.items ?? []) as Row[]).filter((i) => i.amount < 0 && i.label !== 'Stopped during suspension' && !((l.data?.advances ?? []) as Row[]).some((a) => a.id === i.reference_id)).map((i) => String(i.label || ''));
           const advanceNotes = ((l.data?.advances ?? []) as Row[]).filter((a) => Number(a.deducted) > 0).map((a) => `${t('Salary advance')} ${dateText(a.given_on, i18n.language)}`);
           const edge = l.state === 'paid' ? c.ok : l.state === 'due' ? c.blue : l.state === 'review' ? c.warn : c.line;
           const suspended = !l.person.active || accountPauseOverlaps(pauses, l.person.id, cycle.starts_on, cycle.ends_on);

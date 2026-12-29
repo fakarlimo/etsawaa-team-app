@@ -13,8 +13,9 @@ import { Button, Card, Icon, Row as HRow, Txt } from '../../ui/primitives';
 import { SkeletonScope } from '../../ui/Skeleton';
 import { SuspendedToggle, useAwayToday } from '../staff/SuspendedToggle';
 import { PersonAvatar } from '../team/parts';
+import { JoinedMerchantsSheet } from './JoinedMerchants';
 import { ProductDetailsSheet } from './ProductDetails';
-import { change, monthBefore, useTeamStats, type Sales } from './teamStats';
+import { change, monthBefore, useJoinedMerchants, useTeamStats, type Sales } from './teamStats';
 
 /** Digits of the app's language, the same as the rest of the home page. */
 function useNum() {
@@ -171,19 +172,22 @@ export function EmployeesMonth({ day }: { day: string }) {
   const employees = useRows('employees').data ?? [];
   const away = useAwayToday();
   const stats = useTeamStats().data;
+  const joinedLists = useJoinedMerchants(stats?.as_of).data;
   const [shown, setShown] = useState<string | null>(null);
+  const [merchantsOf, setMerchantsOf] = useState<string | null>(null);
   const [showAway, setShowAway] = useState(false);
   const month = day.slice(0, 7);
+  const listOf = (id: string | null) => joinedLists?.find((x) => x.staff_key === id)?.merchants ?? [];
   const team = hideAway(profiles.filter((p) => p.role !== 'administrator' && employees.some((e) => e.id === p.id && (!e.ended_on || e.ended_on >= day))), { away, show: showAway });
   const people = sortStaff(team.shown);
   if (!people.length && !team.count) return null;
   const added = (id: string) => merchants.filter((b) => { const d = String(b.added_on || '').slice(0, 10); return d >= `${month}-01` && d <= day && addedBy(b) === id; }).length;
-  /** Without `before` the number stands alone; the empty line keeps the boxes of a row even. */
-  const figure = (label: string, now: number | null, before: number | null, onPress?: () => void) => (
+  /** Without `before` the number stands alone, or has a `note`; the empty line keeps the boxes of a row even. */
+  const figure = (label: string, now: number | null, before: number | null, onPress?: () => void, note?: string) => (
     <Pressable disabled={!onPress} onPress={onPress} accessibilityRole={onPress ? 'button' : undefined} style={{ flex: 1, backgroundColor: c.cardAlt, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 4, alignItems: 'center', gap: 1 }}>
       <HRow gap={4} style={{ justifyContent: 'center' }}><Txt v="xs" center color={c.inkMuted} lines={1}>{t(label)}</Txt>{onPress ? <Icon name="info" size={13} color={c.inkMuted} /> : null}</HRow>
       <Txt v="h3" center>{now == null ? '—' : num(now)}</Txt>
-      {now == null || before == null || (!now && !before) ? <Txt v="xs"> </Txt> : <Change now={now} before={before} />}
+      {note ? <Txt v="xs" center color={c.inkMuted}>{note}</Txt> : now == null || before == null || (!now && !before) ? <Txt v="xs"> </Txt> : <Change now={now} before={before} />}
     </Pressable>
   );
   return (
@@ -195,12 +199,14 @@ export function EmployeesMonth({ day }: { day: string }) {
         // Someone the store knows nothing about has no products this month; without the server's answer the number is unknown.
         const of = (key: 'products' | 'followups') => (!stats || stats.totals.products == null && key === 'products' ? [null, null] : [s?.[key] ?? 0, s?.previous?.[key] ?? 0]);
         const joined = !stats || (s && s.joined == null) ? null : s?.joined ?? 0;
+        const list = listOf(String(p.id));
+        const onSite = list.filter((m) => m.joined && m.site === 'accepted').length;
         const [products, productsBefore] = of('products'), [follow, followBefore] = of('followups');
         return (
           <View key={p.id} style={{ gap: 8, paddingTop: i ? 10 : 0, borderTopWidth: i ? 1 : 0, borderTopColor: c.line }}>
             <HRow gap={10}><PersonAvatar person={p} size={34} story={p.id} /><Txt v="bodyBold" lines={1} style={{ flexShrink: 1 }}>{p.full_name}</Txt>{away(p) ? <SuspendedMark /> : null}</HRow>
             <HRow gap={6} style={{ alignItems: 'stretch' }}>
-              {figure('home.joined', joined, null)}
+              {figure('home.joined', joined, null, list.length ? () => setMerchantsOf(String(p.id)) : undefined, joinedLists && joined ? t('{{value}} on Etsawaa', { value: num(onSite) }) : undefined)}
               {figure('home.merchantsProducts', products, productsBefore, s?.product_details ? () => setShown(String(p.id)) : undefined)}
             </HRow>
             <HRow gap={6} style={{ alignItems: 'stretch' }}>
@@ -211,6 +217,7 @@ export function EmployeesMonth({ day }: { day: string }) {
         );
       })}
       <SuspendedToggle count={team.count} show={showAway} onToggle={() => setShowAway(!showAway)} />
+      <JoinedMerchantsSheet name={people.find((p) => p.id === merchantsOf)?.full_name ?? ''} list={merchantsOf ? listOf(merchantsOf) : null} month={monthName(month, i18n.language, true)} onClose={() => setMerchantsOf(null)} />
       <ProductDetailsSheet name={people.find((p) => p.id === shown)?.full_name ?? ''} details={stats?.staff.find((x) => x.staff_key === shown)?.product_details ?? null} onClose={() => setShown(null)} />
     </Card>
   );

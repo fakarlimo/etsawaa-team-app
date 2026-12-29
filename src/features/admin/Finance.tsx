@@ -13,6 +13,7 @@ import { Fab, KV, StatTile } from '../../ui/controls';
 import { DataCards } from '../../ui/data';
 import { DateField } from '../../ui/DateField';
 import { Picker } from '../../ui/Picker';
+import { confirmAction } from '../../ui/confirm';
 import { Sheet, toast } from '../../ui/Overlays';
 import { FormSheet, type FormField } from '../../ui/RecordForm';
 import { Screen } from '../../ui/Screen';
@@ -126,7 +127,20 @@ export function ExpensesPage() {
   const [open, setOpen] = useState(false);
   const [receipt, setReceipt] = useState<PickedFile | null>(null);
   const [selected, setSelected] = useState<Row | null>(null);
+  const [editing, setEditing] = useState<Row | null>(null);
   const mutation = useCommand();
+  const categories = lookup.filter((x) => x.kind === 'expense_category' && x.active).map((x) => ({ value: String(x.name), label: t(x.name) }));
+  // Deleted for good (owner 2026-12-29): the expense, what was due, its payment and the receipt files.
+  const remove = async (r: Row) => {
+    const ok = await confirmAction({ title: 'Delete {{name}}?', values: { name: r.name }, danger: true, confirmLabel: 'Delete',
+      message: r.status === 'paid' ? 'Delete this expense for good? Its payment is deleted too, and this cannot be undone.' : 'Delete this expense for good? This cannot be undone.' });
+    if (!ok) return;
+    try {
+      const files = (await mutation.mutateAsync({ action: 'delete_expense', payload: { id: r.id } })) as Row | null;
+      if (files?.receipt) await supabase.storage.from('receipts').remove([files.receipt]);
+      if (files?.payment_receipts?.length) await supabase.storage.from('payment-receipts').remove(files.payment_receipts);
+    } catch { /* useCommand already showed the reason */ }
+  };
   const rows = (query.data ?? []).map<Row>((e) => {
     const o = obligations.find((x) => x.source_kind === 'expense' && x.source_id === e.id);
     const p = payments.find((x) => x.obligation_id === o?.id);
@@ -139,17 +153,19 @@ export function ExpensesPage() {
       <DataCards totalKey="amount" rows={filter.shown} error={query.isError} retry={() => void query.refetch()} columns={[]} card={(r) => (
         <MoneyCard name={r.name} status={r.status} amount={r.amount} currency={r.currency}
           lines={[t(r.category), r.paid_on ? `${t('Paid on')} ${dateText(r.paid_on, i18n.language)}` : `${t('Due date')}: ${dateText(r.due_on, i18n.language)}`]}>
-          {(r.status !== 'paid' && r.obligation) || r.receipt_path ? <HRow gap={6}>
+          <HRow gap={6} style={{ flexWrap: 'wrap' }}>
             {r.status !== 'paid' && r.obligation ? <Button small kind="soft" title={t('Record payment')} onPress={() => setSelected(r.obligation)} /> : null}
             {r.receipt_path ? <Button small kind="ghost" icon="receipt" title={t('Receipt')} onPress={async () => { const { data, error } = await supabase.storage.from('receipts').createSignedUrl(r.receipt_path, 60); if (error) toast(errorText(error)); else await Linking.openURL(data.signedUrl); }} /> : null}
-          </HRow> : null}
+            <Button small kind="ghost" icon="pencil" title={t('Edit')} disabled={mutation.isPending} onPress={() => setEditing(r)} />
+            <Button small kind="ghost" icon="trash-2" title={t('Delete')} disabled={mutation.isPending} onPress={() => void remove(r)} />
+          </HRow>
         </MoneyCard>
       )} />
       <FormSheet visible={open} onClose={() => { setOpen(false); setReceipt(null); }} title="Add expense"
         initial={{ currency: 'EGP', due_on: today(), category: 'Operating expenses' }}
         fields={[
           { name: 'name', label: 'Name', required: true },
-          { name: 'category', label: 'Category', required: true, options: lookup.filter((x) => x.kind === 'expense_category' && x.active).map((x) => ({ value: x.name, label: t(x.name) })) },
+          { name: 'category', label: 'Category', required: true, options: categories },
           { name: 'amount', label: 'Amount', type: 'number', required: true },
           { name: 'due_on', label: 'Due date', type: 'date', required: true },
           { name: 'note', label: 'Notes', type: 'textarea' },
@@ -167,6 +183,17 @@ export function ExpensesPage() {
         <Txt v="bodyBold">{t('Upload receipt')}</Txt>
         <ReceiptPick file={receipt} onChange={setReceipt} optional />
       </FormSheet>
+      {editing ? <FormSheet key={editing.id} visible onClose={() => setEditing(null)} title="Edit expense"
+        initial={{ name: editing.name, category: editing.category, amount: editing.amount, due_on: editing.due_on, paid_on: editing.paid_on, note: editing.note || '' }}
+        fields={[
+          { name: 'name', label: 'Name', required: true },
+          { name: 'category', label: 'Category', required: true, options: categories.some((x) => x.value === editing.category) ? categories : [{ value: String(editing.category), label: t(editing.category) }, ...categories] },
+          { name: 'amount', label: 'Amount', type: 'number', required: true },
+          { name: 'due_on', label: 'Due date', type: 'date', required: true },
+          ...(editing.status === 'paid' ? [{ name: 'paid_on', label: 'Paid on', type: 'date', required: true } as FormField] : []),
+          { name: 'note', label: 'Notes', type: 'textarea' },
+        ]}
+        onSubmit={async (v) => { await mutation.mutateAsync({ action: 'update_expense', payload: { ...v, id: editing.id, amount: Number(v.amount) } }); setEditing(null); }} /> : null}
       <PaymentSheet obligation={selected} onClose={() => setSelected(null)} />
     </Screen>
   );

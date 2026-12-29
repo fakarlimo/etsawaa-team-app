@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { serverCommand } from '../../portal/lib/api';
+import { rpc, serverCommand } from '../../portal/lib/api';
 
 /** `products` are approved products in merchants' stores; `joined` are merchants, by the day they first joined. */
 type Counts = { merchants: number; products: number | null; followups?: number | null; joined?: number | null };
@@ -42,6 +42,14 @@ export function useTeamStats(enabled = true) {
     return r as TeamStats;
   }, enabled, staleTime: 300_000, retry: false });
 }
+
+/** Where a joined merchant stands on Etsawaa: an accepted store, a store not accepted yet, or no store found. */
+export type JoinedMerchant = { business_id: string; name: string; joined_on: string | null; joined: boolean; store_slug: string | null; site: 'accepted' | 'review' | 'none' };
+/** Administrators: each employee's merchants joined in the month of `day`, and those with a store not joined in Hug. */
+export const useJoinedMerchants = (day: string | undefined) => useQuery({
+  queryKey: ['team-joined-merchants', day], enabled: !!day, staleTime: 300_000, retry: false,
+  queryFn: () => rpc<{ staff_key: string; merchants: JoinedMerchant[] }[]>('staff_joined_merchants', { p_day: day }),
+});
 
 /** Change against an earlier number: null when there is nothing to compare, Infinity when it started from zero. */
 export const change = (now: number, before: number) => (before ? Math.round(((now - before) / before) * 100) : now ? Infinity : null);

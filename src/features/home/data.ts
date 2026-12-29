@@ -128,7 +128,7 @@ export function useHome() {
         const sources = [notifications, unread, appointments, meetings, list, training, employees, announcement, activity, events, profiles, statements, credits, requests, payroll, reward, names];
         await Promise.all([
           ...sources.filter((q) => q.isEnabled).map((q) => q.refetch()),
-          ...[['rows', 'work_cycles'], ['rows', 'system_settings'], ['rows', 'attendance_records'], ['my-stats'], ['team-stats'], ['mail'], ['hug-chat', me, 'stories']].map((queryKey) => cache.invalidateQueries({ queryKey })),
+          ...[['rows', 'work_cycles'], ['rows', 'system_settings'], ['rows', 'attendance_records'], ['my-stats'], ['team-stats'], ['team-joined-merchants'], ['mail'], ['hug-chat', me, 'stories']].map((queryKey) => cache.invalidateQueries({ queryKey })),
         ]);
       } finally { setRefreshing(false); }
     },

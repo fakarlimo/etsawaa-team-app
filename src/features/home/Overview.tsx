@@ -18,7 +18,7 @@ import type { useHome } from './data';
 /* The dashboard parts of the home page (the website merged its dashboard into Home). */
 type Home = ReturnType<typeof useHome>;
 
-/** Administrators and the sales manager: the company's social accounts, and announce. */
+/** Administrators and the sales manager: the company's pages, and announce. */
 export function HomeActions({ onAnnounced }: { onAnnounced: () => void }) {
   const { t } = useTranslation();
   const system = useSession((s) => s.profile?.role === 'administrator');

@@ -6,6 +6,7 @@ import { useRows, usePrimaryAdmin } from '../portal/lib/api';
 import { useProfilePhoto } from '../portal/lib/media-store';
 import { useSession } from '../state/session';
 import { isAdminRole } from '../portal/lib/domain';
+import { SocialLinks } from '../features/home/SocialLinks';
 import { useTheme } from '../theme/ThemeProvider';
 import { Screen } from '../ui/Screen';
 import { Avatar, Card, Icon, IconBox, Row, Section, Txt } from '../ui/primitives';
@@ -86,9 +87,11 @@ export default function Menu() {
           </View>)}
         </View>
       ))}
+      <Section title={t('links.pages')} />
+      <SocialLinks title={false} />
       <Section title={t('menu.links')} />
       <Card tight>
-        {[['https://etsawaa.com', 'Etsawaa website', 'globe'], ['https://mail.etsawaa.com', 'Mail', 'mail'], ['https://hug.etsawaa.com', 'menu.hugWeb', 'external-link']].map(([href, label, icon]) => (
+        {[['https://mail.etsawaa.com', 'Mail', 'mail'], ['https://hug.etsawaa.com', 'menu.hugWeb', 'external-link']].map(([href, label, icon]) => (
           <Pressable key={href} onPress={() => void Linking.openURL(href)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 }}>
             <Icon name={icon} size={20} color={c.brand} /><Txt v="bodyBold" style={{ flex: 1 }}>{t(label)}</Txt><Icon name="external-link" size={16} color={c.inkFaint} />
           </Pressable>

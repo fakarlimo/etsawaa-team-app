@@ -100,7 +100,7 @@ export function RulesPage() {
           </HRow>
           {admin && !draft ? <Button small kind="soft" icon="pencil-line" title={t('Edit the rules')} onPress={start} style={{ alignSelf: 'flex-start', marginTop: 4 }} /> : null}
         </View>
-        <View style={{ backgroundColor: c.hero, borderRadius: 24, padding: 16 }}><HugMeaning /></View>
+        <View style={{ backgroundColor: c.hero, borderRadius: 24, paddingHorizontal: 18, paddingTop: 16, paddingBottom: 8 }}><HugMeaning bare /></View>
         {!doc.sections.length ? <Empty icon="book-open" title={t('No rules have been added yet.')} /> : <>
           <Txt v="small" color={c.inkMuted} style={{ fontFamily: font.bold }}>{t('Contents')}</Txt>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>

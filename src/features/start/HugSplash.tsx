@@ -20,7 +20,7 @@ export function HugSplash() {
       <Pressable accessibilityRole="button" onPress={() => setOn(false)} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 26 }}>
         <View style={{ width: '100%', maxWidth: 420, alignItems: 'center', gap: 26 }}>
           <Image source={require('../../../assets/brand/hug-logo.webp')} style={{ width: 210, height: 199 }} contentFit="contain" />
-          <HugMeaning title={false} />
+          <HugMeaning />
         </View>
       </Pressable>
     </Animated.View>
